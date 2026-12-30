@@ -142,10 +142,8 @@ function filtered() {
   const rows = state.balls.filter((b) =>
     (inBag ? (state.shared || state.bag).has(b.id) : (!spec || b.hasSpec) && (!sale || b.status === "판매 중") && (!recent || b.recent)) &&
     (!brand || b.brand === brand) && (!cover || b.cover === cover) && inPower(b) && words.every((w) => b.key.includes(w)));
-  if (!sort) return rows;
-  const [field, dir] = sort.split("-");
-  const sign = dir === "asc" ? 1 : -1;
-  return rows.filter((b) => b[field] !== null).sort((x, y) => (x[field] - y[field]) * sign);
+  const date = (b) => b.released || b.usbc || "";
+  return rows.sort((x, y) => (sort === "old" ? (date(x) || "9").localeCompare(date(y) || "9") : date(y).localeCompare(date(x))));
 }
 
 const thumb = (b, cls = "") => b.photo
