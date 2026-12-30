@@ -1,6 +1,7 @@
 const PAGE_SIZE = 60;
 const BAG_KEY = "bowling-bag";
 const LANE_KEY = "bowling-lane";
+const PROFILE_KEY = "bowling-profile";
 const LANE_DEFAULT = { preset: "easy-street", length: 39, volume: 22.4, ratio: 12, speed: 26, rpm: 350, sale: true, ball: "" };
 const PRESETS = [
   { k: "easy-street", name: "Kegel Easy Street V2", kind: "하우스형", level: "쉬움", length: 39, ratio: 12, volume: 22.4, featured: true },
@@ -43,7 +44,8 @@ const state = {
   balls: [], byId: new Map(), tab: "all", shown: PAGE_SIZE,
   bag: new Set(JSON.parse(localStorage.getItem(BAG_KEY) || "[]")),
   simSale: false, simOther: false,
-  lane: { ...LANE_DEFAULT, ...JSON.parse(localStorage.getItem(LANE_KEY) || "{}") },
+  profile: JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}"),
+  lane: { ...LANE_DEFAULT, ...JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}"), ...JSON.parse(localStorage.getItem(LANE_KEY) || "{}") },
 };
 
 function surface(finish) {
@@ -142,11 +144,14 @@ const thumb = (b, cls = "") => b.photo
 
 const specLine = (b) => [b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : "스펙 자료 없음"].filter(Boolean).join(", ");
 
+const hasProfile = () => Number(state.profile.speed) > 0 && Number(state.profile.rpm) > 0;
+const profileNote = () => (hasProfile() ? "적어 뒀어요. 오일 패턴 화면이 이 값으로 시작해요. 그 화면에서 바꿔 볼 수도 있어요." : "둘 다 적어 두면 오일 패턴 화면이 이 값으로 시작해요.");
+
 function renderList() {
   const rows = filtered();
   $("#bagbar").innerHTML = state.tab !== "bag" ? ""
     : state.shared ? `<button type="button" class="primary" data-act="import">My Bowling Bag에 담기</button><a class="ghost" href="#bag">My Bowling Bag 보기</a>`
-    : state.bag.size ? `<button type="button" class="ghost" data-act="share">링크로 내보내기</button><output id="share-out"></output>` : "";
+    : `<div class="profile"><label>내 구속 (km/h)<input id="me-speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>내 회전수 (RPM)<input id="me-rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 350"></label><p class="note" id="me-note">${profileNote()}</p></div>${state.bag.size ? `<button type="button" class="ghost" data-act="share">링크로 내보내기</button><output id="share-out"></output>` : ""}`;
   $("#count").textContent = state.tab === "bag" && !state.shared && !state.bag.size
     ? "아직 담은 공이 없어요. 공을 열어 ‘My Bowling Bag에 담기’를 누르세요."
     : `${rows.length.toLocaleString("ko-KR")}개`;
@@ -448,6 +453,7 @@ function renderLane() {
       ${field("ratio", "오일 비율 (안쪽 : 바깥)", "10:1이면 10. 모르면 비워 두세요", 'type="number" min="1" max="15" step="0.1" placeholder="모름"')}
       ${field("speed", "구속 (km/h)", "볼링장 전광판에 나오는 값", 'type="number" min="15" max="36" step="0.5" required')}
       ${field("rpm", "회전수 (RPM)", "모르면 스트로커 250, 트위너 350, 크랭커 450, 투핸드 500", 'type="number" min="100" max="650" step="10" required')}
+      ${hasProfile() ? (Number(v.speed) === Number(state.profile.speed) && Number(v.rpm) === Number(state.profile.rpm) ? '<p class="note wide">구속과 회전수는 My Bowling Bag에 적어 둔 값이에요. 여기서 바꿔 봐도 돼요.</p>' : `<button type="button" class="ghost wide" data-act="use-profile">My Bowling Bag에 적어 둔 값으로 되돌리기 (구속 ${esc(state.profile.speed)}, 회전수 ${esc(state.profile.rpm)})</button>`) : '<p class="note wide">구속과 회전수를 My Bowling Bag에 적어 두면 여기에 자동으로 들어와요.</p>'}
       <div class="wide myball"><span class="myball-title">My Ball</span>
       ${bagBalls().length ? `<div class="bagpick">${bagBalls().map((b) => `<button type="button" data-ball="${esc(b.label)}" aria-pressed="${v.ball === b.label}">${esc(b.name)}</button>`).join("")}</div>` : '<p class="note">My Bowling Bag에 공을 담아 두면 여기에 먼저 떠요.</p>'}
       <input id="lane-ball" type="search" value="${esc(v.ball)}" placeholder="다른 공은 이름으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false" aria-label="My Ball 이름으로 찾기">
@@ -539,7 +545,7 @@ function render() {
     if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
   }
   document.querySelector(".toggles").hidden = state.tab === "bag";
-  $("#headline").innerHTML = state.shared ? `받은 볼링백. <span>공 ${state.shared.size}개예요. 담으면 My Bowling Bag에 더해져요.</span>` : state.tab === "bag" ? "My Bowling Bag. <span>담아 두면 새 공이랑 겹치는지 봐 드려요.</span>" : "Lookin' for?";
+  $("#headline").innerHTML = state.shared ? `받은 볼링백. <span>공 ${state.shared.size}개예요. 담으면 My Bowling Bag에 더해져요.</span>` : state.tab === "bag" ? "My Bowling Bag. <span>가진 공을 담아 두세요. 다른 공을 볼 때 가진 공과 비슷한지 알려 드려요.</span>" : "Lookin' for?";
   renderList();
   if (hash === "#lane") { renderLane(); window.scrollTo(0, 0); } else if (params.has("vs")) { renderCompare(params.get("vs").split(",")); window.scrollTo(0, 0); } else renderDetail();
   if (document.body.dataset.view === "list") {
@@ -590,6 +596,12 @@ for (const id of ["#q", "#f-brand", "#f-cover", "#f-spec", "#f-sale", "#f-recent
 $("#detail").addEventListener("click", (e) => {
   const pattern = e.target.closest(".pattern");
   if (pattern) { applyPreset(pattern.dataset.preset); return; }
+  if (e.target.closest('[data-act="use-profile"]')) {
+    Object.assign(state.lane, { speed: state.profile.speed, rpm: state.profile.rpm });
+    localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
+    renderLane();
+    return;
+  }
   const versus = e.target.closest("[data-vs]");
   if (versus) {
     location.hash = `vs=${new URLSearchParams(location.hash.slice(1)).get("vs").split(",")[0]},${versus.dataset.vs}`;
@@ -632,6 +644,17 @@ document.addEventListener("error", (e) => {
     e.target.replaceWith(blank);
   }
 }, true);
+$("#bagbar").addEventListener("input", (e) => {
+  const key = { "me-speed": "speed", "me-rpm": "rpm" }[e.target.id];
+  if (!key) return;
+  state.profile[key] = e.target.value;
+  localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
+  if (Number(e.target.value) > 0) {
+    state.lane[key] = e.target.value;
+    localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
+  }
+  $("#me-note").textContent = profileNote();
+});
 $("#bagbar").addEventListener("click", async (e) => {
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (act === "import") {
@@ -653,6 +676,25 @@ const brandEdges = () => {
 for (const btn of document.querySelectorAll(".brand-nav")) btn.addEventListener("click", () => $("#brands").scrollBy({ left: Number(btn.dataset.dir) * $("#brands").clientWidth * 0.7, behavior: "smooth" }));
 $("#brands").addEventListener("scroll", brandEdges, { passive: true });
 new ResizeObserver(brandEdges).observe($("#brands"));
+$("#brands").addEventListener("wheel", (e) => {
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  e.preventDefault();
+  $("#brands").scrollBy({ left: e.deltaY });
+}, { passive: false });
+let brandDrag = null;
+$("#brands").addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse") brandDrag = { x: e.clientX, left: $("#brands").scrollLeft, moved: false };
+});
+window.addEventListener("pointermove", (e) => {
+  if (!brandDrag) return;
+  const dx = e.clientX - brandDrag.x;
+  if (Math.abs(dx) > 5) brandDrag.moved = true;
+  $("#brands").scrollLeft = brandDrag.left - dx;
+});
+window.addEventListener("pointerup", () => {
+  if (brandDrag?.moved) $("#brands").addEventListener("click", (e) => e.stopPropagation(), { capture: true, once: true });
+  brandDrag = null;
+});
 $("#brands").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
