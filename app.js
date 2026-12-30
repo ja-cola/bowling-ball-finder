@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z50";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z51";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -259,7 +259,7 @@ const saleText = (b) => {
 const MEMO_WORDS = [
   [/^USBC 승인일은 USBC 검색 API 값.*/, ""],
   [/^출시일·스펙 자료 없음 \(USBC 승인 목록에만 있음\)/, "USBC 승인 목록에만 나오는 공이라 출시일과 스펙을 아직 몰라요."],
-  [/^외피는 공 이름으로 추정/, "외피는 공 이름을 보고 짐작했어요."],
+  [/^외피는 제품명으로 추정/, "외피는 제품명을 보고 짐작했어요."],
   [/^RG·디퍼렌셜 자료 없음\(스페어·폴리에스터\)/, "스페어용 플라스틱 공이라 RG와 Diff 자료가 없어요."],
   [/^로드필드 쇼핑몰 상품 자료, 품절 상품\. 출시일은 적혀 있지 않음\.?/, "로드필드 쇼핑몰에 나왔던 공이에요. 지금은 품절이고 출시일은 안 적혀 있어요."],
   [/제조사 표시가 없어 판매처인 로드필드로 적음\.?/, "제조사가 안 적혀 있어서 파는 곳인 로드필드로 적었어요."],
@@ -306,10 +306,16 @@ const seg = (name, now, options, label) => `<div class="hand" role="group" aria-
 // 영상에서 센 바퀴 수와 걸린 시간으로 회전수를 구한다. 느린 영상이면 그만큼 시간을 줄인다
 const rpmFrom = (turns, seconds, slow) => (turns > 0 && seconds > 0 ? Math.round(turns / (seconds / slow) * 60 / 10) * 10 : 0);
 const rpmMeter = () => `<details class="rpm-meter" data-keep="rpm"${state.open.rpm ? " open" : ""}><summary>회전수를 모르면 영상으로 재 보세요</summary>
-      <ol><li>공 놓는 모습을 뒤에서 폰으로 찍어요. 느린 영상(슬로모션)이면 세기 쉬워요.</li><li>공을 놓은 뒤 구멍이나 로고가 같은 자리로 돌아오면 한 바퀴예요. 두세 바퀴쯤 세세요.</li><li>단색 공이라 안 보이면 흰 테이프를 한 조각 붙이세요. 손바닥이 닿는 곳과 기름 띠가 생기는 곳은 피하고, 대회 전에는 꼭 떼세요.</li><li>그동안 걸린 시간을 영상 시간 표시로 보고 적어요.</li></ol>
+      <ol><li>공 놓는 모습을 뒤에서 폰으로 찍어요. 느린 영상(슬로모션)이면 세기 쉬워요.</li><li>공을 놓은 뒤 구멍이나 로고가 같은 자리로 돌아오면 한 바퀴예요. 두세 바퀴쯤 세세요.</li><li>단색 공이라 안 보이면 흰 테이프를 한 조각 붙이세요. 손바닥이 닿는 곳과 기름 띠가 생기는 곳은 피하고, 대회 전에는 꼭 떼세요.</li><li>아래에 영상을 넣고 시작과 끝 장면에서 한 번씩 누르면 시간은 저절로 적혀요.</li></ol>
       <figure class="rpm-figure"><img src="photos/rpm-tape-2.webp" width="1000" height="475" loading="lazy" decoding="async" alt="오른손 기준 테이프 자리. 덤리스 공은 손가락 구멍 위, 엄지 쓰는 공은 엄지 구멍 오른쪽 옆. 기름 띠는 구멍 왼쪽을 지나간다."><figcaption><span><b>덤리스</b>손가락 구멍 위</span><span><b>엄지 쓰는 공</b>엄지 구멍 옆</span></figcaption></figure>
       <figure class="rpm-figure"><img src="photos/rpm-roll-2.webp" width="480" height="556" loading="lazy" decoding="async" alt="테이프 붙인 공이 핀으로 굴러가며 세 바퀴 도는 모습"><figcaption>테이프가 돌아서 처음 자리로 오면 한 바퀴예요. 오른손 기준이라 왼손은 좌우를 반대로 보세요. 기름 띠는 사람과 공마다 달라요.</figcaption></figure>
-      <div class="profile"><label>바퀴 수<input id="rm-turns" type="number" inputmode="decimal" min="0.5" max="20" step="0.5" placeholder="예: 3"></label><label>걸린 시간 (초)<input id="rm-seconds" type="number" inputmode="decimal" min="0.1" max="30" step="0.1" placeholder="예: 0.5"></label></div>
+      <div class="rpm-video"><label class="rv-pick">영상 넣기<input type="file" id="rv-file" accept="video/*"></label><p class="note">영상은 이 기기 안에서만 열고 어디에도 안 보내요.</p>
+        <div id="rv-body" hidden><video id="rv-video" playsinline muted preload="auto"></video>
+          <input type="range" id="rv-seek" min="0" max="1000" step="1" value="0" aria-label="영상 위치">
+          <div class="rv-steps">${[[-10, "−10장면"], [-1, "−1장면"], [1, "+1장면"], [10, "+10장면"]].map(([n, text]) => `<button type="button" data-rv="${n}">${text}</button>`).join("")}</div>
+          <div class="rv-marks"><button type="button" data-rv="start">여기가 시작</button><button type="button" data-rv="end">여기가 끝</button></div>
+          <p class="note" id="rv-note" aria-live="polite"></p></div></div>
+      <div class="profile"><label>바퀴 수<input id="rm-turns" type="number" inputmode="decimal" min="0.5" max="20" step="0.5" placeholder="예: 3"></label><label>걸린 시간 (초)<input id="rm-seconds" type="number" inputmode="decimal" min="0.1" max="60" step="0.01" placeholder="예: 0.5"></label></div>
       <label class="rm-slow">영상 빠르기<select id="rm-slow"><option value="1">보통 영상</option><option value="4">4배 느린 영상 (120fps)</option><option value="8">8배 느린 영상 (240fps)</option></select></label>
       <p class="note" id="rm-out" aria-live="polite">바퀴 수와 시간을 적으면 회전수가 나와요.</p><button type="button" class="primary" id="rm-use" hidden>이 회전수로 쓰기</button></details>`;
 
@@ -1151,7 +1157,7 @@ function renderPick() {
   const brands = [...new Set(state.balls.filter((b) => b.status === "판매 중").map((b) => b.brand))].sort((a, b) => a.localeCompare(b));
   const form = mode === "ball"
     ? `<div class="chip-group"><span>기준으로 볼 공</span>${mine.length ? `<div>${chips("base", mine, base?.id)}</div>` : ""}
-        <input id="pick-search" class="pick-search" type="search" placeholder="다른 공 이름으로 찾기" autocomplete="off" spellcheck="false" aria-label="기준으로 볼 공 찾기"><div class="suggest" id="pick-suggest"></div></div>
+        <input id="pick-search" class="pick-search" type="search" placeholder="다른 제품명으로 찾기" autocomplete="off" spellcheck="false" aria-label="기준으로 볼 공 찾기"><div class="suggest" id="pick-suggest"></div></div>
       ${ask(["step", "어떤 공을 찾으세요?", PICK_STEP])}`
     : `${PICK_ASK.map(ask).join("")}
       <details class="setup pick-more" data-keep="pick"${state.open.pick ? " open" : ""}><summary><span>구속, 회전수, 브랜드</span><b>바꾸기</b></summary><div>
@@ -1293,7 +1299,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z50");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z51");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1641,7 +1647,7 @@ function renderCompare(ids) {
   el.innerHTML = `
     <a class="back" href="#b=${a.id}">${esc(a.name)}로 돌아가기</a>
     <header class="lane-head"><h1>공 비교</h1></header>
-    <div class="vs-pick"><label for="vs-pick">비교할 공</label><input id="vs-pick" type="search" value="${b ? esc(b.label) : ""}" placeholder="공 이름으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false">
+    <div class="vs-pick"><label for="vs-pick">비교할 공</label><input id="vs-pick" type="search" value="${b ? esc(b.label) : ""}" placeholder="제품명으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false">
       <div class="suggest" id="vs-suggest">${b ? "" : suggestions("", "vs", a.id)}</div>
       <small>${!b && bagBalls().some((o) => o.id !== a.id) ? "My Bag의 공을 먼저 보여 드려요. " : ""}후보를 누르면 바로 비교해요. RG와 Diff 자료가 있는 공만 나와요.</small></div>
     ${b ? `${verdict}<div class="vs-wrap"><table class="vs"><thead><tr><td></td>${head(a)}${head(b)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">서로 다른 칸은 밝게 표시했어요. RG와 Diff는 15파운드 기준이에요.</p>` : ""}`;
@@ -2074,6 +2080,44 @@ $("#bagbar").addEventListener("input", (e) => {
   const rpm = readRpm(), fits = rpm >= 100 && rpm <= 650;
   $("#rm-out").innerHTML = !rpm ? "바퀴 수와 시간을 적으면 회전수가 나와요." : fits ? `<b>${rpm} RPM</b>쯤이에요. 서너 번 재서 비슷하게 나오는 값을 쓰세요.` : `${rpm} RPM이 나왔어요. 보통 100~650 사이라 바퀴 수, 시간, 영상 빠르기를 다시 봐 주세요.`;
   $("#rm-use").hidden = !fits;
+});
+
+// 영상에서 시작과 끝 장면을 골라 걸린 시간을 잰다. 한 장면은 1/30초로 본다
+const FRAME = 1 / 30;
+const clip = { url: "", start: null, end: null };
+function clipNote() {
+  const at = (t) => `${t.toFixed(2)}초`;
+  if (clip.start === null) return "테이프가 잘 보이는 장면을 찾아서 ‘여기가 시작’을 누르세요.";
+  if (clip.end === null) return `시작 ${at(clip.start)}. 몇 바퀴 돌고 같은 자리에 온 장면에서 ‘여기가 끝’을 누르세요.`;
+  if (clip.end <= clip.start) return "끝이 시작보다 앞이에요. 끝 장면을 다시 골라 주세요.";
+  return `시작 ${at(clip.start)}, 끝 ${at(clip.end)}. 그사이 몇 바퀴 돌았는지 아래에 적으세요. 느린 영상이면 영상 빠르기도 골라 주세요.`;
+}
+function moveClip(time) {
+  const video = $("#rv-video");
+  if (!Number.isFinite(video.duration)) return;
+  video.currentTime = clamp(time, 0, Math.max(0, video.duration - FRAME / 2));
+}
+$("#bagbar").addEventListener("change", (e) => {
+  if (e.target.id !== "rv-file" || !e.target.files[0]) return;
+  if (clip.url) URL.revokeObjectURL(clip.url);
+  Object.assign(clip, { url: URL.createObjectURL(e.target.files[0]), start: null, end: null });
+  const video = $("#rv-video");
+  video.onloadedmetadata = () => { $("#rv-body").hidden = false; $("#rv-note").textContent = clipNote(); moveClip(FRAME / 2); };
+  video.ontimeupdate = () => { $("#rv-seek").value = Math.round(video.currentTime / video.duration * 1000); };
+  video.onerror = () => { $("#rv-body").hidden = false; $("#rv-note").textContent = "이 영상은 열 수 없어요. 폰 사진첩에 있는 다른 영상으로 해 보세요."; };
+  video.src = clip.url;
+});
+$("#bagbar").addEventListener("input", (e) => { if (e.target.id === "rv-seek") moveClip(e.target.value / 1000 * $("#rv-video").duration); });
+$("#bagbar").addEventListener("click", (e) => {
+  const { rv } = e.target.dataset, video = $("#rv-video");
+  if (!rv) return;
+  if (rv !== "start" && rv !== "end") { moveClip(video.currentTime + rv * FRAME); return; }
+  clip[rv] = video.currentTime;
+  if (rv === "start") clip.end = null;
+  $("#rv-note").textContent = clipNote();
+  const took = $("#rm-seconds");
+  took.value = clip.end > clip.start && clip.end !== null ? (clip.end - clip.start).toFixed(2) : "";
+  took.dispatchEvent(new Event("input", { bubbles: true }));
 });
 
 async function onMyPage(e) {
