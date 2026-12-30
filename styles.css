@@ -425,3 +425,6 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
 .logo svg:first-child { will-change: transform; }
 .top { overflow: visible; }
 .logo .ch { display: inline-block; transform-origin: 50% 80%; }
+.filters { grid-template-columns: minmax(220px, 1.5fr) repeat(3, minmax(130px, 0.7fr)) auto; }
+@media (max-width: 1100px) { .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); } .filters .search, .filters .toggles { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .filters { grid-template-columns: 1fr 1fr; } .filters #f-sort { grid-column: 1 / -1; } }

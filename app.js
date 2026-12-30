@@ -135,9 +135,15 @@ function filtered() {
   const brand = $("#f-brand").value, cover = $("#f-cover").value;
   const spec = $("#f-spec").checked, sale = $("#f-sale").checked, recent = $("#f-recent").checked;
   const inBag = state.tab === "bag";
-  return state.balls.filter((b) =>
+  const power = $("#f-power").value, sort = $("#f-sort").value;
+  const inPower = (b) => !power || (b.hook !== null && (power === "strong" ? b.hook >= 7 : power === "weak" ? b.hook < 4.5 : b.hook >= 4.5 && b.hook < 7));
+  const rows = state.balls.filter((b) =>
     (inBag ? (state.shared || state.bag).has(b.id) : (!spec || b.hasSpec) && (!sale || b.status === "판매 중") && (!recent || b.recent)) &&
-    (!brand || b.brand === brand) && (!cover || b.cover === cover) && words.every((w) => b.key.includes(w)));
+    (!brand || b.brand === brand) && (!cover || b.cover === cover) && inPower(b) && words.every((w) => b.key.includes(w)));
+  if (!sort) return rows;
+  const [field, dir] = sort.split("-");
+  const sign = dir === "asc" ? 1 : -1;
+  return rows.filter((b) => b[field] !== null).sort((x, y) => (x[field] - y[field]) * sign);
 }
 
 const thumb = (b, cls = "") => b.photo
@@ -162,7 +168,7 @@ function renderList() {
       ${thumb(b, "lg")}
       <strong>${esc(b.name)}</strong>
       <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${(state.tab !== "bag" || state.shared) && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
-      <span class="spec">${[b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
+      <span class="spec">${[b.cover, b.hook !== null ? `꺾임 ${b.hook.toFixed(1)}` : "", b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
       ${b.status === "판매 중" ? '<em class="sale">판매 중</em>' : ""}
     </a></li>`).join("");
   $("#more").hidden = rows.length <= state.shown;
@@ -593,7 +599,7 @@ async function load() {
 }
 
 $("#more").addEventListener("click", () => { state.shown += PAGE_SIZE; renderList(); });
-for (const id of ["#q", "#f-brand", "#f-cover", "#f-spec", "#f-sale", "#f-recent"]) {
+for (const id of ["#q", "#f-brand", "#f-cover", "#f-power", "#f-sort", "#f-spec", "#f-sale", "#f-recent"]) {
   $(id).addEventListener("input", () => { state.shown = PAGE_SIZE; renderList(); });
 }
 $("#detail").addEventListener("click", (e) => {
