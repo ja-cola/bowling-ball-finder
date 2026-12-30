@@ -215,6 +215,19 @@ function reconcile(rows, volume) {
   return rows.map((x, i) => (change.has(i) ? change.get(i) && { ...change.get(i), fixed: true } : x)).filter(Boolean);
 }
 
+// 후진 줄의 시작 거리: 시작 - 끝이 로드 x 속도 x 0.14피트와 맞는 이웃한 두 숫자를 찾는다
+function startOf(row) {
+  if (!row) return null;
+  const move = row.n * row.s * 0.14;
+  const values = row.t.map((x) => Number(x.replace(/[^\d.]/g, "") || NaN)).map((v) => (v > 55 ? v / 10 : v));
+  let best = null;
+  for (let i = 3; i + 1 < values.length; i++) {
+    const miss = Math.abs(values[i] - values[i + 1] - move);
+    if (values[i] >= 15 && miss < 1.1 && (!best || miss < best.miss)) best = { miss, at: values[i] };
+  }
+  return best?.at ?? null;
+}
+
 function headerOf(text) {
   const t = text.replace(/,/g, ".").replace(/([\dAO]{2})\s*FEET/gi, (m) => m.replace(/A/g, "4").replace(/O/g, "0"));
   // 소수점을 놓치면 299처럼 읽힌다
@@ -273,8 +286,13 @@ export async function readPatternPhoto(file, onStep = () => {}) {
   const turn = list.findIndex((x, i) => i > 0 && Number(x.first) === 1);
   const forward = turn < 0 ? list : list.slice(0, turn);
   header.length ??= feet(forward.at(-1), forward.at(-1)?.tail) >= 30 ? feet(forward.at(-1), forward.at(-1).tail) : null;
-  const oiled = turn < 0 ? null : list.slice(turn).find((x) => x.n > 0);
-  header.drop = feet(oiled, (oiled?.tail ?? 0) + 1) ?? header.drop;
+  let moved = 0;
+  header.drop = null;
+  for (const x of turn < 0 ? [] : list.slice(turn).filter((q) => q.n > 0)) {
+    const start = startOf(x);
+    if (start) { header.drop = Math.round(start + moved); break; }
+    moved += x.n * x.s * 0.14;
+  }
   const settled = header.volume && Math.abs(total(list) - header.volume) < 0.06;
   const clean = (part) => part.filter((x) => x.n > 0).map(({ l, r, n, m, s, score, fixed }) => ({ l, r, n, m, s, check: Boolean(fixed) || l !== r || score > (settled ? 0.22 : 0.12) }));
   const f = clean(turn < 0 ? list : list.slice(0, turn)), r = clean(turn < 0 ? [] : list.slice(turn));
