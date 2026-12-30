@@ -92,7 +92,7 @@ function reason(base, other) {
   return parts.join(", ");
 }
 
-function prepare(all) {
+function prepare(all, cores) {
   const raw = all.filter((b) => b.group !== "기타 브랜드" || b.brand === "Lord Field");
   for (const b of raw) {
     b.year = (b.released || b.usbc || "").slice(0, 4);
@@ -102,6 +102,7 @@ function prepare(all) {
     b.hook = hookIndex(b);
     b.key = `${b.name} ${b.ko} ${b.brand}`.toLowerCase();
     b.label = `${b.name} (${b.brand})`;
+    b.coreImg = cores[`${b.brand}|${b.core}`] || "";
   }
   const words = (b, n) => b.name.split(/\s+/).slice(0, n).join(" ");
   const pairCount = new Map();
@@ -251,7 +252,7 @@ function renderDetail() {
         <p class="status" data-status="${esc(b.status)}">${esc(b.status || "판매 상태 미확인")}</p>
         <ol class="callouts">
           <li><b>외피</b><strong>${esc(b.cover || "미확인")}</strong><span>${esc([b.coverstock, b.finish].filter(Boolean).join(", "))}</span></li>
-          <li><b>코어</b><strong>${esc(b.coreType && b.coreType !== "제조사 미표기" ? b.coreType : "형태 미표기")}</strong><span>${esc(b.core)}</span></li>
+          <li><b>코어</b><strong>${esc(b.coreType && b.coreType !== "제조사 미표기" ? b.coreType : "형태 미표기")}</strong><span>${esc(b.core)}</span>${b.coreImg ? `<img class="core-img" src="${esc(b.coreImg)}" alt="${esc(b.core)} 코어 모양" loading="lazy" referrerpolicy="no-referrer">` : ""}</li>
         </ol>
         ${b.hasSpec ? `<dl class="specs">${[["RG", b.rg.toFixed(3)], ["디퍼렌셜", b.diff.toFixed(3)], ["매스바이어스", b.mb !== null ? b.mb.toFixed(3) : ""]].filter(([, v]) => v).map(([k, v]) => `<div><dd>${v}</dd><dt>${k}</dt></div>`).join("")}</dl>` : ""}
         <div class="actions">
@@ -498,7 +499,8 @@ async function load() {
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     state.exported = data.exported;
-    prepare(data.balls);
+    const cores = await fetch("data/cores.json").then((r) => (r.ok ? r.json() : {}), () => ({}));
+    prepare(data.balls, cores);
   } catch {
     el.innerHTML = '<div class="empty"><h2>공 목록을 불러오지 못했습니다</h2><p>연결을 확인한 뒤 다시 시도하세요.</p><button type="button" class="primary" id="retry">다시 시도</button></div>';
     $("#retry").addEventListener("click", load);
@@ -543,6 +545,7 @@ $("#detail").addEventListener("change", (e) => {
   renderDetail();
 });
 document.addEventListener("error", (e) => {
+  if (e.target instanceof HTMLImageElement && e.target.classList.contains("core-img")) { e.target.remove(); return; }
   if (e.target instanceof HTMLImageElement && e.target.classList.contains("ball")) {
     const blank = document.createElement("span");
     blank.className = e.target.className + " none";

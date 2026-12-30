@@ -263,3 +263,7 @@ dd { overflow-wrap: anywhere; }
   .anno { max-width: 300px; }
   .filters { grid-template-columns: 1fr 1fr; }
 }
+.callouts li:has(.core-img) { grid-template-columns: 30px 64px minmax(0, 1fr) clamp(96px, 22vw, 150px); align-items: center; }
+.callouts li:has(.core-img) strong { align-self: end; }
+.callouts li:has(.core-img) span { align-self: start; }
+.core-img { grid-column: 4; grid-row: 1 / span 2; width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 12px; padding: 6px; }
