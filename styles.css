@@ -327,3 +327,6 @@ dd { overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   body:has(input:not([type="checkbox"]):focus) .nav { display: none; }
 }
+.lane-board { stroke: rgba(0, 0, 0, 0.2); stroke-width: 0.35; }
+.lane-board.five { stroke: rgba(0, 0, 0, 0.5); stroke-width: 0.6; }
+.lane-svg text.board-no { font-size: 7px; font-weight: 400; fill: var(--ink-2); }
