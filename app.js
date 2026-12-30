@@ -1,7 +1,7 @@
 const PAGE_SIZE = 60;
 const BAG_KEY = "bowling-bag";
 const LANE_KEY = "bowling-lane";
-const LANE_DEFAULT = { preset: "house", length: 40, volume: "", ratio: "", speed: 26, rpm: 300, sale: true };
+const LANE_DEFAULT = { preset: "house", length: 40, volume: "", ratio: 10, speed: 26, rpm: 350, sale: true };
 const PRESETS = [
   ["house", "하우스 패턴 (일반 볼링장)", 40, 10],
   ["wolf", "PBA 울프 32피트", 32, 3],
