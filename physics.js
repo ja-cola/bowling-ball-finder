@@ -1,0 +1,76 @@
+// 공이 레인에서 미끄러지고 구르는 움직임을 시간 순서대로 계산한다.
+// 식: Ji 외, AIP Advances 15, 045222 (2025).
+// 마찰 값: USBC 투구 로봇 실험(2015, 평평한 패턴 17가지와 하우스 패턴)의 꺾인 보드와 입사각에 맞춤.
+// 스트라이크 확률: USBC 핀 캐리 연구(입사각 2, 4, 6도).
+const G = 9.81, R = 0.1085, FT = 0.3048, BOARD = 0.02703, INCH = 0.0254;
+const MU_OIL = 0.004, MU_DRY = 0.145, FLARE = 2;
+export const CENTER = 20;
+
+const STRIKE = {
+  2: [19, 11, 15, 53, 66, 79, 92, 95, 96, 97, 83, 73, 72, 76, 42, 28, 23, 28, 43, 28, 9],
+  4: [3, 8, 48, 62, 77, 87, 95, 89, 98, 97, 91, 78, 62, 36, 50, 67, 65, 56, 38, 13, 4],
+  6: [19, 58, 56, 87, 94, 93, 97, 99, 100, 99, 95, 83, 79, 47, 40, 67, 78, 59, 27, 7, 8],
+};
+
+// board: 핀에 닿을 때 공 가운데(던지는 손 쪽에서 센 보드), angle: 입사각(도)
+export function strikeChance(board, angle) {
+  const slot = ((CENTER - board) * BOARD / INCH - 0.5) / 0.25;
+  if (slot < 0 || slot > 20 || angle < 0) return 0;
+  const i = Math.min(19, Math.floor(slot)), t = slot - i;
+  const at = (deg) => STRIKE[deg][i] * (1 - t) + STRIKE[deg][i + 1] * t;
+  const a = Math.min(6, Math.max(2, angle));
+  const value = a <= 4 ? at(2) + (at(4) - at(2)) * (a - 2) / 2 : at(4) + (at(6) - at(4)) * (a - 4) / 2;
+  return value / 100 * Math.min(1, 0.6 + angle * 0.2);
+}
+
+// film[보드][반 피트]: 보드 하나, 1피트에 깔린 오일(µL). 보드는 던지는 손 쪽부터 1
+// 오일이 두꺼울수록 덜 걸린다. 0이 깔린 보드도 버핑으로 얇게 묻으므로 base만큼은 덮인 것으로 본다
+export function frictionMap(film, length, { half, base } = { half: 5, base: 0.9 }) {
+  return film.map((row) => row.map((oil, s) => {
+    const cover = s / 2 < length ? Math.max(1 - Math.exp(-oil / half), base) : 0;
+    return MU_DRY - (MU_DRY - MU_OIL) * cover;
+  }));
+}
+
+// lay: 파울 라인의 공 위치, arrow: 15피트의 위치(보드). 안쪽으로 꺾이는 쪽이 보드가 커지는 쪽
+export function rollBall(mu, { lay, arrow, speed, rpm, axis, rg, diff, grip, length = 0 }, trace) {
+  const v0 = speed / 3.6, w = rpm * Math.PI / 30, a = axis * Math.PI / 180, k2 = (rg * INCH) ** 2;
+  const launch = Math.atan2((lay - arrow) * BOARD, 15 * FT), dt = 0.004, factor = grip * (1 + FLARE * (diff - 0.035));
+  let x = lay * BOARD, y = 0, vx = -v0 * Math.sin(launch), vy = v0 * Math.cos(launch), wx = -w * Math.cos(a + launch), wy = w * Math.sin(a + launch);
+  let low = lay, lowFt = 0, exit = lay;
+  for (let i = 0; i < 1200; i++) {
+    const board = x / BOARD, ft = y / FT;
+    if (trace && i % 8 === 0) trace.push([ft, board]);
+    if (ft <= length) exit = board;
+    if (board < low) { low = board; lowFt = ft; }
+    if (board < 0.5 || board > 39.5) return { gutter: true, low, lowFt, ft };
+    if (ft >= 60) {
+      if (trace) trace.push([60, board]);
+      return { board, angle: Math.atan2(vx, vy) * 180 / Math.PI, low, lowFt, exit, rolled: Math.hypot(vx - R * wy, vy + R * wx) < 0.1, end: Math.hypot(vx, vy) };
+    }
+    const row = mu[Math.min(38, Math.max(0, Math.round(board) - 1))];
+    const sx = vx - R * wy, sy = vy + R * wx, s = Math.hypot(sx, sy);
+    const f = row[Math.min(row.length - 1, Math.floor(ft * 2))] * factor * G * Math.min(1, s / 0.08) / Math.max(s, 1e-9);
+    const ax = -f * sx, ay = -f * sy;
+    wx += R * ay / k2 * dt; wy -= R * ax / k2 * dt; vx += ax * dt; vy += ay * dt; x += vx * dt; y += vy * dt;
+  }
+  return { gutter: true, low, lowFt, ft: y / FT };
+}
+
+// 겨냥이 조금씩 빗나가는 것까지 넣어 스트라이크가 가장 잘 나오는 라인을 찾는다
+export function bestLine(mu, shot, miss = 0.9) {
+  // 점수가 비슷한 라인이 많아서, 실전 경험칙인 31의 법칙(오일을 벗어나는 보드 = 길이 - 31)에 가까운 쪽을 고른다
+  const near = (exit) => Math.exp(-(((exit - (shot.length - 31)) / 3) ** 2) / 2);
+  const step = 0.25, reach = 12, n = reach / step + 1;
+  const weights = Array.from({ length: 21 }, (_, i) => Math.exp(-(((i - 10) * step / miss) ** 2) / 2)), total = weights.reduce((x, y) => x + y, 0);
+  let best = null;
+  for (let lay = 6; lay <= 38; lay++) {
+    const hits = Array.from({ length: n }, (_, i) => { const r = rollBall(mu, { ...shot, lay, arrow: lay + 2 - i * step }); return r.gutter ? { p: 0, exit: 0 } : { p: strikeChance(r.board, r.angle), exit: r.exit, pocket: Math.abs(r.board - 17.5) <= 0.8 }; });
+    for (let i = 2; i < n; i += 2) {
+      if (!hits[i].pocket) continue;
+      const score = weights.reduce((sum, wt, j) => sum + wt * (hits[i + j - 10]?.p ?? 0), 0) / total, worth = score * near(hits[i].exit);
+      if (!best || worth > best.worth + 1e-6) best = { lay, arrow: lay + 2 - i * step, score, worth };
+    }
+  }
+  return best;
+}
