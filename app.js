@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z38";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z39";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -348,7 +348,8 @@ function renderList() {
 }
 
 function card(b, base, showHook = false) {
-  const score = base && !showHook ? similarity(base, b) : null;
+  const fit = base?.fits?.get(b.id).score ?? null;
+  const score = base && !showHook && fit === null ? similarity(base, b) : null;
   const shift = showHook ? b.hook - base.hook : null;
   return `<a class="card" href="#b=${b.id}">
     ${thumb(b)}
@@ -358,6 +359,7 @@ function card(b, base, showHook = false) {
       <span class="why">${esc(base && base.rg !== undefined ? reason(base, b) : specLine(b))}</span>
     </span>
     ${score === null ? "" : `<span class="score" title="스펙이 가까운 정도">${score}<small>%</small></span>`}
+    ${fit === null ? "" : `<span class="score" title="조건에 맞는 정도">${fit}<small>점</small></span>`}
     ${shift === null ? "" : `<span class="score" title="HOOK 점수 차이"><small>HOOK</small> ${signed(shift, 1)}</span>`}
   </a>`;
 }
@@ -671,9 +673,11 @@ function lanePlan(input) {
   const ratio = input.ratio === "" ? null : clamp(Number(input.ratio), 1, 15);
   const speed = clamp(Number(input.speed) || 26, 15, 36);
   const rpm = clamp(Number(input.rpm) || 300, 100, 650);
-  const balance = (rpm / 350) / (speed / 26);
+  // USBC 투구 로봇 실험(2015)에서 같은 비율로 바꾸면 구속이 회전수보다 4배 넘게 꺾임을 바꿨다. 전진 롤은 덜 꺾인다
+  const need = 8 * Math.log2(speed / 26) - 2 * Math.log2(rpm / 350) + (rollAxis() === 20 ? 0.8 : 0);
+  const balance = 2 ** (-need / 3);
   const laneNeed = 0.9 * (length - 40) / 4 + (volume === null ? 0 : 0.5 * (volume - 24) / 4);
-  const bowlerNeed = clamp(-3 * Math.log2(balance), -2.5, 2.5);
+  const bowlerNeed = clamp(need, -2.5, 2.5);
   const target = clamp(6 + laneNeed + bowlerNeed, 1.5, 9.5);
   const control = ratio === null ? 0 : ratio <= 4 ? 1 : ratio <= 8 ? 0.5 : 0;
   return { length, volume, ratio, speed, rpm, balance, laneNeed, bowlerNeed, target, control, board: Math.round(length - 31) };
@@ -986,16 +990,14 @@ function laneDiagram(plan, line) {
 
 const sameBall = (b) => `${b.brand}|${b.rg}|${b.diff}|${b.cover}|${b.coverstock}`;
 // 맞는 HOOK 점수에 가까운 순서, 비슷하면 최근 공 먼저. 색만 다른 공은 하나만 남긴다
-function rankBalls(balls, plan, target, n, skip = new Set(), perBrand = Infinity) {
+function rankBalls(balls, plan, target, n, skip) {
   const ranked = balls
     .map((b) => ({ b, step: Math.round(laneCost(b, plan, target) * 5), date: b.released || b.usbc || "" }))
     .sort((x, y) => x.step - y.step || y.date.localeCompare(x.date));
-  const out = [], brands = new Map();
+  const out = [];
   for (const { b } of ranked) {
-    const count = brands.get(b.brand) ?? 0;
-    if (skip.has(sameBall(b)) || count >= perBrand) continue;
+    if (skip.has(sameBall(b))) continue;
     skip.add(sameBall(b));
-    brands.set(b.brand, count + 1);
     out.push(b);
     if (out.length === n) break;
   }
@@ -1027,6 +1029,26 @@ function pickFromBall() {
   return section(title, grid(list, base, step !== "same") || '<p class="note">지금 파는 공 중에는 맞는 공이 없어요.</p>', note) + '<p class="note">지금 파는 공만 나와요. HOOK은 임의로 만든 점수라 정확하지 않아요.</p>';
 }
 
+const COVER_SHAPE = { 우레탄: -1, 솔리드: -0.6, 하이브리드: 0, 펄: 0.7 };
+const PICK_LEVEL = { low: 2, mid: 3, high: 4 };
+
+// 조건에 맞는 정도를 항목별 0~1로 매겨 100점으로 합친다. 모르는 항목은 빼고 나눈다. 비중은 이 페이지가 정했다
+function fitScore(b, plan, target, want, owned) {
+  const like = want.move === "smooth" ? -0.8 : want.move === "sharp" ? 0.8 : want.use === "first" || plan.balance > 1.2 ? -0.5 : 0;
+  const shape = clamp((COVER_SHAPE[b.cover] ?? 0) + (b.diff - 0.045) / 0.015 * 0.4 + ((b.mb ?? 0) >= 0.012 ? 0.2 : 0), -1, 1);
+  const level = laneLevel(b.lane), years = (Date.now() - Date.parse(b.released || b.usbc || "2020-01-01")) / 31557600000;
+  const gap = owned.length ? Math.min(...owned.map((o) => Math.abs(o.hook - b.hook))) : null;
+  const parts = [
+    ["공 세기", 50, Math.exp(-(((b.hook - target) / 0.9) ** 2) / 2)],
+    ["꺾이는 모양", 25, b.cover in COVER_SHAPE ? 1 - Math.min(1, Math.abs(shape - like) / 1.2) : 0.4],
+    ["회사 권장 레인", 10, level === null ? null : clamp(1 - Math.abs(level - (PICK_LEVEL[want.oil] - (want.use === "dry" ? 1 : 0))) / 2, 0, 1)],
+    ["가방 빈자리", 10, gap === null ? null : Math.min(1, gap / 1.2)],
+    ["최근 나온 공", 5, clamp((5 - years) / 3, 0, 1)],
+  ].filter(([, , v]) => v !== null);
+  const total = parts.reduce((sum, [, w]) => sum + w, 0);
+  return { score: Math.round(parts.reduce((sum, [, w, v]) => sum + w * v, 0) / total * 100), parts };
+}
+
 function pickResults() {
   if (pickMode() === "ball") return pickFromBall();
   const want = state.pick, plan = lanePlan({ ...PICK_LANE[want.oil], ratio: "", speed: state.profile.speed, rpm: state.profile.rpm });
@@ -1036,24 +1058,38 @@ function pickResults() {
   const pool = state.balls.filter((b) => b.status === "판매 중" && !state.bag.has(b.id) && (!want.brand || b.brand === want.brand)
     && (spare ? b.cover === "폴리에스터" : b.hasSpec && b.cover !== "폴리에스터" && (want.move === "any" || PICK_COVER[want.move].includes(b.cover))));
   const fresh = pool.filter((b) => spare || !owned.some((o) => o.hasSpec && similarity(o, b) >= 95));
-  const perBrand = want.brand ? Infinity : 2;
-  const list = spare ? fresh.filter((b, i) => fresh.findIndex((o) => o.brand === b.brand && o.line === b.line) === i).sort((x, y) => (y.released || y.usbc || "").localeCompare(x.released || x.usbc || "")).slice(0, 6) : rankBalls(fresh, plan, target, 6, new Set(), perBrand);
+  const fits = new Map(spare ? [] : fresh.map((b) => [b.id, fitScore(b, plan, target, want, owned.filter((o) => o.hasSpec))]));
+  const best = () => {
+    const seen = new Set(), brands = new Map();
+    return [...fresh].sort((x, y) => fits.get(y.id).score - fits.get(x.id).score || (y.released || y.usbc || "").localeCompare(x.released || x.usbc || "")).filter((b) => {
+      const count = brands.get(b.brand) ?? 0;
+      if (seen.has(sameBall(b)) || (!want.brand && count >= 2)) return false;
+      seen.add(sameBall(b));
+      return brands.set(b.brand, count + 1);
+    }).slice(0, 6);
+  };
+  const list = spare ? fresh.filter((b, i) => fresh.findIndex((o) => o.brand === b.brand && o.line === b.line) === i).sort((x, y) => (y.released || y.usbc || "").localeCompare(x.released || x.usbc || "")).slice(0, 6) : best();
   if (!list.length) return '<p class="note">조건에 맞는 공이 없어요. 브랜드나 꺾이는 모양을 바꿔 보세요.</p>';
   const [top, ...rest] = list, gap = top.hook - target;
   const why = spare ? ["플라스틱이라 거의 안 꺾여서, 남은 핀을 곧게 노리기 좋아요."] : [
-    `HOOK ${top.hook.toFixed(1)}. 고르신 조건에 맞는 점수 ${target.toFixed(1)}${Math.abs(gap) < 0.25 ? "과 거의 같아요." : `보다 조금 ${gap > 0 ? "강해요" : "약해요"}.`}`,
+    `HOOK ${top.hook.toFixed(1)}. 고르신 조건에 맞는 점수 ${target.toFixed(1)}${Math.abs(gap) < 0.25 ? `${josa(target.toFixed(1), "과", "와")} 거의 같아요.` : `보다 조금 ${gap > 0 ? "강해요" : "약해요"}.`}`,
     `${top.cover}: ${COVER_MOVE[top.cover] ?? "외피 종류가 따로 정해지지 않은 공이에요"}.`,
     ...(plan.balance > 1.2 ? ["구속에 비해 회전이 많으셔서 한 단계 약한 쪽으로 골랐어요."] : plan.balance < 0.85 ? ["회전에 비해 구속이 빠르셔서 한 단계 강한 쪽으로 골랐어요."] : []),
     ...(want.use === "first" ? ["처음 쓰기 쉽게 덜 꺾이고 움직임이 완만한 공을 먼저 골랐어요."] : want.use === "dry" ? ["오일이 줄어도 너무 일찍 꺾이지 않게 약한 공으로 골랐어요."] : []),
   ];
   const skipped = pool.length - fresh.length;
-  return `<section class="pick-top"><h2>제일 먼저 볼 공</h2>${grid([top], null)}<ul>${why.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+  return `<section class="pick-top"><h2>제일 먼저 볼 공</h2>${grid([top], spare ? null : { fits })}<ul>${why.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      ${spare ? "" : `<dl class="fit">${fits.get(top.id).parts.map(([name, , v]) => `<div><dt>${name}</dt><dd><i style="width:${Math.round(v * 100)}%"></i></dd></div>`).join("")}</dl>`}
       <button type="button" class="ghost" data-pick-lane="${esc(top.label)}">이 공으로 라인 보기</button></section>
-    ${section("이 공들도 맞아요", grid(rest, spare ? null : { hook: target }, !spare), spare ? "최근에 나온 순서예요." : `맞는 점수 ${target.toFixed(1)}에 가까운 순서예요. 숫자는 그 점수와의 차이예요.`)}
-    <p class="note">지금 파는 공 중에서 골랐어요.${owned.length ? " 가방에 있는 공은 뺐어요." : ""}${skipped ? ` 가진 공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_NOTE}`} 사기 전에 볼링장이나 프로샵에서 한 번 물어보세요.</p>`;
+    ${section("이 공들도 맞아요", grid(rest, spare ? null : { fits }), spare ? "최근에 나온 순서예요." : "조건에 맞는 정도를 100점으로 매긴 순서예요.")}
+    <p class="note">지금 파는 공 중에서 골랐어요.${owned.length ? " 가방에 있는 공은 뺐어요." : ""}${skipped ? ` 가진 공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_NOTE}`} ${spare ? "" : "점수는 공 세기를 절반, 꺾이는 모양을 4분의 1로 보고 회사 권장 레인, 가방 빈자리, 출시 시기를 더한 거예요. 비중은 Ballog가 정했어요. "}사기 전에 볼링장이나 프로샵에서 한 번 물어보세요.</p>`;
 }
 
-const josa = (word, withFinal, without) => ((word.charCodeAt(word.length - 1) - 0xac00) % 28 > 0 ? withFinal : without);
+// 받침이 있으면 앞의 조사. 숫자는 읽는 소리(영일이삼…)로 본다
+const josa = (word, withFinal, without) => {
+  const last = word.at(-1);
+  return (/\d/.test(last) ? "013678".includes(last) : (last.charCodeAt(0) - 0xac00) % 28 > 0) ? withFinal : without;
+};
 
 function renderPick() {
   document.body.dataset.view = "detail";
@@ -1208,7 +1244,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z38");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z39");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");

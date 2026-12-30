@@ -804,3 +804,8 @@ section:has(> .fold) { margin-top: 0; }
 .pick-more { margin-top: 10px; }
 .pick-more > div { padding: 0 16px 18px; }
 @media (max-width: 640px) { #pick-out section { margin-top: 32px; } }
+.fit { display: grid; gap: 8px; margin: 0 0 18px; }
+.fit div { display: grid; grid-template-columns: 112px 1fr; align-items: center; gap: 12px; }
+.fit dt { font-size: 15px; color: var(--ink-2); }
+.fit dd { height: 6px; margin: 0; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.fit i { display: block; height: 100%; border-radius: 3px; background: var(--ink); }
