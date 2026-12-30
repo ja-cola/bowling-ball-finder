@@ -287,3 +287,27 @@ dd { overflow-wrap: anywhere; }
 .lane-svg text { font-size: 9px; font-weight: 600; fill: var(--ink); }
 .tile .meta { display: flex; align-items: baseline; gap: 2px; }
 .mine { margin-left: auto; padding: 1px 8px; border-radius: 6px; background: var(--action); color: var(--on-action); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.bagbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-bottom: 14px; }
+.bagbar:empty { display: none; }
+#share-out { display: grid; gap: 8px; flex-basis: 100%; font-size: 15px; color: var(--ink-2); }
+#share-out:empty { display: none; }
+#share-out input, .vs-pick input { border: 1px solid var(--line); border-radius: 12px; background: var(--field); min-height: 52px; padding: 0 16px; width: 100%; font-size: 16px; }
+.vs-pick { display: grid; gap: 8px; margin: 24px 0 28px; font-size: 16px; font-weight: 600; max-width: 560px; }
+.vs-pick small { font-size: 14px; font-weight: 400; color: var(--ink-3); }
+.vs-wrap { overflow-x: auto; margin: 18px 0 12px; }
+.vs { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.vs thead td { width: 26%; }
+.vs thead th { padding: 0 8px 18px; text-align: left; vertical-align: bottom; font-weight: 400; }
+.vs thead a { display: grid; gap: 4px; }
+.vs thead .ball { width: min(100%, 170px); margin-bottom: 10px; }
+.vs thead strong { font-size: 22px; line-height: 1.15; font-weight: 600; overflow-wrap: anywhere; }
+.vs thead span { font-size: 15px; color: var(--ink-2); }
+.vs tbody th { text-align: left; font-size: 15px; font-weight: 400; color: var(--ink-3); padding: 13px 8px 13px 0; border-top: 1px solid var(--line); vertical-align: top; }
+.vs tbody td { padding: 13px 8px; border-top: 1px solid var(--line); color: var(--ink-2); overflow-wrap: anywhere; vertical-align: top; }
+.vs tr.diff td { color: var(--ink); font-weight: 600; }
+@media (max-width: 640px) {
+  .vs thead td { width: 24%; }
+  .vs thead strong { font-size: 17px; }
+  .vs tbody th, .vs tbody td { font-size: 14px; padding: 11px 6px 11px 0; }
+}
+.toggles[hidden] { display: none; }

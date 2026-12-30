@@ -133,7 +133,7 @@ function filtered() {
   const spec = $("#f-spec").checked, sale = $("#f-sale").checked, recent = $("#f-recent").checked;
   const inBag = state.tab === "bag";
   return state.balls.filter((b) =>
-    (inBag ? state.bag.has(b.id) : (!spec || b.hasSpec) && (!sale || b.status === "판매 중") && (!recent || b.recent)) &&
+    (inBag ? (state.shared || state.bag).has(b.id) : (!spec || b.hasSpec) && (!sale || b.status === "판매 중") && (!recent || b.recent)) &&
     (!brand || b.brand === brand) && (!cover || b.cover === cover) && words.every((w) => b.key.includes(w)));
 }
 
@@ -145,14 +145,17 @@ const specLine = (b) => [b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.ha
 
 function renderList() {
   const rows = filtered();
-  $("#count").textContent = state.tab === "bag" && !state.bag.size
+  $("#bagbar").innerHTML = state.tab !== "bag" ? ""
+    : state.shared ? `<button type="button" class="primary" data-act="import">내 볼링백에 담기</button><a class="ghost" href="#bag">내 볼링백 보기</a>`
+    : state.bag.size ? `<button type="button" class="ghost" data-act="share">링크로 내보내기</button><output id="share-out"></output>` : "";
+  $("#count").textContent = state.tab === "bag" && !state.shared && !state.bag.size
     ? "아직 담은 공이 없습니다. 공을 열어 ‘내 볼링백에 담기’를 누르세요."
     : `${rows.length.toLocaleString("ko-KR")}개`;
   $("#list").innerHTML = rows.slice(0, state.shown).map((b) => `
     <li><a class="tile" href="#b=${b.id}">
       ${thumb(b, "lg")}
       <strong>${esc(b.name)}</strong>
-      <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${state.tab !== "bag" && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
+      <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${(state.tab !== "bag" || state.shared) && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
       <span class="spec">${[b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
       ${b.status === "판매 중" ? '<em class="sale">판매 중</em>' : ""}
     </a></li>`).join("");
@@ -257,6 +260,8 @@ function renderDetail() {
         ${b.hasSpec ? `<dl class="specs">${[["RG", b.rg.toFixed(3)], ["디퍼렌셜", b.diff.toFixed(3)], ["매스바이어스", b.mb !== null ? b.mb.toFixed(3) : ""]].filter(([, v]) => v).map(([k, v]) => `<div><dd>${v}</dd><dt>${k}</dt></div>`).join("")}</dl>` : ""}
         <div class="actions">
           <button type="button" class="primary" id="bag-toggle" aria-pressed="${inBag}">${inBag ? "내 볼링백에서 빼기" : "내 볼링백에 담기"}</button>
+          ${b.hasSpec ? `<a class="ghost" href="#vs=${b.id}">다른 공과 비교</a>` : ""}
+          <a class="ghost" href="https://search.shopping.naver.com/search/all?query=${encodeURIComponent(`${b.ko || b.name} 볼링공`)}" target="_blank" rel="noopener">네이버 쇼핑에서 찾기</a>
           ${b.source ? `<a class="ghost" href="${esc(b.source)}" target="_blank" rel="noopener">원자료 보기</a>` : ""}
         </div>
       </div>
@@ -472,20 +477,52 @@ function onLaneInput(e) {
   animateLane(before);
 }
 
+function renderCompare(ids) {
+  const el = $("#detail");
+  const [a, b] = ids.map((id) => state.byId.get(id));
+  document.body.dataset.view = "detail";
+  document.title = "공 비교, Ballog";
+  if (!a) { location.hash = ""; return; }
+  const head = (x) => `<th scope="col"><a href="#b=${x.id}">${thumb(x, "lg")}<strong>${esc(x.name)}</strong><span>${esc([x.brand, x.year].filter(Boolean).join(", "))}</span></a></th>`;
+  const num = (v, digits) => (v === null || v === undefined ? "" : v.toFixed(digits));
+  const rows = !b ? "" : [
+    ["꺾임 정도", num(a.hook, 1), num(b.hook, 1)], ["외피", a.cover, b.cover], ["커버스톡", a.coverstock, b.coverstock], ["출고 마감", a.finish, b.finish],
+    ["코어", a.core, b.core], ["코어 형태", a.coreType, b.coreType], ["RG", num(a.rg, 3), num(b.rg, 3)], ["디퍼렌셜", num(a.diff, 3), num(b.diff, 3)],
+    ["매스바이어스", num(a.mb, 3), num(b.mb, 3)], ["판매 상태", a.status, b.status],
+  ].filter(([, x, y]) => x || y).map(([k, x, y]) => `<tr${x !== y ? ' class="diff"' : ""}><th scope="row">${k}</th><td>${esc(x || "자료 없음")}</td><td>${esc(y || "자료 없음")}</td></tr>`).join("");
+  let verdict = "";
+  if (b && a.hasSpec && b.hasSpec) {
+    const gap = b.hook - a.hook;
+    const score = Math.round(similarity(a, b));
+    const hook = Math.abs(gap) < 0.4 ? "꺾이는 정도는 거의 같아요." : `${esc(gap > 0 ? b.name : a.name)}가 ${Math.abs(gap) >= 1.5 ? "꽤 많이" : "조금"} 더 꺾여요(차이 ${Math.abs(gap).toFixed(1)}).`;
+    const roll = Math.abs(a.rg - b.rg) < 0.015 ? "구르기 시작하는 시점도 비슷해요." : `${esc(a.rg < b.rg ? a.name : b.name)}가 RG가 낮아서 더 일찍 구르기 시작해요.`;
+    const role = score >= 80 ? "둘은 역할이 거의 겹쳐요. 둘 다 살 필요는 적어요." : score >= 40 ? "성격은 가깝지만 차이가 있어요." : "성격이 꽤 달라서 서로 다른 상황에 쓸 수 있어요.";
+    verdict = `<p class="verdict">${role}</p><p class="note">${hook} ${roll} 스펙이 가까운 정도는 100점 중 ${score}점이에요.</p>`;
+  }
+  el.innerHTML = `
+    <a class="back" href="#b=${a.id}">${esc(a.name)}로 돌아가기</a>
+    <header class="lane-head"><h1>공 비교</h1></header>
+    <label class="vs-pick">비교할 공<input id="vs-pick" type="search" list="ball-names" value="${b ? esc(b.label) : ""}" placeholder="공 이름을 입력해 고르세요" autocomplete="off"><small>목록에서 고르면 바로 비교해요. RG와 디퍼렌셜 자료가 있는 공만 나와요.</small></label>
+    ${b ? `${verdict}<div class="vs-wrap"><table class="vs"><thead><tr><td></td>${head(a)}${head(b)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">서로 다른 칸은 밝게 표시했어요. RG와 디퍼렌셜은 15파운드 기준이에요.</p>` : ""}`;
+}
+
 function currentId() {
   return new URLSearchParams(location.hash.slice(1)).get("b") || "";
 }
 
 function render() {
   const hash = location.hash;
-  state.tab = hash === "#bag" ? "bag" : "all";
-  for (const [id, on] of [["#nav-all", hash === "" || hash === "#"], ["#nav-lane", hash === "#lane"], ["#nav-bag", hash === "#bag"]]) {
+  const params = new URLSearchParams(hash.slice(1));
+  const sharedIds = (params.get("bag") || "").split(",").filter((id) => state.byId.has(id));
+  state.shared = sharedIds.length ? new Set(sharedIds) : null;
+  state.tab = hash === "#bag" || state.shared ? "bag" : "all";
+  for (const [id, on] of [["#nav-all", hash === "" || hash === "#"], ["#nav-lane", hash === "#lane"], ["#nav-bag", state.tab === "bag"]]) {
     if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
   }
   document.querySelector(".toggles").hidden = state.tab === "bag";
-  $("#headline").innerHTML = state.tab === "bag" ? "내 볼링백. <span>담아 두면 새 공이랑 겹치는지 봐 드려요.</span>" : "Lookin' for?";
+  $("#headline").innerHTML = state.shared ? `받은 볼링백. <span>공 ${state.shared.size}개예요. 담으면 내 볼링백에 더해져요.</span>` : state.tab === "bag" ? "내 볼링백. <span>담아 두면 새 공이랑 겹치는지 봐 드려요.</span>" : "Lookin' for?";
   renderList();
-  if (hash === "#lane") { renderLane(); window.scrollTo(0, 0); } else renderDetail();
+  if (hash === "#lane") { renderLane(); window.scrollTo(0, 0); } else if (params.has("vs")) { renderCompare(params.get("vs").split(",")); window.scrollTo(0, 0); } else renderDetail();
   if (document.body.dataset.view === "list") {
     const last = state.lastId && document.querySelector(`.tile[href="#b=${state.lastId}"] .ball`);
     if (last) last.style.viewTransitionName = "ball";
@@ -548,6 +585,12 @@ $("#detail").addEventListener("click", (e) => {
   render();
 });
 $("#detail").addEventListener("input", (e) => {
+  if (e.target.id === "vs-pick") {
+    const other = state.byLabel.get(e.target.value);
+    const base = new URLSearchParams(location.hash.slice(1)).get("vs").split(",")[0];
+    if (other && other.id !== base) location.hash = `vs=${base},${other.id}`;
+    return;
+  }
   if (e.target.id.startsWith("lane-")) onLaneInput(e);
 });
 $("#detail").addEventListener("submit", (e) => e.preventDefault());
@@ -566,6 +609,18 @@ document.addEventListener("error", (e) => {
     e.target.replaceWith(blank);
   }
 }, true);
+$("#bagbar").addEventListener("click", async (e) => {
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  if (act === "import") {
+    for (const id of state.shared) state.bag.add(id);
+    localStorage.setItem(BAG_KEY, JSON.stringify([...state.bag]));
+    location.hash = "bag";
+  } else if (act === "share") {
+    const url = `${location.origin}${location.pathname}#bag=${[...state.bag].join(",")}`;
+    const copied = await navigator.clipboard?.writeText(url).then(() => true, () => false);
+    $("#share-out").innerHTML = `${copied ? "링크를 복사했어요. 붙여 넣어 보내세요." : "아래 링크를 길게 눌러 복사하세요."}<input type="text" readonly value="${esc(url)}" aria-label="볼링백 링크">`;
+  }
+});
 $("#brands").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
