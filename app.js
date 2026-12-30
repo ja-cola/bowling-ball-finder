@@ -645,7 +645,7 @@ function laneDiagram(plan, line) {
   const cells = oilCells(rows);
   const point = (ft, board) => `${xOf(board).toFixed(1)} ${yOf(ft).toFixed(1)}`;
   const path = `M${point(0, line.lay)} L${point(15, line.arrow)} L${point(plan.length, line.breakBoard)} Q${point(plan.length + 6, line.breakBoard - 0.5)} ${point(60, 17.5)}`;
-  return `<figure class="lane-fig"><svg class="lane-svg" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 ${top - DECK} 180 ${LANE_LEN + 14 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
+  return `<figure class="lane-fig"><button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button><svg class="lane-svg" data-speed="${plan.speed}" data-rpm="${plan.rpm}" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 ${top - DECK} 180 ${LANE_LEN + 14 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
     <rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/>
     ${known ? `<rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>` : ""}
     <g class="lane-oil">${cells}</g>
@@ -653,9 +653,11 @@ function laneDiagram(plan, line) {
     ${[5, 10, 15, 20, 25, 30, 35].map((n) => `<text class="board-no" x="${xOf(n)}" y="${top + LANE_LEN + 9}" text-anchor="middle">${n}</text>`).join("")}
     ${Array.from({ length: 60 }, (_, i) => i + 1).map((ft) => { const major = ft % 5 === 0; return `${ft % 10 === 0 ? `<line class="lane-tick" x1="0" x2="156" y1="${yOf(ft)}" y2="${yOf(ft)}"/>` : ""}<line class="lane-rule" x1="156" x2="${major ? 162 : 159}" y1="${yOf(ft)}" y2="${yOf(ft)}"/>${major ? `<text x="165" y="${yOf(ft) + 3}">${ft}</text>` : ""}`; }).join("")}
     ${[5, 10, 15, 20, 25, 30, 35].map((board) => `<path class="lane-arrow" d="M${xOf(board) - 2.5} ${yOf(15 - Math.abs(20 - board) * 0.12) + 4} l2.5 -7 l2.5 7z"/>`).join("")}
-    ${[3, 2, 1, 0].flatMap((row) => Array.from({ length: row + 1 }, (_, i) => `<path class="lane-pin" transform="translate(${78 + (i * 2 - row) * 19} ${top - row * 15})" d="M0-17c2.2 0 3 1.7 2.8 3.4C2.6-11.500 2-10.600 2.300-9.200 2.800-7.200 4.400-6.200 4.400-3.600 4.400-1.800 3.200 0 2.600 0H-2.600C-3.200 0-4.400-1.800-4.400-3.600-4.400-6.200-2.800-7.200-2.300-9.200-2-10.600-2.600-11.500-2.800-13.600-3-15.300-2.200-17 0-17z"/><path class="lane-pin-band" transform="translate(${78 + (i * 2 - row) * 19} ${top - row * 15})" d="M-2.300-10.600H2.300M-2.300-9.200H2.300"/>`)).join("")}
+    ${[3, 2, 1, 0].flatMap((row) => Array.from({ length: row + 1 }, (_, i) => `<g class="lane-pin-set"><path class="lane-pin" transform="translate(${78 + (i * 2 - row) * 19} ${top - row * 15})" d="M0-17c2.2 0 3 1.7 2.8 3.4C2.6-11.500 2-10.600 2.300-9.200 2.800-7.200 4.400-6.200 4.400-3.600 4.400-1.800 3.200 0 2.600 0H-2.600C-3.200 0-4.400-1.800-4.400-3.600-4.400-6.200-2.800-7.200-2.300-9.200-2-10.600-2.600-11.500-2.800-13.600-3-15.300-2.200-17 0-17z"/><path class="lane-pin-band" transform="translate(${78 + (i * 2 - row) * 19} ${top - row * 15})" d="M-2.300-10.600H2.300M-2.300-9.200H2.300"/></g>`)).join("")}
     <path class="lane-path" d="${path}"/>
     <circle class="lane-break" cx="${xOf(line.breakBoard)}" cy="${yOf(plan.length)}" r="3.5"/>
+    <g class="roll-ball" hidden><circle class="roll-skin" r="${BALL_R}"/><circle class="roll-mark"/><circle class="roll-hole"/><circle class="roll-hole"/><circle class="roll-hole"/></g>
+    <text class="roll-count" text-anchor="middle"></text>
   </svg>
   <figcaption>${known ? `정비 기계에 넣는 로드 표로 그렸어요. 기계가 뿌린 양이라, 공이 지나가면 달라져요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""} 진할수록 오일이 많아요.` : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b> 길이, 오일량, 비율만으로는 모양을 알 수 없어요."} 세로 선 한 칸이 1보드이고 아래 숫자는 오른쪽부터 센 보드 번호, 오른쪽 숫자는 파울 라인부터의 거리(피트)예요. 흰 선은 추천 라인, 점은 공이 꺾이는 곳이에요.</figcaption></figure>`;
 }
@@ -770,7 +772,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z12");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z13");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1049,6 +1051,82 @@ function render() {
 
 const laneKey = () => document.querySelector(".lane-svg")?.dataset.key || "";
 
+const BALL_R = 9;
+const LANE_M = 18.29;
+
+// 파울 라인에서 핀까지 걸리는 시간(초)과 그동안 도는 횟수. 구속과 회전수는 끝까지 같다고 본다
+const rollFacts = (speed, rpm) => {
+  const seconds = LANE_M / (speed / 3.6);
+  return { seconds, turns: (rpm / 60) * seconds };
+};
+
+// 단위 구 위의 점을 수평축 (ax, ay)로 angle만큼 돌린다
+function spinPoint([x, y, z], ax, ay, angle) {
+  const c = Math.cos(angle), s = Math.sin(angle), k = (ax * x + ay * y) * (1 - c);
+  return [x * c + ay * z * s + ax * k, y * c - ax * z * s + ay * k, z * c + (ax * y - ay * x) * s];
+}
+
+function rollBall(svg) {
+  if (svg.dataset.rolling) return;
+  svg.dataset.rolling = "1";
+  const { seconds, turns } = rollFacts(Number(svg.dataset.speed), Number(svg.dataset.rpm));
+  const path = svg.querySelector(".lane-path"), ball = svg.querySelector(".roll-ball"), count = svg.querySelector(".roll-count");
+  const pins = [...svg.querySelectorAll(".lane-pin-set")];
+  const total = path.getTotalLength();
+  const line = Array.from({ length: 241 }, (_, i) => path.getPointAtLength((total * i) / 240));
+  const start = line[0], end = line.at(-1), before = line.at(-12);
+  const slope = (end.x - before.x) / (before.y - end.y);
+  const at = (t) => {
+    const y = start.y + (end.y - start.y) * t;
+    if (t >= 1) return { x: end.x + (end.y - y) * slope, y };
+    const i = Math.max(1, line.findIndex((p) => p.y <= y)), a = line[i - 1], b = line[i];
+    return { x: a.x + ((b.x - a.x) * (a.y - y)) / (a.y - b.y || 1), y };
+  };
+  const dots = [...ball.querySelectorAll(".roll-hole, .roll-mark")];
+  let points = [[0, -0.35, -0.94], [-0.2, 0.35, 0.91], [0.2, 0.35, 0.91], [0, -0.1, 0.99]];
+  const from = performance.now();
+  let last = 0, hit = false;
+  ball.removeAttribute("hidden");
+  const frame = (now) => {
+    if (!svg.isConnected) return;
+    const t = Math.max(0, (now - from) / 1000 / seconds);
+    const { x, y } = at(t);
+    // 처음엔 옆으로 비스듬히 돌다가 핀에 가까워질수록 앞으로 구른다
+    const tilt = 0.9 * (1 - Math.min(1, t)) ** 0.7;
+    points = points.map((p) => spinPoint(p, -Math.cos(tilt), -Math.sin(tilt), (t - last) * turns * 2 * Math.PI));
+    last = t;
+    ball.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
+    dots.forEach((dot, i) => {
+      const [px, py, pz] = points[i];
+      dot.setAttribute("cx", (px * BALL_R * 0.92).toFixed(2));
+      dot.setAttribute("cy", (-py * BALL_R * 0.92).toFixed(2));
+      dot.setAttribute("r", pz > 0 ? ((i ? 1.5 : 2.2) * (0.35 + 0.65 * pz)).toFixed(2) : 0);
+    });
+    count.setAttribute("x", Math.min(126, Math.max(30, x + (x > 78 ? -34 : 34))));
+    count.setAttribute("y", Math.max(end.y + 26, y + 4));
+    count.textContent = `${(Math.min(1, t) * turns).toFixed(1)}바퀴`;
+    if (t >= 0.985 && !hit) { hit = true; knock(pins, x); }
+    if (t < 1.3) return requestAnimationFrame(frame);
+    ball.setAttribute("hidden", "");
+    count.setAttribute("x", 78);
+    count.textContent = `${turns.toFixed(1)}바퀴, ${seconds.toFixed(1)}초`;
+    setTimeout(() => {
+      for (const pin of pins) for (const a of pin.getAnimations()) a.reverse();
+      count.textContent = "";
+      delete svg.dataset.rolling;
+    }, 2200);
+  };
+  requestAnimationFrame(frame);
+}
+
+function knock(pins, x) {
+  for (const pin of pins) {
+    const box = pin.getBBox(), cx = box.x + box.width / 2, back = (22 - box.y - box.height) / 15;
+    const side = cx < x ? -1 : 1, far = 10 + Math.abs(cx - x) * 0.25;
+    pin.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${side * far}px, -14px) rotate(${side * 110}deg)`, opacity: 0 }], { duration: 480, delay: back * 70, easing: "cubic-bezier(0.1, 0.6, 0.4, 1)", fill: "both" });
+  }
+}
+
 function animateLane(before) {
   const svg = document.querySelector(".lane-svg");
   if (!svg || !before || svg.dataset.key === before) return;
@@ -1090,6 +1168,7 @@ for (const id of ["#q", "#f-brand", "#f-cover", "#f-power", "#f-sort", "#f-spec"
   $(id).addEventListener("input", () => { state.shown = PAGE_SIZE; renderList(); });
 }
 $("#detail").addEventListener("click", (e) => {
+  if (e.target.closest('.lane-svg, [data-act="roll"]')) { rollBall($(".lane-svg")); return; }
   if (e.target.closest('[data-act="to-line"]')) { $(".lane-view").scrollIntoView({ block: "start" }); return; }
   const patternTool = e.target.closest('[data-pattern-view], [data-pattern-mode], [data-pattern-add], [data-pattern-remove], [data-act="maker-open"]');
   if (patternTool) { onPatternClick(patternTool); return; }

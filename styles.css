@@ -619,7 +619,7 @@ main section > h2, .lane-view { scroll-margin-top: 78px; }
 #count { scroll-margin-top: 90px; }
 @media (max-width: 640px) { .filter-foot { bottom: 72px; } #count { scroll-margin-top: 16px; } }
 @media (max-width: 900px) {
-  .lane-svg { max-height: calc(100svh - 160px); }
+  .lane-svg { max-height: calc(100svh - 212px); }
   .lane-view { scroll-margin-top: 10px; }
 }
 @media (max-width: 640px) {
@@ -641,3 +641,11 @@ main section > h2, .lane-view { scroll-margin-top: 78px; }
   .vs tbody th { grid-column: 1 / -1; padding: 12px 0 2px; }
   .vs tbody td { padding: 0 0 12px; border-top: 0; font-size: 17px; }
 }
+.lane-svg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.roll-btn { display: block; width: 100%; min-height: 44px; margin-bottom: 8px; border: 0; border-radius: 12px; background: var(--surface); font-size: 16px; font-weight: 600; cursor: pointer; }
+.roll-ball[hidden] { display: none; }
+.roll-skin { fill: #fff; stroke: #1d1d1f; stroke-width: 1; }
+.roll-hole { fill: #1d1d1f; }
+.roll-mark { fill: #d70015; }
+.lane-svg text.roll-count { font-size: 12px; font-weight: 700; fill: #fff; stroke: #1d1d1f; stroke-width: 3; paint-order: stroke; }
+.lane-pin-set { transform-box: fill-box; transform-origin: center; }
