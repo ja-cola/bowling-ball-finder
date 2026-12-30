@@ -23,6 +23,7 @@ const PRESETS = [
   { k: "shark", name: "PBA 샤크 48피트", length: 48, ratio: 3, volume: "" },
 ];
 const LOADS = {"easy-street":{"f":[[2,2,2,0,2.5],[10,10,4,2.5,12.7],[11,11,2,12.7,17.8],[13,13,4,17.8,28]],"r":[[14,14,2,33,27.9],[13,13,4,27.9,17.7],[12,12,4,17.7,9.8],[11,11,2,9.8,5.9]]},"jinseung-c":{"f":[[5,5,3,0,3],[8,7,4,3,13],[10,9,3,13,22],[12,12,3,22,31],[13,13,3,31,41]],"r":[[13,13,2,40,34],[10,10,3,34,25],[9,9,4,25,15],[7,7,2,15,11]]},"jinseung-a":{"f":[[4,4,3,0,4],[7,6,3,4,11],[9,8,4,11,22],[10,10,2,22,28],[12,11,2,28,35],[14,15,2,35,42]],"r":[[13,13,4,38,26],[11,11,3,26,16],[10,9,2,16,10],[9,8,2,10,5]]},"jinseung-b":{"f":[[2,2,3,0,3],[7,7,1,3,5],[9,9,1,5,7],[10,10,2,7,12],[11,12,3,12,18],[13,13,3,18,25],[14,15,2,25,30]],"r":[[14,13,2,35,30],[13,12,2,30,25],[11,11,3,25,17],[10,10,2,17,13],[9,9,1,13,11],[7,8,1,11,10],[5,5,2,10,6]]},"plutonium":{"f":[[2,2,5,0,7.9],[5,5,1,7.9,9.8],[6,6,1,9.8,11.7],[8,7,1,11.7,13.6],[10,9,2,13.6,17.5],[12,11,1,17.5,20],[13,12,1,20,22.5]],"r":[[13,12,1,30,26.9],[11,10,2,26.9,21.8],[9,9,1,21.8,19.3],[7,7,1,19.3,16.8],[2,2,2,16.8,12.9]]},"jinseung-4th":{"f":[[2,2,2,0,1.9],[8,8,3,1.9,7.8],[10,10,3,7.8,15.4],[10,10,3,15.4,23],[11,11,2,23,29.2]],"r":[[12,12,2,38,31.8],[11,11,2,31.8,25.6],[10,10,2,25.6,20.5],[9,9,2,20.5,16.6],[8,8,2,16.6,12.7],[7,7,1,12.7,10.8]]},"andong-4th":{"f":[[2,2,3,0,2.8],[6,6,3,2.8,10.4],[7,7,3,10.4,18],[8,8,3,18,25.6],[9,9,3,25.6,33.2],[12,12,1,33.2,36.3]],"r":[[13,13,1,35,31.4],[10,10,1,31.4,28.9],[9,9,1,28.9,26.4],[8,8,1,26.4,23.9],[7,7,1,23.9,21.4],[6,6,1,21.4,18.9],[5,5,1,18.9,17]]}};
+const TINT = { Storm: "#1d4ed8", "Roto Grip": "#b91c1c", "900 Global": "#0f766e", Brunswick: "#7f1d1d", Hammer: "#c2410c", Motiv: "#a16207", Radical: "#6d28d9", DV8: "#be185d", Ebonite: "#3f3f46", Track: "#0e7490", "Columbia 300": "#4d7c0f", "Lord Field": "#1e3a8a" };
 const COVER_BASE = { 솔리드: 6.5, 하이브리드: 6, 펄: 5.2, 기타: 5.5, 우레탄: 3, 폴리에스터: 1 };
 const COVER_GAP = {
   "솔리드|하이브리드": 0.6, "하이브리드|펄": 0.6, "솔리드|펄": 1.1,
@@ -148,7 +149,7 @@ function renderList() {
     ? "아직 담은 공이 없습니다. 공을 열어 ‘내 볼링백에 담기’를 누르세요."
     : `${rows.length.toLocaleString("ko-KR")}개`;
   $("#list").innerHTML = rows.slice(0, state.shown).map((b) => `
-    <li><a class="tile" href="#b=${b.id}">
+    <li><a class="tile" style="--tint:${TINT[b.brand] || "#2a2a2c"}" href="#b=${b.id}">
       ${thumb(b, "lg")}
       <strong>${esc(b.name)}</strong>
       <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}</span>
@@ -228,9 +229,9 @@ function renderDetail() {
       <label><input type="checkbox" id="sim-sale"${state.simSale ? " checked" : ""}> 판매 중만</label>
       <label><input type="checkbox" id="sim-other"${state.simOther ? " checked" : ""}> 다른 브랜드만</label></div>`;
     body += bagCompare(b);
-    body += `<section><h2>비슷한 공</h2><p class="note">RG, 디퍼렌셜, 매스바이어스, 외피, 코어, 마감이 가까운 순서입니다. 숫자는 스펙이 가까운 정도이고, 실제 구질이 같다는 뜻은 아닙니다.</p>${chips}${grid(similar, b) || '<p class="note">조건에 맞는 공이 없습니다.</p>'}</section>`;
-    body += section("조금 덜 꺾이는 공", grid(shifted(-1), b, true), "꺾임 정도가 한 단계쯤 낮은 공 중에서 나머지 스펙이 가까운 공입니다.");
-    body += section("조금 더 꺾이는 공", grid(shifted(1), b, true), "꺾임 정도가 한 단계쯤 높은 공 중에서 나머지 스펙이 가까운 공입니다.");
+    body += `<section><h2>비슷한 공</h2><p class="note">스펙이 가까운 순서예요. 숫자는 얼마나 가까운지이고, 구질까지 같다는 뜻은 아니에요.</p>${chips}${grid(similar, b) || '<p class="note">조건에 맞는 공이 없습니다.</p>'}</section>`;
+    body += section("조금 덜 꺾이는 공", grid(shifted(-1), b, true), "한 단계쯤 덜 꺾이면서 나머지는 비슷한 공이에요.");
+    body += section("조금 더 꺾이는 공", grid(shifted(1), b, true), "한 단계쯤 더 꺾이면서 나머지는 비슷한 공이에요.");
   } else {
     body += `<section><h2>비슷한 공</h2><p class="note">이 공은 RG와 디퍼렌셜 자료가 없어 비슷한 공을 계산할 수 없습니다.</p></section>`;
   }
@@ -243,22 +244,26 @@ function renderDetail() {
   el.innerHTML = `
     <a class="back" href="#">목록으로</a>
     <header class="hero">
-      ${thumb(b, "big")}
+      <div class="anno">${thumb(b, "big")}<span class="dot d1" aria-hidden="true">1</span><span class="dot d2" aria-hidden="true">2</span></div>
       <div class="hero-text">
         <p class="brand">${esc([b.brand, b.year].filter(Boolean).join(", "))}</p>
         <h1>${esc(b.name)}</h1>
         ${b.ko ? `<p class="ko">${esc(b.ko)}</p>` : ""}
         <p class="status" data-status="${esc(b.status)}">${esc(b.status || "판매 상태 미확인")}</p>
+        <ol class="callouts">
+          <li><b>외피</b><strong>${esc(b.cover || "미확인")}</strong><span>${esc([b.coverstock, b.finish].filter(Boolean).join(", "))}</span></li>
+          <li><b>코어</b><strong>${esc(b.coreType && b.coreType !== "제조사 미표기" ? b.coreType : "형태 미표기")}</strong><span>${esc(b.core)}</span></li>
+        </ol>
+        ${b.hasSpec ? `<dl class="specs">${[["RG", b.rg.toFixed(3)], ["디퍼렌셜", b.diff.toFixed(3)], ["매스바이어스", b.mb !== null ? b.mb.toFixed(3) : ""]].filter(([, v]) => v).map(([k, v]) => `<div><dd>${v}</dd><dt>${k}</dt></div>`).join("")}</dl>` : ""}
         <div class="actions">
           <button type="button" class="primary" id="bag-toggle" aria-pressed="${inBag}">${inBag ? "내 볼링백에서 빼기" : "내 볼링백에 담기"}</button>
           ${b.source ? `<a class="ghost" href="${esc(b.source)}" target="_blank" rel="noopener">원자료 보기</a>` : ""}
         </div>
       </div>
     </header>
-    ${b.hasSpec ? `<dl class="specs">${[["RG", b.rg.toFixed(3)], ["디퍼렌셜", b.diff.toFixed(3)], ["매스바이어스", b.mb !== null ? b.mb.toFixed(3) : ""], ["외피", b.cover], ["코어", b.coreType === "제조사 미표기" ? "" : b.coreType]].filter(([, v]) => v).map(([k, v]) => `<div><dd>${esc(v)}</dd><dt>${esc(k)}</dt></div>`).join("")}</dl>` : ""}
     ${b.note ? `<p class="lead">${esc(b.note)}</p>` : ""}
-    <section><h2>이 공의 성격</h2>
-      ${b.hook === null ? "" : `<div class="meter" role="img" aria-label="꺾임 정도 10 중 ${b.hook.toFixed(1)}"><span>덜 꺾임</span><div class="track"><i style="inset-inline-start:${((b.hook - 1) / 9 * 100).toFixed(1)}%"></i></div><span>많이 꺾임</span></div><p class="note">꺾임 정도는 외피, 디퍼렌셜, RG, 마감으로 추정한 값입니다. 구속과 회전수, 지공에 따라 달라집니다.</p>`}
+    <section><h2>어떤 공이냐면</h2>
+      ${b.hook === null ? "" : `<div class="meter" role="img" aria-label="꺾임 정도 10 중 ${b.hook.toFixed(1)}"><span>덜 꺾임</span><div class="track"><i style="inset-inline-start:${((b.hook - 1) / 9 * 100).toFixed(1)}%"></i></div><span>많이 꺾임</span></div><p class="note">외피, 디퍼렌셜, RG, 마감으로 어림한 값이에요. 구속이나 회전수, 지공에 따라 달라져요.</p>`}
       <dl class="traits">${traits(b).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       ${b.memo ? `<p class="note">${esc(b.memo)}</p>` : ""}
     </section>
@@ -385,16 +390,16 @@ function laneResults() {
   return `
     <div class="lane-view">${laneDiagram(plan, line)}<div class="lane-side">
     <h2>${ball ? esc(ball.name) + "로 칠 때" : "이 패턴의 기본 라인"}</h2>
-    ${fit ? `<p class="verdict">${fit}</p>` : '<p class="note">위에서 공을 고르면 그 공에 맞춘 라인으로 바뀝니다.</p>'}
+    ${fit ? `<p class="verdict">${fit}</p>` : '<p class="note">위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요.</p>'}
     <dl class="specs line"><div><dd>${line.stand}</dd><dt>서는 곳(보드)</dt></div><div><dd>${line.arrow}</dd><dt>겨냥할 화살표 지점(보드)</dt></div><div><dd>${line.breakBoard}</dd><dt>꺾이는 곳(보드)</dt></div></dl>
-    <p class="note">오른손 기준이고 보드 번호는 오른쪽 거터부터 셉니다. 왼손은 왼쪽부터 같은 번호입니다. 서는 곳은 놓는 지점에 7보드를 더한 어림값입니다. 계산으로 잡은 출발점이라, 두세 번 던져 보고 옮기세요.</p>
+    <p class="note">오른손 기준이에요. 보드는 오른쪽 거터부터 세고, 왼손이면 왼쪽부터 같은 번호예요. 계산으로 잡은 출발점이니 두세 번 던져 보고 옮기세요.</p>
     <div class="meter" role="img" aria-label="목표 꺾임 정도 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
     <dl class="traits">
       <div><dt>레인</dt><dd>${lane}${flat} 공이 오일을 벗어나는 지점은 ${plan.board}번 보드 근처입니다(31의 법칙).</dd></div>
       <div><dt>투구</dt><dd>${style}</dd></div>
     </dl></div></div>
-    <section><h2>이 레인에 맞는 공</h2><p class="note">목표 꺾임 정도에 가까운 순서입니다. 숫자는 목표와의 차이입니다.</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없습니다.</p>'}</section>
-    ${section("레인이 마르면 바꿀 공", grid(lighter, { hook: plan.target }, true), "게임이 진행되어 오일이 줄면 공이 일찍 꺾입니다. 한 단계 약한 공입니다.")}`;
+    <section><h2>이 레인에 맞는 공</h2><p class="note">이 레인에 맞는 강도에 가까운 순서예요. 숫자는 그 강도와의 차이예요.</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없습니다.</p>'}</section>
+    ${section("레인이 마르면 바꿀 공", grid(lighter, { hook: plan.target }, true), "몇 게임 치고 나면 오일이 줄어서 공이 일찍 꺾여요. 그때 꺼낼 한 단계 약한 공이에요.")}`;
 }
 
 function renderLane() {
@@ -406,7 +411,7 @@ function renderLane() {
   el.innerHTML = `
     <a class="back" href="#">목록으로</a>
     <header class="lane-head"><h1>오일 패턴</h1>
-      <p class="lead">칠 패턴과 공을 고르고 구속, 회전수를 넣으면 어떻게 칠지와 맞는 공을 계산합니다.</p></header>
+      <p class="lead">칠 패턴이랑 공을 고르고 구속, 회전수를 넣어 보세요. 어디 서서 어디를 보고 칠지 알려 드려요.</p></header>
     <form class="lane-form" id="lane-form">
       <div class="patterns wide">${PRESETS.filter((p) => p.featured).map((p) => `<button type="button" class="pattern" data-preset="${p.k}" aria-pressed="${v.preset === p.k}"><strong>${esc(p.name)}</strong><span>${esc(p.kind)}</span><span class="pattern-foot"><b>${p.length}피트</b><i>${esc(p.level)}</i></span></button>`).join("")}</div>
       <label class="wide">다른 패턴<select id="lane-preset"><option value="custom">직접 입력</option>${PRESETS.filter((p) => !p.featured).map((p) => `<option value="${p.k}"${v.preset === p.k ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select><small>패턴을 고르면 길이, 오일량, 비율이 채워집니다. 목록에 없는 패턴은 표의 값을 아래에 직접 넣으세요.</small></label>
@@ -465,7 +470,7 @@ function render() {
     if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
   }
   document.querySelector(".toggles").hidden = state.tab === "bag";
-  $("#headline").innerHTML = state.tab === "bag" ? "내 볼링백. <span>가진 공을 모아 둡니다.</span>" : "볼링공. <span>고르면 비슷한 공을 찾아 줍니다.</span>";
+  $("#headline").innerHTML = state.tab === "bag" ? "내 볼링백. <span>담아 두면 새 공이랑 겹치는지 봐 드려요.</span>" : "어떤 공 찾아요?";
   renderList();
   if (hash === "#lane") { renderLane(); window.scrollTo(0, 0); } else renderDetail();
   if (document.body.dataset.view === "list") {
@@ -503,6 +508,7 @@ async function load() {
   const tally = (key) => [...state.balls.reduce((m, b) => m.set(b[key], (m.get(b[key]) || 0) + 1), new Map())].filter(([v]) => v).sort((a, b) => b[1] - a[1]).map(([v]) => v);
   fillSelect($("#f-brand"), tally("brand"));
   fillSelect($("#f-cover"), tally("cover"));
+  $("#brands").innerHTML = ["", ...tally("brand")].map((v) => `<button type="button" data-brand="${esc(v)}" aria-pressed="${v === ""}">${esc(v || "전체")}</button>`).join("");
   render();
 }
 
@@ -545,6 +551,14 @@ document.addEventListener("error", (e) => {
     e.target.replaceWith(blank);
   }
 }, true);
+$("#brands").addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  $("#f-brand").value = btn.dataset.brand;
+  for (const el of $("#brands").children) el.setAttribute("aria-pressed", el === btn);
+  state.shown = PAGE_SIZE;
+  renderList();
+});
 $("#list").addEventListener("click", (e) => {
   const tile = e.target.closest(".tile");
   if (!tile) return;

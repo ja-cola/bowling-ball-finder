@@ -21,12 +21,13 @@
 </header>
 <section class="browse" aria-label="공 목록">
   <h1 class="headline" id="headline"></h1>
+  <div class="brands" id="brands" role="group" aria-label="브랜드"></div>
   <div class="filters">
     <label class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="공 이름, 브랜드" autocomplete="off" spellcheck="false" aria-label="공 검색">
     </label>
-    <select id="f-brand" aria-label="브랜드"><option value="">브랜드 전체</option></select>
+    <select id="f-brand" aria-label="브랜드" hidden><option value="">브랜드 전체</option></select>
     <select id="f-cover" aria-label="외피"><option value="">외피 전체</option></select>
     <div class="toggles">
       <label><input type="checkbox" id="f-sale"> 판매 중만</label>
