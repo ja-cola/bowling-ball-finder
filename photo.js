@@ -4,38 +4,79 @@ const TESSERACT = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesserac
 const WIDTH = 2600;
 const SPEEDS = [10, 14, 18, 22, 26, 30];
 
+function grayOf(px) {
+  const gray = new Uint8Array(px.length / 4);
+  for (let i = 0; i < gray.length; i++) gray[i] = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11;
+  return gray;
+}
+
+function localMean(gray, w, h, R) {
+  const sum = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) for (let x = 0, s = 0; x < w; x++) {
+    s += gray[y * w + x];
+    sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + s;
+  }
+  return (x, y) => {
+    const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R), y0 = Math.max(0, y - R), y1 = Math.min(h, y + R);
+    return (sum[y1 * (w + 1) + x1] - sum[y0 * (w + 1) + x1] - sum[y1 * (w + 1) + x0] + sum[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+  };
+}
+
+// 글자 줄과 표 선이 수평일 때 어두운 점이 가로줄마다 가장 뚜렷하게 몰린다. 그 각도를 찾는다.
+function tiltOf(img) {
+  const w = 900, h = Math.round(img.height * w / img.width);
+  const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, w, h);
+  const gray = grayOf(ctx.getImageData(0, 0, w, h).data);
+  const mean = localMean(gray, w, h, 10);
+  const dots = [];
+  for (let y = 4; y < h - 4; y++) for (let x = 4; x < w - 4; x++) if (gray[y * w + x] < mean(x, y) * 0.8) dots.push([x - w / 2, y - h / 2]);
+  const sharpness = (deg) => {
+    const sin = Math.sin(deg * Math.PI / 180), cos = Math.cos(deg * Math.PI / 180), rows = new Uint32Array(w + h);
+    for (const [x, y] of dots) rows[Math.round(y * cos - x * sin + (w + h) / 2)]++;
+    return rows.reduce((s, n) => s + n * n, 0);
+  };
+  const search = (mid, span, step) => {
+    let best = { deg: mid, score: -1 };
+    for (let deg = mid - span; deg <= mid + span; deg += step) {
+      const score = sharpness(deg);
+      if (score > best.score) best = { deg, score };
+    }
+    return best.deg;
+  };
+  const deg = search(search(0, 12, 0.5), 0.5, 0.1);
+  return Math.abs(deg) < 0.15 ? 0 : deg;
+}
+
 function loadGray(img) {
   const w = WIDTH, h = Math.round(img.height * WIDTH / img.width);
   const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, w, h);
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(img, 0, 0, w, h);
+  ctx.translate(w / 2, h / 2);
+  ctx.rotate(-tiltOf(img) * Math.PI / 180);
+  ctx.drawImage(img, -w / 2, -h / 2, w, h);
+  ctx.resetTransform();
   const image = ctx.getImageData(0, 0, w, h);
   const px = image.data;
-  const gray = new Uint8Array(w * h);
-  for (let i = 0; i < gray.length; i++) gray[i] = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11;
-  for (let i = 0; i < gray.length; i++) px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = (gray[i] - 128) * 1.6 + 128;
+  const gray = grayOf(px);
+  const paper = localMean(gray, w, h, 60);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = (gray[i] / (paper(x, y) + 1) - 0.3) * 390;
+  }
   ctx.putImageData(image, 0, 0);
   return { canvas, w, h, gray };
 }
 
 // 주변 평균보다 어두운 점을 글자로 보고, 긴 선(표의 칸)은 지운다
 function inkOf({ w, h, gray }) {
-  const sum = new Float64Array((w + 1) * (h + 1));
-  for (let y = 0; y < h; y++) for (let x = 0, s = 0; x < w; x++) {
-    s += gray[y * w + x];
-    sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + s;
-  }
-  const R = 22;
+  const mean = localMean(gray, w, h, 22);
   const ink = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) {
-    const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R);
-    for (let x = 0; x < w; x++) {
-      const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R);
-      const mean = (sum[y1 * (w + 1) + x1] - sum[y0 * (w + 1) + x1] - sum[y1 * (w + 1) + x0] + sum[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
-      ink[y * w + x] = gray[y * w + x] < mean * 0.82 ? 1 : 0;
-    }
-  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) ink[y * w + x] = gray[y * w + x] < mean(x, y) * 0.82 ? 1 : 0;
   const wipe = (outer, inner, at, long) => {
     for (let o = 0; o < outer; o++) for (let i = 0, run = 0; i <= inner; i++) {
       if (i < inner && ink[at(o, i)]) { run++; continue; }
@@ -71,7 +112,7 @@ function blobs(ink, w, h) {
 }
 
 function tableRows(parts) {
-  const glyphs = parts.filter((p) => p.H >= 18 && p.H <= 64 && p.W <= 60 && p.W > 6 && p.n > p.H * 2).sort((u, v) => u.e + u.f - v.e - v.f);
+  const glyphs = parts.filter((p) => p.H >= 11 && p.H <= 64 && p.W <= 60 && p.W > 3 && p.n > p.H * 1.5 && !(p.W > p.H * 0.45 && p.n > p.W * p.H * 0.85)).sort((u, v) => u.e + u.f - v.e - v.f);
   const lines = [];
   for (const p of glyphs) {
     const mid = (p.e + p.f) / 2;
@@ -91,7 +132,7 @@ function tableRows(parts) {
     }
     const far = words.findIndex((q, i) => i >= 7 && q.a - words[i - 1].b > 230);
     return { mid: line.mid, size, words: far < 0 ? words : words.slice(0, far) };
-  }).filter((r) => r.words.length >= 6 && r.words.length <= 17).sort((u, v) => u.mid - v.mid);
+  }).filter((r) => r.words.length >= 6 && r.words.length <= 17 && r.words.filter((q) => q.b - q.a < r.size * 4).length >= r.words.length * 0.8).sort((u, v) => u.mid - v.mid);
 }
 
 // 숫자 줄만 일정한 크기와 간격으로 다시 늘어놓은 그림
@@ -265,7 +306,7 @@ export async function readPatternPhoto(file, onStep = () => {}) {
   const firstRow = readRows(lines, [50])[0];
   const below = firstRow ? rows[firstRow.at].mid - 40 : page.h * 0.4;
   const above = Math.max(0, below - page.w * 0.48);
-  const top = Object.assign(document.createElement("canvas"), { width: 1300, height: Math.round((below - above) / 2) });
+  const top = Object.assign(document.createElement("canvas"), { width: 1800, height: Math.round((below - above) * 1800 / page.w) });
   top.getContext("2d").drawImage(page.canvas, 0, above, page.w, below - above, 0, 0, top.width, top.height);
   const head = (await worker.recognize(top)).data.text;
   const header = headerOf(head);

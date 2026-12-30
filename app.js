@@ -632,7 +632,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230y");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z");
     const { header, f, r } = await readPatternPhoto(file, say);
     if (f.length + r.length < 2) { say("표를 찾지 못했어요. 표가 크게 나오게 잘라서 다시 올리거나, 한 줄씩 넣어 주세요."); return; }
     const length = header.length ?? 43;
