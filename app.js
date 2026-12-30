@@ -8,28 +8,7 @@ const SEEN_MAX = 20;
 const NEW_DAYS = 90;
 const LOGO_ON_DARK = new Set(["Columbia 300", "Brunswick", "Hammer", "900 Global", "Track", "Radical", "DV8", "Lord Field"]);
 const BRAND_LOGO = {"Storm":"https://www.bowwwl.com/sites/default/files/brand-logo/storm-logo-teal.png","Columbia 300":"https://www.bowwwl.com/sites/default/files/brand-logo/columbia-300.png","Brunswick":"https://www.bowwwl.com/sites/default/files/brand-logo/brunswick-dark.png","Hammer":"https://www.bowwwl.com/sites/default/files/brand-logo/hammer-bowling.png","Ebonite":"https://www.bowwwl.com/sites/default/files/brand-logo/ebonite-logo-2020.png","Roto Grip":"https://www.bowwwl.com/sites/default/files/brand-logo/roto-grip-red.png","900 Global":"https://www.bowwwl.com/sites/default/files/brand-logo/900-global-logo.png","Motiv":"https://www.bowwwl.com/sites/default/files/brand-logo/motiv-orange.png","Track":"https://www.bowwwl.com/sites/default/files/brand-logo/track-bowling-logo-2020.png","Radical":"https://www.bowwwl.com/sites/default/files/brand-logo/radical-black.png","DV8":"https://www.bowwwl.com/sites/default/files/brand-logo/dv8-black.png","Lord Field":"https://www.bowwwl.com/sites/default/files/brand-logo/lord-field.jpg"};
-const LANE_DEFAULT = { preset: "easy-street", length: 39, volume: 22.4, ratio: 12, speed: 26, rpm: 350, sale: true, ball: "" };
-const PRESETS = [
-  { k: "easy-street", name: "Kegel Easy Street V2", kind: "하우스형", level: "쉬움", length: 39, ratio: 12, volume: 22.4, featured: true },
-  { k: "jinseung-c", name: "진승 C 타입", kind: "하우스형에 가까운 롱 패턴", level: "쉬움~중간", length: 43, ratio: 12.27, volume: 29.9, featured: true },
-  { k: "jinseung-a", name: "진승 A 타입", kind: "롱 패턴", level: "중간", length: 45, ratio: 9, volume: 29.5, featured: true },
-  { k: "jinseung-b", name: "진승 B 타입", kind: "롱 패턴", level: "중간~어려움", length: 44, ratio: 6.36, volume: 29.8, featured: true },
-  { k: "plutonium", name: "Kegel Plutonium", kind: "스포츠형", level: "어려움", length: 39, ratio: 2.26, volume: 26.66, featured: true },
-  { k: "syc", name: "SYC Planet Fun Finals", kind: "대회형", level: "중간~어려움", length: 43, ratio: 3.75, volume: 26.65, featured: true },
-  { k: "pwba", name: "PWBA Tour Championship 2026", kind: "프로 대회형", level: "매우 어려움", length: 45, ratio: 2.09, volume: 30.43, featured: true },
-  { k: "andong-4th", name: "안동컵 오픈부 본선 (제4회)", kind: "대회형", level: "어려움", length: 43, ratio: 3.83, volume: 30.55, featured: true },
-  { k: "house", name: "일반 하우스 패턴", length: 40, ratio: 10, volume: "" },
-  { k: "jinseung-4th", name: "제4회 진승 아마추어 챔피언십", length: 43, ratio: 10.91, volume: 27.5 },
-  { k: "wolf", name: "PBA 울프", length: 32, ratio: 3, volume: "" },
-  { k: "cheetah", name: "PBA 치타", length: 33, ratio: 3, volume: "" },
-  { k: "viper", name: "PBA 바이퍼", length: 36, ratio: 3, volume: "" },
-  { k: "chameleon", name: "PBA 카멜레온", length: 39, ratio: 3, volume: "" },
-  { k: "bear", name: "PBA 베어", length: 41, ratio: 3, volume: "" },
-  { k: "scorpion", name: "PBA 스콜피온", length: 42, ratio: 3, volume: "" },
-  { k: "dragon", name: "PBA 드래곤", length: 45, ratio: 3, volume: "" },
-  { k: "shark", name: "PBA 샤크", length: 48, ratio: 3, volume: "" },
-];
-const LOADS = {"easy-street":{"f":[[2,2,2,0,2.5],[10,10,4,2.5,12.7],[11,11,2,12.7,17.8],[13,13,4,17.8,28]],"r":[[14,14,2,33,27.9],[13,13,4,27.9,17.7],[12,12,4,17.7,9.8],[11,11,2,9.8,5.9]]},"jinseung-c":{"f":[[5,5,3,0,3],[8,7,4,3,13],[10,9,3,13,22],[12,12,3,22,31],[13,13,3,31,41]],"r":[[13,13,2,40,34],[10,10,3,34,25],[9,9,4,25,15],[7,7,2,15,11]]},"jinseung-a":{"f":[[4,4,3,0,4],[7,6,3,4,11],[9,8,4,11,22],[10,10,2,22,28],[12,11,2,28,35],[14,15,2,35,42]],"r":[[13,13,4,38,26],[11,11,3,26,16],[10,9,2,16,10],[9,8,2,10,5]]},"jinseung-b":{"f":[[2,2,3,0,3],[7,7,1,3,5],[9,9,1,5,7],[10,10,2,7,12],[11,12,3,12,18],[13,13,3,18,25],[14,15,2,25,30]],"r":[[14,13,2,35,30],[13,12,2,30,25],[11,11,3,25,17],[10,10,2,17,13],[9,9,1,13,11],[7,8,1,11,10],[5,5,2,10,6]]},"plutonium":{"f":[[2,2,5,0,7.9],[5,5,1,7.9,9.8],[6,6,1,9.8,11.7],[8,7,1,11.7,13.6],[10,9,2,13.6,17.5],[12,11,1,17.5,20],[13,12,1,20,22.5]],"r":[[13,12,1,30,26.9],[11,10,2,26.9,21.8],[9,9,1,21.8,19.3],[7,7,1,19.3,16.8],[2,2,2,16.8,12.9]]},"jinseung-4th":{"f":[[2,2,2,0,1.9],[8,8,3,1.9,7.8],[10,10,3,7.8,15.4],[10,10,3,15.4,23],[11,11,2,23,29.2]],"r":[[12,12,2,38,31.8],[11,11,2,31.8,25.6],[10,10,2,25.6,20.5],[9,9,2,20.5,16.6],[8,8,2,16.6,12.7],[7,7,1,12.7,10.8]]},"andong-4th":{"f":[[2,2,3,0,2.8],[6,6,3,2.8,10.4],[7,7,3,10.4,18],[8,8,3,18,25.6],[9,9,3,25.6,33.2],[12,12,1,33.2,36.3]],"r":[[13,13,1,35,31.4],[10,10,1,31.4,28.9],[9,9,1,28.9,26.4],[8,8,1,26.4,23.9],[7,7,1,23.9,21.4],[6,6,1,21.4,18.9],[5,5,1,18.9,17]]},"syc":{"f":[[2,2,4,0,8],[7,7,3,8,15],[10,10,3,15,23],[12,12,1,23,25]],"r":[[12,10,3,32,24],[11,9,4,24,14],[10,8,2,14,9],[2,2,1,9,7]]},"pwba":{"f":[[2,2,1,0,0.5],[5,5,2,0,5.04],[8,8,2,5.04,10.08],[2,2,4,10.08,20.16],[2,2,3,20.16,27.72],[11,11,1,27.72,30.24],[12,12,1,30.24,32.76],[13,13,1,32.76,35.28],[14,14,1,35.28,37.8]],"r":[[15,15,2,35,28.84],[14,14,2,28.84,22.68],[12,12,2,22.68,17.64],[7,7,2,17.64,12.6],[2,2,2,12.6,7.56]]}};
+const LANE_DEFAULT = { preset: "jinseung-c", length: 43, volume: 29.9, ratio: 12.27, speed: 26, rpm: 350, sale: true, ball: "" };
 const COVER_BASE = { 솔리드: 6.5, 하이브리드: 6, 펄: 5.2, 기타: 5.5, 우레탄: 3, 폴리에스터: 1 };
 const COVER_GAP = {
   "솔리드|하이브리드": 0.6, "하이브리드|펄": 0.6, "솔리드|펄": 1.1,
@@ -51,7 +30,7 @@ const state = {
   bag: new Set(JSON.parse(localStorage.getItem(BAG_KEY) || "[]")),
   simSale: false, simOther: false,
   patterns: { hidden: [], added: [], mine: [], detail: false, ...JSON.parse(localStorage.getItem(PATTERN_KEY) || "{}") },
-  patternMode: "",
+  presets: [], patternMode: "", patternQuery: "", draft: null,
   feed: "",
   seen: JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"),
   profile: JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}"),
@@ -387,21 +366,88 @@ function laneCost(b, plan, target) {
   return cost;
 }
 
-function parseLoads(text) {
-  const row = /(\d+)\s*L\s*[–-]?\s*(\d+)\s*R\s+(\d+)\s([\s\S]*?)(\d+(?:\.\d+)?)\s*(?:→|->|~|–|-)\s*(\d+(?:\.\d+)?)/gi;
-  return [...text.matchAll(row)].map((m) => [m[1], m[2], m[3], m[5], m[6]].map(Number))
-    .filter(([l, r, , from, to]) => l + r <= 40 && from <= 60 && to <= 60);
+// 로드 한 줄: [왼쪽 시작 보드, 오른쪽 끝 보드, 로드 수, 보드당 µL, 속도 IPS, 시작 ft, 끝 ft]
+const FT_PER_LOAD = 0.14; // 속도 1 IPS마다 로드 하나가 나아가는 거리
+const NEW_ROW = { l: 2, r: 2, n: 2, s: 18, m: 50 };
+
+function preparePatterns(presets) {
+  state.presets = presets;
+  for (const p of state.patterns.mine) if (p.loads) {
+    p.f = p.loads.map(([l, r, n, from, to]) => [l, r, n, 50, null, from, to]);
+    p.r = [];
+    delete p.loads;
+  }
+  const current = allPatterns().find((p) => p.k === state.lane.preset);
+  if (current) Object.assign(state.lane, { length: current.length, volume: current.volume, ratio: current.ratio });
+  else state.lane.preset = "custom";
 }
 
-function oilRows(plan) {
-  const mine = state.patterns.mine.find((p) => p.k === state.lane.preset);
-  const known = LOADS[state.lane.preset] ?? (mine?.loads ? { f: mine.loads, r: [] } : null);
-  const len = plan.length;
-  const flat = plan.ratio !== null && plan.ratio <= 5;
-  const rows = known ? [...known.f, ...known.r] : flat
-    ? [[2, 2, 2, 0, len * 0.3], [4, 4, 2, len * 0.3, len * 0.55], [7, 7, 2, len * 0.55, len * 0.75], [10, 10, 1, len * 0.75, len * 0.9], [9, 9, 1, len * 0.7, len * 0.3]]
-    : [[2, 2, 1, 0, len * 0.15], [8, 8, 3, len * 0.15, len * 0.4], [10, 10, 3, len * 0.4, len * 0.65], [12, 12, 2, len * 0.65, len * 0.85], [13, 13, 2, len * 0.9, len * 0.5], [11, 11, 3, len * 0.5, len * 0.2]];
-  return { rows, known: !!known };
+function parseLoads(text) {
+  const row = /(\d+)\s*L\s*[–-]?\s*(\d+)\s*R\s+(\d+)\s([\s\S]*?)(\d+(?:\.\d+)?)\s*(?:→|->|~|–|-)\s*(\d+(?:\.\d+)?)/gi;
+  const rows = [...text.matchAll(row)].map((m) => {
+    const [mics, speed] = (m[4].match(/\d+(?:\.\d+)?/g) || []).map(Number);
+    return [Number(m[1]), Number(m[2]), Number(m[3]), mics || 50, speed || null, Number(m[5]), Number(m[6])];
+  }).filter(([l, r, , , , from, to]) => l + r <= 40 && from <= 60 && to <= 60);
+  if (!rows.some((x) => x[2] > 0)) return null;
+  const oiled = rows.filter((x) => x[2] > 0);
+  return { length: Math.round(Math.max(...rows.flatMap((x) => [x[5], x[6]]))), f: oiled.filter((x) => x[6] >= x[5]), r: oiled.filter((x) => x[6] < x[5]) };
+}
+
+// 케겔 정비 기계 파일(.txt). KBA와 KPBA가 이 파일로 패턴을 공개한다. 15칸 배열이 차례로 놓인다.
+function parseMachineFile(text) {
+  const lines = text.split(/\r?\n/).map((s) => s.trim());
+  const start = lines.findIndex((x, i) => i > 5 && x === "-1") + 1;
+  const length = Number(lines[start]);
+  const drop = Number(lines[start + 1]);
+  if (!start || !(length >= 30 && length <= 55)) return null;
+  let at = start + 2;
+  const next = () => { const a = lines.slice(at, at + 15).filter(Boolean); at += 15; return a; };
+  const [, , fLoads, fSpeed, , , rLoads, rSpeed, fEnd, fLeft, fRight, rLeft, rRight, rEnd] = Array.from({ length: 14 }, next);
+  at += 32;
+  const fMics = next(), rMics = next();
+  const board = (s) => { const m = s.match(/^([\d.]+)([LR])$/); return !m ? NaN : m[2] === "L" ? Number(m[1]) : 40 - Number(m[1]); };
+  const rows = (loads, left, right, mics, speed, ends, from) => loads.map((n, i) => {
+    const row = [board(left[i]), 40 - board(right[i]), Number(n), Number(mics[i]), Number(speed[i]), from, Number(ends[i])];
+    from = Number(ends[i]);
+    return row;
+  });
+  const f = rows(fLoads, fLeft, fRight, fMics, fSpeed, fEnd, 0);
+  const r = rows(rLoads, rLeft, rRight, rMics, rSpeed, rEnd, drop);
+  if (![...f, ...r].flat().every(Number.isFinite)) return null;
+  return { length, f: f.filter((x) => x[2] > 0), r: r.filter((x) => x[2] > 0) };
+}
+
+function oilTotals({ f, r }) {
+  const boards = Array(41).fill(0);
+  for (const [l, rr, n, m] of [...f, ...r]) for (let i = l; i <= 40 - rr; i++) boards[i] += n * m;
+  const mean = (a, z) => boards.slice(a, z + 1).reduce((s, x) => s + x, 0) / (z - a + 1);
+  const outside = Math.min(mean(3, 7), mean(33, 37));
+  return { volume: Math.round(boards.reduce((s, x) => s + x, 0) / 10) / 100, ratio: outside ? Math.round(mean(18, 22) / outside * 100) / 100 : "" };
+}
+
+function draftPattern(d) {
+  const ok = (x) => x.l >= 1 && x.r >= 1 && x.l + x.r <= 40 && x.n > 0 && x.m > 0 && x.s > 0;
+  let at = 0, first = true;
+  const f = d.f.filter(ok).map((x) => {
+    const to = at + (x.n - (first ? 1 : 0)) * x.s * FT_PER_LOAD;
+    first = false;
+    const row = [x.l, x.r, x.n, x.m, x.s, at, to];
+    at = to;
+    return row;
+  });
+  at = d.drop;
+  const r = d.r.filter(ok).map((x) => {
+    const to = Math.max(0, at - x.n * x.s * FT_PER_LOAD);
+    const row = [x.l, x.r, x.n, x.m, x.s, at, to];
+    at = to;
+    return row;
+  });
+  return { length: d.length, f, r };
+}
+
+function oilRows() {
+  const p = allPatterns().find((x) => x.k === state.lane.preset);
+  return { pattern: p, known: !!p?.f, rows: p?.f ? [...p.f, ...p.r].map(([l, r, n, m, , from, to]) => [l, r, n * m, from, to]) : [] };
 }
 
 const bagBalls = () => [...state.bag].map((id) => state.byId.get(id)).filter((b) => b && b.hasSpec);
@@ -434,11 +480,11 @@ function lineFor(plan, ball) {
 
 function laneDiagram(plan, line) {
   const W = 4, H = 6, top = 22;
-  const { rows, known } = oilRows(plan);
+  const { rows, known, pattern } = oilRows();
   const steps = 120;
   const grid = Array.from({ length: 39 }, () => new Array(steps).fill(0));
   for (const [startL, stopR, loads, from, to] of rows) {
-    const lo = Math.round(Math.min(from, to) * 2), hi = Math.round(Math.max(from, to) * 2);
+    const lo = Math.round(Math.min(from, to) * 2), hi = Math.max(lo + 1, Math.round(Math.max(from, to) * 2));
     for (let board = startL; board <= 40 - stopR; board++) for (let s = lo; s < hi; s++) grid[board - 1][s] += loads;
   }
   const max = Math.max(1, ...grid.map((col) => Math.max(...col)));
@@ -458,7 +504,7 @@ function laneDiagram(plan, line) {
   const path = `M${point(0, line.lay)} L${point(15, line.arrow)} L${point(plan.length, line.breakBoard)} Q${point(plan.length + 6, line.breakBoard - 0.5)} ${point(60, 17.5)}`;
   return `<figure class="lane-fig"><svg class="lane-svg" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 0 180 ${top + 360 + 14}" role="img" aria-label="레인을 위에서 본 오일 그림. 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
     <rect class="lane-wood" x="0" y="${top}" width="156" height="360"/>
-    <rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
+    ${known ? `<rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>` : ""}
     <g class="lane-oil">${cells}</g>
     ${Array.from({ length: 38 }, (_, i) => i + 1).map((n) => `<line class="lane-board${n % 5 === 0 ? " five" : ""}" x1="${156 - n * W}" x2="${156 - n * W}" y1="${top}" y2="${top + 360}"/>`).join("")}
     ${[5, 10, 15, 20, 25, 30, 35].map((n) => `<text class="board-no" x="${xOf(n)}" y="${top + 369}" text-anchor="middle">${n}</text>`).join("")}
@@ -468,7 +514,7 @@ function laneDiagram(plan, line) {
     <path class="lane-path" d="${path}"/>
     <circle class="lane-break" cx="${xOf(line.breakBoard)}" cy="${yOf(plan.length)}" r="3.5"/>
   </svg>
-  <figcaption>${known ? "패턴 표의 구간별 로드 값으로 그렸어요." : "이 패턴은 표가 없어 길이와 비율로 추정한 모양이에요."} 진할수록 오일이 많아요. 세로 선 한 칸이 1보드이고 아래 숫자는 오른쪽부터 센 보드 번호, 오른쪽 숫자는 파울 라인부터의 거리(피트)예요. 흰 선은 추천 라인, 점은 공이 꺾이는 곳이에요.</figcaption></figure>`;
+  <figcaption>${known ? `정비 기계에 넣는 로드 표로 그렸어요. 기계가 뿌린 양이라, 공이 지나가면 달라져요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""} 진할수록 오일이 많아요.` : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b> 길이, 오일량, 비율만으로는 모양을 알 수 없어요."} 세로 선 한 칸이 1보드이고 아래 숫자는 오른쪽부터 센 보드 번호, 오른쪽 숫자는 파울 라인부터의 거리(피트)예요. 흰 선은 추천 라인, 점은 공이 꺾이는 곳이에요.</figcaption></figure>`;
 }
 
 function laneResults() {
@@ -520,9 +566,37 @@ function laneResults() {
     ${section("레인이 마르면 바꿀 공", grid(lighter, { hook: plan.target }, true), "몇 게임 치고 나면 오일이 줄어서 공이 일찍 꺾여요. 그때 꺼낼 한 단계 약한 공이에요.")}`;
 }
 
-const allPatterns = () => [...PRESETS, ...state.patterns.mine];
-const isListed = (p) => !state.patterns.hidden.includes(p.k) && (p.featured || p.mine || state.patterns.added.includes(p.k));
+const allPatterns = () => [...state.presets, ...state.patterns.mine];
+const isListed = (p) => !state.patterns.hidden.includes(p.k) && (p.listed || p.mine || state.patterns.added.includes(p.k));
 const savePatterns = () => localStorage.setItem(PATTERN_KEY, JSON.stringify(state.patterns));
+
+const kindOf = (p) => p.kind || (!p.ratio ? "" : p.ratio <= 4 ? "스포츠 패턴" : p.ratio <= 8 ? "챌린지 패턴" : "하우스형");
+const levelOf = (p) => p.level || (!p.ratio ? "" : p.ratio <= 4 ? "어려움" : p.ratio <= 8 ? "중간" : "쉬움");
+const patternFacts = (p) => [`${p.length}피트`, p.volume && `${p.volume}mL`, p.ratio && `${p.ratio}:1`].filter(Boolean).join(", ");
+
+function patternFinder() {
+  const words = state.patternQuery.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = allPatterns().filter((p) => !p.mine && words.every((w) => `${p.name} ${p.alias || ""} ${p.group} ${p.length} ${p.length}피트`.toLowerCase().includes(w)));
+  const groups = [...new Set(state.presets.map((p) => p.group))];
+  return groups.map((g) => {
+    const rows = hits.filter((p) => p.group === g);
+    return rows.length ? `<details class="finder-group"${words.length || g === "국내 대회" ? " open" : ""}><summary>${esc(g)} <i>${rows.length}</i></summary>${rows.map((p) => `<button type="button" class="finder-row" data-pattern-add="${esc(p.k)}"><span><strong>${esc(p.name)}</strong><small>${esc([patternFacts(p), levelOf(p)].filter(Boolean).join(", "))}</small></span><b>${isListed(p) ? "있음" : "추가"}</b></button>`).join("")}</details>` : "";
+  }).join("") || '<p class="note">찾는 패턴이 없어요. 아래 "직접 만들기"로 넣을 수 있어요.</p>';
+}
+
+function draftResult() {
+  const p = draftPattern(state.draft);
+  if (!p.f.length && !p.r.length) return "로드를 한 줄 이상 넣으면 결과가 나와요.";
+  const t = oilTotals(p);
+  return `총 오일량 <b>${t.volume}mL</b>, 비율 <b>${t.ratio || "계산 안 됨"}${t.ratio ? ":1" : ""}</b>, 전진 오일은 <b>${(p.f.at(-1)?.[6] ?? 0).toFixed(1)}피트</b>까지`;
+}
+
+function draftTable(dir, title) {
+  const cell = (x, i, key, label) => `<input type="number" inputmode="decimal" data-draft="${dir}.${i}.${key}" value="${esc(x[key])}" aria-label="${title} ${i + 1}번째 줄 ${label}">`;
+  return `<fieldset class="draft"><legend>${title}</legend><div class="draft-row head"><span>왼쪽</span><span>오른쪽</span><span>로드</span><span>속도</span><span>µL</span><span></span></div>
+    ${state.draft[dir].map((x, i) => `<div class="draft-row">${cell(x, i, "l", "왼쪽 시작 보드")}${cell(x, i, "r", "오른쪽 끝 보드")}${cell(x, i, "n", "로드 수")}${cell(x, i, "s", "속도")}${cell(x, i, "m", "보드당 오일량")}<button type="button" data-draft-del="${dir}.${i}" aria-label="${title} ${i + 1}번째 줄 지우기">×</button></div>`).join("")}
+    <button type="button" class="draft-add" data-draft-add="${dir}">+ 줄 추가</button></fieldset>`;
+}
 
 function patternBox() {
   const v = state.lane;
@@ -532,64 +606,83 @@ function patternBox() {
   const item = (p) => mode === "delete"
     ? `<button type="button" class="pattern-chip" data-pattern-remove="${esc(p.k)}" aria-label="${esc(p.name)} 삭제">${esc(p.name)} <b aria-hidden="true">×</b></button>`
     : detailed
-      ? `<button type="button" class="pattern" data-preset="${esc(p.k)}" aria-pressed="${v.preset === p.k}"><strong>${esc(p.name)}</strong><span>${esc(p.kind || "")}</span><span class="pattern-foot"><b>${p.length}피트</b><i>${esc([p.level, p.volume && `${p.volume}mL`, p.ratio && `${p.ratio}:1`].filter(Boolean).join(", "))}</i></span></button>`
-      : `<button type="button" class="pattern-chip pattern-pick" data-preset="${esc(p.k)}" aria-pressed="${v.preset === p.k}">${esc(p.name)} <i>${p.length}ft</i></button>`;
-  const rest = allPatterns().filter((p) => !isListed(p));
-  const add = mode !== "add" ? "" : `<div class="pattern-add">
-      ${rest.length ? `<h3>목록에 넣을 패턴</h3><div class="pattern-chips">${rest.map((p) => `<button type="button" class="pattern-chip" data-pattern-add="${esc(p.k)}"><b aria-hidden="true">+</b> ${esc(p.name)}</button>`).join("")}</div>` : ""}
-      <h3>내 패턴 만들기</h3>
-      <label>패턴 이름<input id="np-name" type="text" maxlength="40" autocomplete="off" placeholder="예: 우리 볼링장 하우스"></label>
-      <div class="three"><label>길이 (ft)<input id="np-length" type="number" inputmode="decimal" min="30" max="52" value="${esc(v.length)}"></label>
-      <label>오일량 (mL)<input id="np-volume" type="number" inputmode="decimal" min="12" max="35" step="0.1" value="${esc(v.volume)}" placeholder="모름"></label>
-      <label>비율 (:1)<input id="np-ratio" type="number" inputmode="decimal" min="1" max="15" step="0.1" value="${esc(v.ratio)}" placeholder="모름"></label></div>
-      <label>로드 표 붙여 넣기 (없어도 돼요)<textarea id="np-loads" rows="5" spellcheck="false" placeholder="2L 2R 4 50 18 0 → 8
-7L 7R 3 50 18 8 → 15"></textarea></label>
-      <p class="note">Kegel, CarryDown, Pinlocity 같은 사이트의 Forward, Reverse 표를 복사해 넣으면 레인 그림이 실제 모양으로 나와요. 길이도 표에서 읽어요.</p>
-      <p class="note" id="np-error" role="alert"></p>
-      <button type="button" class="primary" data-act="pattern-save">내 패턴으로 저장</button></div>`;
+      ? `<button type="button" class="pattern" data-preset="${esc(p.k)}" aria-pressed="${v.preset === p.k}"><strong>${esc(p.name)}</strong><span>${esc(kindOf(p))}</span><span class="pattern-foot"><b>${p.length}피트</b><i>${esc([levelOf(p), p.volume && `${p.volume}mL`, p.ratio && `${p.ratio}:1`].filter(Boolean).join(", "))}</i></span></button>`
+      : `<button type="button" class="pattern-chip pattern-pick" data-preset="${esc(p.k)}" aria-pressed="${v.preset === p.k}">${esc(p.name)} <i>${p.length}피트</i></button>`;
   const tool = (name, label) => `<button type="button" data-pattern-mode="${name}" aria-pressed="${mode === name}">${mode === name ? "완료" : label}</button>`;
-  return `<div class="pattern-tools"><div class="seg" role="group" aria-label="보기 방식"><button type="button" data-pattern-view="simple" aria-pressed="${!detailed}">간단히</button><button type="button" data-pattern-view="detail" aria-pressed="${detailed}">자세히</button></div>${tool("add", "추가")}${tool("delete", "삭제")}</div>
-    ${add}<div class="${detailed && mode !== "delete" ? "patterns" : "pattern-chips"}">${listed.map(item).join("") || '<p class="note">목록이 비었어요. 추가를 눌러 넣어 주세요.</p>'}</div>
-    <p class="note">${mode === "delete" ? "누르면 내 목록에서 빠져요. 기본 패턴은 추가에서 다시 넣을 수 있고, 직접 만든 패턴은 완전히 지워져요." : "목록은 이 브라우저에만 저장돼요. 다른 사람한테는 안 보여요."}</p>`;
+  const find = mode !== "add" ? "" : `<div class="pattern-add"><input id="pattern-q" type="search" value="${esc(state.patternQuery)}" placeholder="대회나 패턴 이름, 피트 (예: 스톰컵, 울프, 41)" autocomplete="off" spellcheck="false" aria-label="패턴 찾기"><div id="pattern-finder">${patternFinder()}</div>
+      <button type="button" class="ghost" data-pattern-mode="make">목록에 없어요. 직접 만들기</button></div>`;
+  const make = mode !== "make" ? "" : `<div class="pattern-add"><h3>내 패턴 만들기</h3>
+      <label>패턴 이름<input id="np-name" type="text" maxlength="40" autocomplete="off" value="${esc(state.draft.name)}" placeholder="예: 우리 볼링장 하우스"></label>
+      <label class="file">정비 기계 파일(.txt) 올리기<input id="np-file" type="file" accept=".txt,text/plain"></label>
+      <p class="note">대한볼링협회나 프로볼링협회 게시판에서 받은 txt 파일을 그대로 올리면 돼요.</p>
+      <details><summary>표 복사해서 붙여 넣기</summary><textarea id="np-loads" rows="5" spellcheck="false" aria-label="로드 표" placeholder="2L 2R 4 50 18 0 → 8\n7L 7R 3 50 18 8 → 15"></textarea><button type="button" class="ghost" data-act="pattern-paste">이 표로 저장</button></details>
+      <details${state.draft.touched ? " open" : ""}><summary>한 줄씩 넣기</summary>
+      <p class="note">패턴표의 START, STOP, LOADS, SPEED, MICS 칸이에요. 2L-2R이면 왼쪽 2, 오른쪽 2로 적어요. 거리는 로드와 속도로 자동 계산돼요.</p>
+      <div class="two"><label>패턴 길이 (피트)<input type="number" inputmode="decimal" data-draft="length" value="${esc(state.draft.length)}"></label><label>후진 시작 (피트)<input type="number" inputmode="decimal" data-draft="drop" value="${esc(state.draft.drop)}"></label></div>
+      ${draftTable("f", "전진")}${draftTable("r", "후진")}<p class="draft-result" id="draft-result" aria-live="polite">${draftResult()}</p>
+      <button type="button" class="primary" data-act="pattern-save">내 패턴으로 저장</button></details>
+      <p class="note" id="np-error" role="alert"></p></div>`;
+  return `<div class="pattern-tools"><div class="seg" role="group" aria-label="보기 방식"><button type="button" data-pattern-view="simple" aria-pressed="${!detailed}">간단히</button><button type="button" data-pattern-view="detail" aria-pressed="${detailed}">자세히</button></div>${mode === "make" ? tool("make", "") : tool("add", "추가")}${tool("delete", "삭제")}</div>
+    ${find}${make}<div class="${detailed && mode !== "delete" ? "patterns" : "pattern-chips"}">${listed.map(item).join("") || '<p class="note">목록이 비었어요. 추가를 눌러 넣어 주세요.</p>'}</div>
+    <p class="note">${mode === "delete" ? "누르면 내 목록에서 빠져요. 직접 만든 패턴은 완전히 지워져요." : "목록은 이 브라우저에만 저장돼요. 다른 사람한테는 안 보여요."}</p>`;
+}
+
+function saveMine(p) {
+  const name = state.draft.name.trim();
+  const fail = !p ? "읽을 수 있는 로드가 없어요. 파일이나 표를 다시 확인해 주세요." : !name ? "패턴 이름을 적어 주세요." : !(p.length >= 30 && p.length <= 55) ? "패턴 길이는 30~55피트로 적어 주세요." : !p.f.length && !p.r.length ? "로드를 한 줄 이상 넣어 주세요." : "";
+  if (fail) { $("#np-error").textContent = fail; return; }
+  const k = `my-${Date.now()}`;
+  state.patterns.mine.push({ k, name, kind: "내 패턴", ...p, ...oilTotals(p), mine: true });
+  savePatterns();
+  state.patternMode = "";
+  state.draft = null;
+  applyPreset(k);
 }
 
 function onPatternClick(t) {
-  const { patternView, patternMode, patternAdd, patternRemove } = t.dataset;
+  const { patternView, patternMode, patternAdd, patternRemove, draftAdd, draftDel, act } = t.dataset;
   const p = state.patterns;
+  if (act === "pattern-save") { saveMine(draftPattern(state.draft)); return; }
+  if (act === "pattern-paste") { saveMine(parseLoads($("#np-loads").value)); return; }
   if (patternView) p.detail = patternView === "detail";
-  else if (patternMode) state.patternMode = state.patternMode === patternMode ? "" : patternMode;
-  else if (patternAdd) {
+  else if (patternMode) {
+    state.patternMode = state.patternMode === patternMode ? "" : patternMode;
+    if (state.patternMode === "make") state.draft ??= { name: "", length: 43, drop: 35, f: [{ ...NEW_ROW }], r: [{ ...NEW_ROW, l: 10, r: 10 }], touched: false };
+  } else if (draftAdd) {
+    state.draft[draftAdd].push({ ...(state.draft[draftAdd].at(-1) ?? NEW_ROW) });
+    state.draft.touched = true;
+  } else if (draftDel) {
+    const [dir, i] = draftDel.split(".");
+    state.draft[dir].splice(Number(i), 1);
+    state.draft.touched = true;
+  } else if (patternAdd) {
     p.hidden = p.hidden.filter((k) => k !== patternAdd);
     if (!p.added.includes(patternAdd)) p.added.push(patternAdd);
+    savePatterns();
+    applyPreset(patternAdd);
+    return;
   } else if (patternRemove) {
     if (p.mine.some((m) => m.k === patternRemove)) p.mine = p.mine.filter((m) => m.k !== patternRemove);
     else p.hidden.push(patternRemove);
     p.added = p.added.filter((k) => k !== patternRemove);
     if (state.lane.preset === patternRemove) state.lane.preset = "custom";
-  } else {
-    const name = $("#np-name").value.trim();
-    const text = $("#np-loads").value.trim();
-    const table = parseLoads(text);
-    if (text && !table.some(([, , n]) => n > 0)) {
-      $("#np-error").textContent = "로드 표를 못 읽었어요. 한 줄에 2L 2R 4 50 18 0 → 8처럼 시작 보드, 끝 보드, 횟수, 거리가 있어야 해요.";
-      return;
-    }
-    const length = table.length ? Math.round(Math.max(...table.flatMap(([, , , from, to]) => [from, to]))) : Number($("#np-length").value);
-    if (!name || !(length >= 30 && length <= 52)) {
-      $("#np-error").textContent = name ? "길이는 30~52피트로 적어 주세요." : "패턴 이름을 적어 주세요.";
-      return;
-    }
-    const k = `my-${Date.now()}`;
-    const num = (id) => ($(id).value === "" ? "" : Number($(id).value));
-    p.mine.push({ k, name, kind: "내 패턴", length, volume: num("#np-volume"), ratio: num("#np-ratio"), mine: true, ...(table.length && { loads: table.filter(([, , n]) => n > 0) }) });
-    savePatterns();
-    state.patternMode = "";
-    applyPreset(k);
-    return;
   }
   savePatterns();
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
   $("#pattern-box").innerHTML = patternBox();
+}
+
+function onPatternInput(el) {
+  if (el.id === "pattern-q") { state.patternQuery = el.value; $("#pattern-finder").innerHTML = patternFinder(); return true; }
+  if (el.id === "np-name") { state.draft.name = el.value; return true; }
+  if (el.id === "np-file") { el.files[0]?.text().then((text) => saveMine(parseMachineFile(text))); return true; }
+  if (!el.dataset.draft) return el.id === "np-loads";
+  const [dir, i, key] = el.dataset.draft.split(".");
+  if (key) state.draft[dir][Number(i)][key] = Number(el.value);
+  else state.draft[dir] = Number(el.value);
+  state.draft.touched = true;
+  $("#draft-result").innerHTML = draftResult();
+  return true;
 }
 
 function renderLane() {
@@ -730,8 +823,9 @@ async function load() {
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     state.exported = data.exported;
-    const cores = await fetch("data/cores.json").then((r) => (r.ok ? r.json() : {}), () => ({}));
-    prepare(data.balls, cores);
+    const [cores, presets] = await Promise.all(["data/cores.json", "data/patterns.json"].map((url) => fetch(url).then((r) => (r.ok ? r.json() : null), () => null)));
+    prepare(data.balls, cores ?? {});
+    preparePatterns(presets ?? []);
   } catch {
     el.innerHTML = '<div class="empty"><h2>공 목록을 불러오지 못했어요</h2><p>연결을 확인한 뒤 다시 시도하세요.</p><button type="button" class="primary" id="retry">다시 시도</button></div>';
     $("#retry").addEventListener("click", load);
@@ -751,7 +845,7 @@ for (const id of ["#q", "#f-brand", "#f-cover", "#f-power", "#f-sort", "#f-spec"
   $(id).addEventListener("input", () => { state.shown = PAGE_SIZE; renderList(); });
 }
 $("#detail").addEventListener("click", (e) => {
-  const patternTool = e.target.closest('[data-pattern-view], [data-pattern-mode], [data-pattern-add], [data-pattern-remove], [data-act="pattern-save"]');
+  const patternTool = e.target.closest('[data-pattern-view], [data-pattern-mode], [data-pattern-add], [data-pattern-remove], [data-act="pattern-save"], [data-act="pattern-paste"], [data-draft-add], [data-draft-del]');
   if (patternTool) { onPatternClick(patternTool); return; }
   const pattern = e.target.closest("[data-preset]");
   if (pattern) { applyPreset(pattern.dataset.preset); return; }
@@ -782,6 +876,7 @@ $("#detail").addEventListener("click", (e) => {
   $("#bag-toggle").focus({ preventScroll: true });
 });
 $("#detail").addEventListener("input", (e) => {
+  if (onPatternInput(e.target)) return;
   if (e.target.id === "vs-pick") {
     const base = new URLSearchParams(location.hash.slice(1)).get("vs").split(",")[0];
     $("#vs-suggest").innerHTML = suggestions(e.target.value, "vs", base);
