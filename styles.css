@@ -465,3 +465,30 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
 .core-img.zoom { cursor: zoom-out; }
 .core-img.zoom, .core-img:hover { z-index: 20; transform: scale(2.5); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7); }
 @media (hover: none) { .core-img:hover:not(.zoom) { transform: none; box-shadow: none; z-index: 1; } }
+.more[hidden], .brandbar[hidden], .filters[hidden] { display: none; }
+.pattern-tools { display: flex; gap: 8px; margin-bottom: 12px; }
+.pattern-tools button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--surface); font-size: 16px; font-weight: 600; cursor: pointer; }
+.pattern-tools [aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.seg { display: flex; margin-right: auto; border-radius: 12px; background: var(--surface); }
+.pattern-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pattern-chip { min-height: 44px; padding: 8px 14px; border: 0; border-radius: 12px; background: var(--surface); font-size: 16px; font-weight: 600; text-align: left; cursor: pointer; }
+.pattern-chip i { margin-left: 4px; font-weight: 400; color: var(--ink-3); }
+.pattern-chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.pattern-chip[aria-pressed="true"] i { color: inherit; }
+.pattern-add { display: grid; gap: 14px; margin-bottom: 16px; padding: 16px; border-radius: 16px; background: var(--surface); }
+.pattern-add h3 { margin: 0; font-size: 17px; }
+.pattern-add .pattern-chip { background: var(--surface-2); }
+.pattern-add input { width: 100%; min-width: 0; min-height: 50px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font-size: 18px; }
+.pattern-add #np-error:empty { display: none; }
+#pattern-box > .note { margin: 10px 0 0; font-size: 15px; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.lane-values summary { display: flex; align-items: center; min-height: 44px; font-size: 16px; font-weight: 600; color: var(--link); cursor: pointer; }
+@media (max-width: 640px) {
+  .lane-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; margin: 20px 0 28px; }
+  body:has(.lane-head) .back[href="#"] { display: none; }
+  .lane-head h1 { font-size: 36px; }
+  .lane-head .lead { font-size: 17px; margin-top: 8px; }
+  .hero h1 { font-size: 36px; }
+  .anno { max-width: 250px; }
+  .hero { gap: 14px; }
+}
