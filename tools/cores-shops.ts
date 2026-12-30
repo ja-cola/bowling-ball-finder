@@ -53,7 +53,7 @@ const tried = new Set<string>((await triedFile.exists()) ? await triedFile.json(
 const since = process.argv[2] ?? "2020";
 const has = (b: Ball) => Boolean(found[`#${b.id}`] || (b.core && found[`${b.brand}|${b.core}`]));
 const todo = balls
-  .filter((b) => (b.group !== "기타 브랜드" || b.brand === "Lord Field") && (b.released || b.usbc || "") >= since)
+  .filter((b) => (b.group !== "기타 브랜드" || ["Lord Field", "Swag", "Lane Masters", "Legends"].includes(b.brand)) && (b.released || b.usbc || "") >= since)
   .sort((a, b) => (b.released || b.usbc).localeCompare(a.released || a.usbc));
 if (process.argv.includes("--oldest")) todo.reverse();
 

@@ -24,7 +24,7 @@ const { balls } = (await Bun.file(new URL("balls.json", dataDir)).json()) as { b
 const outFile = Bun.file(new URL("cores.json", dataDir));
 const found: Record<string, string> = (await outFile.exists()) ? await outFile.json() : {};
 
-const inScope = balls.filter((b) => b.core && (b.group !== "기타 브랜드" || b.brand === "Lord Field"));
+const inScope = balls.filter((b) => b.core && (b.group !== "기타 브랜드" || ["Lord Field", "Swag", "Lane Masters", "Legends"].includes(b.brand)));
 const byCore = new Map<string, Ball[]>();
 for (const ball of inScope) {
   const key = `${ball.brand}|${ball.core}`;

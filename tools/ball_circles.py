@@ -140,7 +140,7 @@ def background_shows(entry):
     """사이트는 사진 한가운데를 동그랗게 자른다. 공이 그 원을 채우지 못하면 배경이 보인다."""
     x, y, r = entry["circle"]
     half = min(1, entry["ratio"]) / 2
-    return r < half * 0.96 or math.hypot(x - 0.5, y - entry["ratio"] / 2) > half * 0.03
+    return r < half * 0.985 or math.hypot(x - 0.5, y - entry["ratio"] / 2) > half * 0.015
 
 
 def save(state):
@@ -150,7 +150,7 @@ def save(state):
 
 def main():
     balls = json.loads((ROOT / "data" / "balls.json").read_text(encoding="utf-8"))["balls"]
-    balls = [b for b in balls if b.get("photo") and (b["group"] != "기타 브랜드" or b["brand"] in ("Lord Field", "Swag"))]
+    balls = [b for b in balls if b.get("photo") and (b["group"] != "기타 브랜드" or b["brand"] in ("Lord Field", "Swag", "Lane Masters", "Legends"))]
     balls.sort(key=lambda b: b.get("released") or b.get("usbc") or "", reverse=True)
     old = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
     state = {b["id"]: old[b["id"]] for b in balls if old.get(b["id"], {}).get("url") == b["photo"] and old[b["id"]].get("cover", 0) >= MIN_COVER}

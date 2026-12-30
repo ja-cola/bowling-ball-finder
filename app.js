@@ -6,6 +6,7 @@ const PATTERN_KEY = "bowling-patterns";
 const SEEN_KEY = "bowling-seen";
 const SEEN_MAX = 20;
 const NEW_DAYS = 90;
+const SOLD_IN_KOREA = new Set(["Lord Field", "Swag", "Lane Masters", "Legends"]);
 const LOGO_ON_DARK = new Set(["Columbia 300", "Brunswick", "Hammer", "900 Global", "Track", "Radical", "DV8", "Lord Field"]);
 const BRAND_LOGO = {"Storm":"https://www.bowwwl.com/sites/default/files/brand-logo/storm-logo-teal.png","Columbia 300":"https://www.bowwwl.com/sites/default/files/brand-logo/columbia-300.png","Brunswick":"https://www.bowwwl.com/sites/default/files/brand-logo/brunswick-dark.png","Hammer":"https://www.bowwwl.com/sites/default/files/brand-logo/hammer-bowling.png","Ebonite":"https://www.bowwwl.com/sites/default/files/brand-logo/ebonite-logo-2020.png","Roto Grip":"https://www.bowwwl.com/sites/default/files/brand-logo/roto-grip-red.png","900 Global":"https://www.bowwwl.com/sites/default/files/brand-logo/900-global-logo.png","Motiv":"https://www.bowwwl.com/sites/default/files/brand-logo/motiv-orange.png","Track":"https://www.bowwwl.com/sites/default/files/brand-logo/track-bowling-logo-2020.png","Radical":"https://www.bowwwl.com/sites/default/files/brand-logo/radical-black.png","DV8":"https://www.bowwwl.com/sites/default/files/brand-logo/dv8-black.png","Lord Field":"https://www.bowwwl.com/sites/default/files/brand-logo/lord-field.jpg"};
 const LANE_DEFAULT = { preset: "jinseung-c", length: 43, volume: 29.9, ratio: 12.27, speed: 26, rpm: 350, sale: true, ball: "" };
@@ -110,7 +111,7 @@ function reason(base, other) {
 }
 
 function prepare(all, cores) {
-  const raw = all.filter((b) => b.group !== "기타 브랜드" || b.brand === "Lord Field" || b.brand === "Swag");
+  const raw = all.filter((b) => b.group !== "기타 브랜드" || SOLD_IN_KOREA.has(b.brand));
   for (const b of raw) {
     b.year = (b.released || b.usbc || "").slice(0, 4);
     b.recent = Number(b.year) >= 2020;
@@ -732,7 +733,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z9");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z10");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
