@@ -216,3 +216,6 @@ dd { overflow-wrap: anywhere; }
 .tile:hover .ball, .card:hover .ball { transform: scale(1.04); }
 .tile:active, .card:active, .primary:active, .more:active { transform: scale(0.97); }
 .lane-head .lead { text-align: left; margin-inline: 0; }
+.logo { display: inline-flex; align-items: center; min-height: 44px; }
+.toggles label, .chips label, .lane-form .check { min-height: 44px; }
+.method summary { min-height: 44px; display: flex; align-items: center; }
