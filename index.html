@@ -12,7 +12,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Ballog">
-<link rel="stylesheet" href="styles.css?v=20261230z4">
+<link rel="stylesheet" href="styles.css?v=20261230z5">
 </head>
 <body data-view="list">
 <header class="top">
@@ -61,6 +61,13 @@
 </section>
 <main id="detail" tabindex="-1"></main>
 <dialog id="maker" aria-label="내 패턴 만들기"></dialog>
-<script type="module" src="app.js?v=20261230z4"></script>
+<dialog id="photo-alert" aria-labelledby="photo-alert-title">
+  <h2 id="photo-alert-title">이 사진은 쓸 수 없어요</h2>
+  <p>화질이 낮거나 표가 잘 안 보여서 숫자를 정확히 읽지 못했어요. 틀린 값이 들어가지 않게 넣지 않았어요.</p>
+  <p>패턴표를 크게 확대해서 캡처하거나, 받은 원본 파일을 그대로 올려 주세요.</p>
+  <button type="button" class="primary" data-act="photo-again">다른 사진 고르기</button>
+  <button type="button" data-act="photo-manual">한 줄씩 직접 넣기</button>
+</dialog>
+<script type="module" src="app.js?v=20261230z5"></script>
 </body>
 </html>

@@ -270,7 +270,7 @@ function startOf(row) {
 }
 
 function headerOf(text) {
-  const t = text.replace(/,/g, ".").replace(/([\dAO]{2})\s*FEET/gi, (m) => m.replace(/A/g, "4").replace(/O/g, "0"));
+  const t = text.replace(/,/g, ".").replace(/[ \t]+/g, " ").replace(/([\dAO]{2})\s*FEET/gi, (m) => m.replace(/A/g, "4").replace(/O/g, "0"));
   // 소수점을 놓치면 299처럼 읽힌다
   const pick = (re, lo, hi) => {
     const m = t.match(re);
@@ -297,7 +297,7 @@ export async function readPatternPhoto(file, onStep = () => {}) {
   const img = await createImageBitmap(file);
   const page = loadGray(img);
   const rows = tableRows(blobs(inkOf(page), page.w, page.h));
-  if (!rows.length) return { header: {}, f: [], r: [] };
+  if (!rows.length) return { header: {}, f: [], r: [], readable: false };
   onStep("글자를 읽는 중이에요. 처음에는 조금 걸려요.");
   const worker = await engine();
   await worker.setParameters({ tessedit_pageseg_mode: "6", preserve_interword_spaces: "1", tessedit_char_whitelist: "0123456789LR.,- " });
@@ -306,10 +306,16 @@ export async function readPatternPhoto(file, onStep = () => {}) {
   const firstRow = readRows(lines, [50])[0];
   const below = firstRow ? rows[firstRow.at].mid - 40 : page.h * 0.4;
   const above = Math.max(0, below - page.w * 0.48);
-  const top = Object.assign(document.createElement("canvas"), { width: 1800, height: Math.round((below - above) * 1800 / page.w) });
-  top.getContext("2d").drawImage(page.canvas, 0, above, page.w, below - above, 0, 0, top.width, top.height);
-  const head = (await worker.recognize(top)).data.text;
-  const header = headerOf(head);
+  const header = {};
+  for (const width of [1800, 1300, 2600]) {
+    const top = Object.assign(document.createElement("canvas"), { width, height: Math.round((below - above) * width / page.w) });
+    const ctx = top.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(page.canvas, 0, above, page.w, below - above, 0, 0, top.width, top.height);
+    const found = headerOf((await worker.recognize(top)).data.text);
+    for (const key of Object.keys(found)) header[key] ??= found[key];
+    if (header.volume) break;
+  }
   const total = (list) => list.reduce((s, x) => s + x.oil, 0) / 1000;
   // 보드당 오일량은 대개 한 값이다. 합이 안 맞으면 줄마다 다른 표로 본다.
   let list = readRows(lines, [50]);
@@ -334,8 +340,14 @@ export async function readPatternPhoto(file, onStep = () => {}) {
     if (start) { header.drop = Math.round(start + moved); break; }
     moved += x.n * x.s * 0.14;
   }
+  if (header.length && header.drop > header.length) header.drop = null;
+  const swapped = list.filter((x) => x.fixed).length;
   const settled = header.volume && Math.abs(total(list) - header.volume) < 0.06;
-  const clean = (part) => part.filter((x) => x.n > 0).map(({ l, r, n, m, s, score, fixed }) => ({ l, r, n, m, s, check: Boolean(fixed) || l !== r || score > (settled ? 0.22 : 0.12) }));
+  const clean = (part) => part.filter((x) => x.n > 0).map(({ l, r, n, m, s, score }) => ({ l, r, n, m, s, check: swapped > 0 || l !== r || score > (settled ? 0.22 : 0.12) }));
   const f = clean(turn < 0 ? list : list.slice(0, turn)), r = clean(turn < 0 ? [] : list.slice(turn));
-  return { header, f, r };
+  // 시험한 사진에서 잘 읽힌 것은 평균 점수가 0.162 이하, 크게 틀린 것은 0.181 이상이었다.
+  // 총 오일량을 못 읽으면 틀린 줄이 있어도 점수로는 가려낼 수 없어 받지 않는다.
+  const doubt = list.reduce((s, x) => s + x.score, 0) / list.length;
+  const readable = f.length + r.length > 1 && doubt < 0.17 && swapped < 2 && Math.abs(total(list) - header.volume) < 0.06;
+  return { header, f, r, readable, swapped };
 }

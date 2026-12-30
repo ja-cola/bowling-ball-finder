@@ -625,18 +625,22 @@ function photoCheck() {
   const { volume } = oilTotals(draftPattern(state.draft));
   const left = [...state.draft.f, ...state.draft.r].filter((x) => x.check).length;
   const same = photo.volume && Math.abs(photo.volume - volume) < 0.06;
-  const total = !photo.volume ? `계산한 총 오일량은 <b>${volume}mL</b>예요. 표에 적힌 값과 같은지 봐 주세요.` : same ? `총 오일량이 표와 같아요(<b>${volume}mL</b>).` : `<b>표는 ${photo.volume}mL인데 계산은 ${volume}mL예요.</b> 잘못 읽은 줄이 있어요.`;
-  return `<div class="photo-check${same ? " good" : ""}" id="photo-check"><p>${total} ${left ? `<b>"확인"이 붙은 ${left}줄</b>을 사진과 비교해 주세요.` : ""}</p><details><summary>사진 보기</summary><img src="${photo.url}" alt="올린 패턴표"></details></div>`;
+  const total = !photo.volume ? `계산한 총 오일량은 <b>${volume}mL</b>예요. 표에 적힌 값과 같은지 봐 주세요.` : same && photo.swapped ? "<b>총 오일량이 안 맞아서 한 줄을 바꿔 읽었어요.</b> 모든 줄을 사진과 비교해 주세요." : same ? `총 오일량이 표와 같아요(<b>${volume}mL</b>).` : `<b>표는 ${photo.volume}mL인데 계산은 ${volume}mL예요.</b> 잘못 읽은 줄이 있어요.`;
+  return `<div class="photo-check${same && !photo.swapped ? " good" : ""}" id="photo-check"><p>${total} ${left && !photo.swapped ? `<b>"확인"이 붙은 ${left}줄</b>을 사진과 비교해 주세요.` : ""}</p><details><summary>사진 보기</summary><img src="${photo.url}" alt="올린 패턴표"></details></div>`;
 }
 
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z4");
-    const { header, f, r } = await readPatternPhoto(file, say);
-    if (f.length + r.length < 2) { say("표를 찾지 못했어요. 표가 크게 나오게 잘라서 다시 올리거나, 한 줄씩 넣어 주세요."); return; }
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z5");
+    const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
+    if (!readable) {
+      say("");
+      if ($("#maker").open) $("#photo-alert").showModal();
+      return;
+    }
     const length = header.length ?? 43;
-    Object.assign(state.draft, { f, r, length, drop: header.drop ?? length - 5, way: "rows", open: "", photo: { url: URL.createObjectURL(file), volume: header.volume, guessed: [!header.length && "패턴 길이", !header.drop && "후진 시작"].filter(Boolean) } });
+    Object.assign(state.draft, { f, r, length, drop: header.drop ?? length - 5, way: "rows", open: "", photo: { url: URL.createObjectURL(file), volume: header.volume, swapped, guessed: [!header.length && "패턴 길이", !header.drop && "후진 시작"].filter(Boolean) } });
     $("#maker").innerHTML = makerBody();
     $("#maker").scrollTop = 0;
     if (state.draft.photo.guessed.length) $("#np-error").textContent = `사진에서 못 읽은 값이 있어요: ${state.draft.photo.guessed.join(", ")}. 표를 보고 맞춰 주세요.`;
@@ -648,7 +652,7 @@ async function readPhoto(file) {
 function makerBody() {
   const d = state.draft;
   const way = {
-    photo: () => '<p class="note">패턴표 전체가 반듯하고 또렷하게 나온 사진이나 캡처가 좋아요. 사진은 어디에도 보내지 않고 이 기기 안에서만 읽어요.</p><label class="photo-pick">패턴표 사진 고르기<input id="np-photo" type="file" accept="image/*"></label><p id="photo-step" class="note" aria-live="polite"></p>',
+    photo: () => '<p class="photo-rule"><b>화질이 높은 사진만 돼요.</b> 표의 작은 숫자까지 또렷하게 보여야 해요. 흐리거나 작은 사진은 읽지 못해요.</p><p class="note">사진은 어디에도 보내지 않고 이 기기 안에서만 읽어요.</p><label class="photo-pick">패턴표 사진 고르기<input id="np-photo" type="file" accept="image/*"></label><p id="photo-step" class="note" aria-live="polite"></p>',
     rows: () => `${photoCheck()}<p class="note">패턴표를 보고 그대로 맞추세요. 2L–2R이면 왼쪽 2, 오른쪽 2예요. 거리는 로드와 속도로 자동 계산돼요.</p>${topStep("length")}${topStep("drop")}${draftRows("f", "전진")}${draftRows("r", "후진")}<div class="draft-result" id="draft-result">${draftResult()}</div>`,
     file: () => '<p class="note">대한볼링협회나 프로볼링협회 게시판에서 받은 txt 파일을 그대로 올리면 돼요.</p><input id="np-file" type="file" accept=".txt,text/plain" aria-label="정비 기계 파일">',
     paste: () => '<p class="note">Kegel, CarryDown, Pinlocity의 전진·후진 표를 복사해 넣으세요.</p><textarea id="np-loads" rows="9" spellcheck="false" aria-label="로드 표" placeholder="2L 2R 4 50 18 0 → 8\n7L 7R 3 50 18 8 → 15"></textarea>',
@@ -980,6 +984,18 @@ $("#detail").addEventListener("click", (e) => {
   $("#bag-toggle").focus({ preventScroll: true });
 });
 $("#maker").addEventListener("click", onMakerClick);
+$("#photo-alert").addEventListener("click", (e) => {
+  const { act } = e.target.dataset;
+  if (!act) return;
+  $("#photo-alert").close();
+  if (act === "photo-manual") {
+    state.draft.way = "rows";
+    $("#maker").innerHTML = makerBody();
+  } else {
+    $("#np-photo").value = "";
+    $("#np-photo").click();
+  }
+});
 $("#maker").addEventListener("input", onMakerInput);
 $("#detail").addEventListener("input", (e) => {
   if (onPatternInput(e.target)) return;
