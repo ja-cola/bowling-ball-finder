@@ -337,7 +337,7 @@ function addJumps(el) {
   nav.innerHTML = items.map(([i, name]) => `<button type="button" data-jump="${i}">${name}</button>`).join("");
   nav.addEventListener("click", (e) => {
     const { jump } = e.target.dataset;
-    if (jump) heads[Number(jump)].scrollIntoView({ block: "start" });
+    if (jump) glideTo(heads[Number(jump)]);
   });
   el.querySelector(".hero").after(nav);
 }
@@ -900,7 +900,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z19");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z20");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1595,6 +1595,25 @@ logo.addEventListener("pointerenter", (e) => {
   logoTimer = setTimeout(strike, 1000);
 });
 logo.addEventListener("pointerleave", () => clearTimeout(logoTimer));
+
+let pageFrame = 0;
+// 화면을 el이 맨 위에 오는 곳까지 부드럽게 내린다. 가는 동안 사진이 떠서 길이가 바뀌어도 맞게 도착한다
+function glideTo(el) {
+  cancelAnimationFrame(pageFrame);
+  const from = window.scrollY, gap = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+  const target = () => clamp(window.scrollY + el.getBoundingClientRect().top - gap, 0, document.documentElement.scrollHeight - window.innerHeight);
+  const ms = clamp(420 + Math.abs(target() - from) * 0.12, 420, 1000);
+  const start = performance.now();
+  const step = (now) => {
+    const t = clamp((now - start) / ms, 0, 1);
+    const ease = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+    window.scrollTo(0, from + (target() - from) * ease);
+    if (t < 1) pageFrame = requestAnimationFrame(step);
+  };
+  pageFrame = requestAnimationFrame(step);
+}
+// 직접 스크롤하면 자동 이동을 멈춘다
+for (const type of ["wheel", "touchstart"]) window.addEventListener(type, () => cancelAnimationFrame(pageFrame), { passive: true });
 
 let glideFrame = 0;
 function glide(el, to, ms = 420) {
