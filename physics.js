@@ -63,14 +63,21 @@ export function bestLine(mu, shot, miss = 0.9) {
   const near = (exit) => Math.exp(-(((exit - (shot.length - 31)) / 3) ** 2) / 2);
   const step = 0.25, reach = 12, n = reach / step + 1;
   const weights = Array.from({ length: 21 }, (_, i) => Math.exp(-(((i - 10) * step / miss) ** 2) / 2)), total = weights.reduce((x, y) => x + y, 0);
-  let best = null;
+  const lines = [];
   for (let lay = 6; lay <= 38; lay++) {
     const hits = Array.from({ length: n }, (_, i) => { const r = rollBall(mu, { ...shot, lay, arrow: lay + 2 - i * step }); return r.gutter ? { p: 0, exit: 0 } : { p: strikeChance(r.board, r.angle), exit: r.exit, pocket: Math.abs(r.board - 17.5) <= 0.8 }; });
     for (let i = 2; i < n; i += 2) {
       if (!hits[i].pocket) continue;
       const score = weights.reduce((sum, wt, j) => sum + wt * (hits[i + j - 10]?.p ?? 0), 0) / total, worth = score * near(hits[i].exit);
-      if (!best || worth > best.worth + 1e-6) best = { lay, arrow: lay + 2 - i * step, score, worth };
+      if (worth > 0) lines.push({ lay, arrow: lay + 2 - i * step, score, worth });
     }
   }
-  return best;
+  if (!lines.length) return null;
+  // 비슷하게 좋은 라인이 여럿이면 하나를 우연히 고르지 않고 그 가운데를 고른다. 구속이 조금 달라도 추천이 튀지 않는다
+  const top = Math.max(...lines.map((x) => x.worth));
+  let sum = 0, middle = 0;
+  for (const x of lines) { const w = (x.worth / top) ** 4; sum += w; middle += w * x.lay; }
+  middle /= sum;
+  const closest = Math.min(...lines.map((x) => Math.abs(x.lay - middle)));
+  return lines.filter((x) => Math.abs(x.lay - middle) < closest + 0.01).reduce((a, b) => (b.worth > a.worth ? b : a));
 }

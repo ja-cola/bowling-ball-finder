@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z37";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z38";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -101,13 +101,14 @@ const PAPERS = [
   ["공이 휘는 식: Ji 외, AIP Advances (2025)", "https://doi.org/10.1063/5.0247761"],
   ["회전수, 구속, 회전 방향을 바꾼 투구 로봇 실험: USBC (2015)", "https://images.bowl.com/bowl/media/legacy/internap/bowl/equipandspecs/pdfs/TechnologyStudy/Core/4.pdf"],
   ["하우스 패턴에서 잰 꺾임과 입사각: USBC (2015)", "https://images.bowl.com/bowl/media/legacy/internap/bowl/equipandspecs/pdfs/TechnologyStudy/Core/8.pdf"],
+  ["PBA 선수들이 말한 패턴별 치는 법: USBC (2012)", "https://images.bowl.com/bowl/media/legacy/internap/bowl/sportbowling/pdfs/PBA_Exp_Pattern_Flyer.pdf"],
   ["입사각과 스트라이크 확률: USBC 공 움직임 연구 (2008)", "https://images.bowl.com/bowl/media/legacy/internap/bowl/equipandspecs/pdfs/BallMotionASQ.pdf"],
 ];
 
 function physicsMath(line, plan) {
   const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
   const launch = Math.atan2((line.lay - line.arrow) * 0.02703, 4.572) * 180 / Math.PI;
-  return `<h3>추천 라인</h3><p class="note">패턴의 로드 표로 보드마다 마찰을 정하고, 공이 미끄러지다 구르는 움직임을 0.004초마다 계산했어요. 서는 자리와 겨냥을 바꿔 가며 굴려 보고, 겨냥이 1보드쯤 빗나가도 스트라이크가 가장 잘 나오는 라인을 골랐어요. 비슷하게 좋은 라인이 여럿이면 31의 법칙에 가까운 쪽을 골라요.</p>
+  return `<h3>추천 라인</h3><p class="note">패턴의 로드 표로 보드마다 마찰을 정하고, 공이 미끄러지다 구르는 움직임을 0.004초마다 계산했어요. 서는 자리와 겨냥을 바꿔 가며 굴려 보고, 겨냥이 1보드쯤 빗나가도 스트라이크가 가장 잘 나오는 라인을 골랐어요. 31의 법칙에 가까운 라인을 더 좋게 보고, 비슷하게 좋은 라인이 여럿이면 그 가운데를 골라요.</p>
     <dl class="sum">${row("파울 라인에서 공 놓는 곳", `${line.lay}번`)}${row(`15피트에서 겨냥(출발각 ${launch.toFixed(1)}도)`, `${line.arrow}번`)}${row(`오일을 벗어나는 곳(31의 법칙으로는 ${plan.board}번)`, `${line.exit.toFixed(1)}번`)}${row(`가장 바깥으로 가는 곳, ${Math.round(line.breakFt)}피트`, `${line.breakBoard}번`)}${row("곧게 갔을 때보다 꺾인 양", `${line.hook.toFixed(1)}보드`)}${row(`핀에 맞는 곳(입사각 ${line.angle.toFixed(1)}도)`, `${line.hit.toFixed(1)}번`)}
       <div class="total"><dt>서는 곳: 공 놓는 곳 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 드리프트 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
     <p class="note">USBC 로봇이 하우스 패턴에서 던진 결과와 비교하면 꺾인 양은 12.2보드에 11.5보드, 입사각은 4.26도에 4.11도로 나와요. 평평한 패턴 17가지에서는 평균 2.6보드 차이가 났어요. 레인 재질, 앞사람이 지나간 자리, 지공은 넣지 못했으니 출발점으로 쓰세요.</p>
@@ -1207,7 +1208,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z37");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z38");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
