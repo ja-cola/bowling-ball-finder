@@ -424,3 +424,4 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
 .logo .pin .stripe { fill: #e5484d; }
 .logo svg:first-child { will-change: transform; }
 .top { overflow: visible; }
+.logo .ch { display: inline-block; transform-origin: 50% 80%; }

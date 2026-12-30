@@ -692,24 +692,53 @@ async function strike() {
   if (logoBusy) return;
   logoBusy = true;
   const ball = logo.querySelector("svg");
+  const chars = [...logo.querySelectorAll(".ch")];
   const letters = [...logo.querySelectorAll(".l b")];
   const pins = [...logo.querySelectorAll(".pin")];
-  const reach = pins[0].getBoundingClientRect().left - ball.getBoundingClientRect().right + 4;
+  const start = ball.getBoundingClientRect();
+  const marks = chars.map((el) => el.getBoundingClientRect().left - start.right + 6);
+  const end = logo.getBoundingClientRect().right - start.left + 70;
+  const back = -86;
   const hold = { fill: "forwards" };
-  const swap = (els, to, ms) => Promise.all(els.map((el) => el.animate({ opacity: to }, { duration: ms, ...hold }).finished));
-  const all = [];
-  const run = (el, frames, opts) => { const a = el.animate(frames, { ...hold, ...opts }); all.push(a); return a.finished; };
-  swap(letters, 0, 260);
-  swap(pins, 1, 260);
-  await run(ball, [{ transform: "none", opacity: 1 }, { transform: "translateX(-64px) rotate(-300deg)", opacity: 0 }], { duration: 420, easing: "ease-in" });
-  await run(ball, [{ transform: "translateX(-64px) rotate(-300deg)", opacity: 0 }, { transform: "translateX(-40px) rotate(-180deg)", opacity: 1, offset: 0.2 }, { transform: `translateX(${reach}px) rotate(540deg)`, opacity: 1 }], { duration: 780, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" });
-  run(ball, [{ transform: `translateX(${reach}px) rotate(540deg)`, opacity: 1 }, { transform: `translateX(${reach + 46}px) rotate(760deg)`, opacity: 0 }], { duration: 420, easing: "ease-out" });
-  run(pins[0], [{ transform: "translateX(-50%) rotate(0deg)" }, { transform: "translateX(-10%) translateY(8%) rotate(78deg)" }], { duration: 300, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" });
-  await run(pins[1], [{ transform: "translateX(-50%) rotate(0deg)" }, { transform: "translateX(40%) translateY(6%) rotate(104deg)" }], { duration: 360, delay: 70, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" });
-  await new Promise((done) => setTimeout(done, 520));
-  await Promise.all([swap(pins, 0, 240), swap(letters, 1, 240)]);
-  for (const el of [ball, ...letters, ...pins]) for (const a of el.getAnimations()) a.cancel();
-  await ball.animate([{ opacity: 0, transform: "scale(0.7)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "ease-out" }).finished;
+  for (const el of letters) el.animate({ opacity: 0 }, { duration: 220, ...hold });
+  for (const el of pins) el.animate({ opacity: 1 }, { duration: 220, ...hold });
+  await ball.animate([{ transform: "none" }, { transform: `translateX(${back}px) rotate(-250deg)` }], { duration: 520, easing: "cubic-bezier(0.3, 0, 0.2, 1)", ...hold }).finished;
+  await ball.animate([{ transform: `translateX(${back}px) rotate(-250deg)` }, { transform: `translateX(${back - 10}px) rotate(-275deg)` }], { duration: 170, easing: "ease-out", ...hold }).finished;
+  const knock = (el, i) => {
+    const pin = el.classList.contains("l");
+    const up = (pin ? 30 : 16) + (i % 2) * 10;
+    const far = 26 + i * 7 + (pin ? 16 : 0);
+    const spin = (pin ? 250 : 120) + i * 22;
+    el.animate([
+      { transform: "none" },
+      { transform: `translate(${far * 0.45}px, -${up}px) rotate(${spin * 0.5}deg)`, offset: 0.32 },
+      { transform: `translate(${far}px, 9px) rotate(${spin}deg)`, offset: 0.78 },
+      { transform: `translate(${far + 5}px, 6px) rotate(${spin + 12}deg)` },
+    ], { duration: 520, easing: "cubic-bezier(0.2, 0.6, 0.4, 1)", ...hold });
+  };
+  await new Promise((done) => {
+    const from = back - 10;
+    const span = 560;
+    const t0 = performance.now();
+    let next = 0;
+    const frame = (now) => {
+      const t = Math.min(1, (now - t0) / span);
+      const x = from + (end - from) * t ** 2.6;
+      ball.style.transform = `translateX(${x}px) rotate(${-275 + (x - from) * 3.2}deg)`;
+      ball.style.opacity = t > 0.86 ? String(1 - (t - 0.86) / 0.14) : "1";
+      while (next < chars.length && x >= marks[next]) knock(chars[next], next++);
+      if (t < 1) requestAnimationFrame(frame); else done();
+    };
+    for (const a of ball.getAnimations()) a.cancel();
+    requestAnimationFrame(frame);
+  });
+  await new Promise((done) => setTimeout(done, 900));
+  await logo.querySelector(".word").animate({ opacity: 0 }, { duration: 200, ...hold }).finished;
+  for (const el of [...chars, ...letters, ...pins, logo.querySelector(".word")]) for (const a of el.getAnimations()) a.cancel();
+  ball.style.transform = "";
+  ball.style.opacity = "";
+  logo.querySelector(".word").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
+  await ball.animate([{ opacity: 0, transform: "scale(0.6)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: "cubic-bezier(0.2, 1.4, 0.4, 1)" }).finished;
   logoBusy = false;
 }
 logo.addEventListener("pointerenter", (e) => {
