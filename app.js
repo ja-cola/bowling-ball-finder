@@ -104,6 +104,8 @@ function prepare(all, cores) {
     b.hasSpec = b.rg !== null && b.diff !== null;
     b.rough = surface(b.finish);
     b.hook = hookIndex(b);
+    b.tierGuess = !b.grade;
+    b.tier = b.grade === "로우" ? "엔트리" : b.grade || (b.cover === "폴리에스터" ? "스페어" : b.hook === null ? "" : b.hook >= 7 ? "하이" : b.hook >= 5 ? "미드" : "엔트리");
     b.key = `${b.name} ${b.ko} ${b.brand}`.toLowerCase();
     b.label = `${b.name} (${b.brand})`;
     b.coreImg = cores[`#${b.id}`] || cores[`${b.brand}|${b.core}`] || "";
@@ -136,7 +138,7 @@ function filtered() {
   const spec = $("#f-spec").checked, sale = $("#f-sale").checked, recent = $("#f-recent").checked;
   const inBag = state.tab === "bag";
   const power = $("#f-power").value, sort = $("#f-sort").value;
-  const inPower = (b) => !power || (b.hook !== null && (power === "strong" ? b.hook >= 7 : power === "weak" ? b.hook < 4.5 : b.hook >= 4.5 && b.hook < 7));
+  const inPower = (b) => !power || b.tier === power;
   const rows = state.balls.filter((b) =>
     (inBag ? (state.shared || state.bag).has(b.id) : (!spec || b.hasSpec) && (!sale || b.status === "판매 중") && (!recent || b.recent)) &&
     (!brand || b.brand === brand) && (!cover || b.cover === cover) && inPower(b) && words.every((w) => b.key.includes(w)));
@@ -236,7 +238,7 @@ function renderDetail() {
   }
   document.title = `${b.name}, Ballog`;
   const inBag = state.bag.has(b.id);
-  const facts = [["커버스톡", b.coverstock], ["출고 마감", b.finish], ["코어", b.core], ["출시일", b.released], ["USBC 승인일", b.usbc], ["등급", b.grade]].filter(([, v]) => v);
+  const facts = [["커버스톡", b.coverstock], ["출고 마감", b.finish], ["코어", b.core], ["출시일", b.released], ["USBC 승인일", b.usbc], ["등급", b.tier ? `${b.tier}${b.tierGuess ? " (꺾임 정도로 추정)" : ""}` : ""]].filter(([, v]) => v);
   let body = "";
   if (b.hasSpec) {
     const candidates = pool(b);
@@ -724,8 +726,8 @@ async function strike() {
   const hold = { fill: "forwards" };
   for (const el of letters) el.animate({ opacity: 0 }, { duration: 220, ...hold });
   for (const el of pins) el.animate({ opacity: 1 }, { duration: 220, ...hold });
-  await ball.animate([{ transform: "none" }, { transform: `translateX(${back}px) rotate(-250deg)` }], { duration: 520, easing: "cubic-bezier(0.3, 0, 0.2, 1)", ...hold }).finished;
-  await ball.animate([{ transform: `translateX(${back}px) rotate(-250deg)` }, { transform: `translateX(${back - 10}px) rotate(-275deg)` }], { duration: 170, easing: "ease-out", ...hold }).finished;
+  await ball.animate([{ transform: "none" }, { transform: `translateX(${back}px) rotate(-250deg)` }], { duration: 380, easing: "cubic-bezier(0.3, 0, 0.2, 1)", ...hold }).finished;
+  await ball.animate([{ transform: `translateX(${back}px) rotate(-250deg)` }, { transform: `translateX(${back - 10}px) rotate(-275deg)` }], { duration: 150, easing: "ease-out", ...hold }).finished;
   const knock = (el, i) => {
     const pin = el.classList.contains("l");
     const up = (pin ? 30 : 16) + (i % 2) * 10;
@@ -736,11 +738,11 @@ async function strike() {
       { transform: `translate(${far * 0.45}px, -${up}px) rotate(${spin * 0.5}deg)`, offset: 0.32 },
       { transform: `translate(${far}px, 9px) rotate(${spin}deg)`, offset: 0.78 },
       { transform: `translate(${far + 5}px, 6px) rotate(${spin + 12}deg)` },
-    ], { duration: 520, easing: "cubic-bezier(0.2, 0.6, 0.4, 1)", ...hold });
+    ], { duration: 600, easing: "cubic-bezier(0.2, 0.6, 0.4, 1)", ...hold });
   };
   await new Promise((done) => {
     const from = back - 10;
-    const span = 560;
+    const span = 710;
     const t0 = performance.now();
     let next = 0;
     const frame = (now) => {
