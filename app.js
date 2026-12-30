@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z24";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z25";
 
 const PAGE_SIZE = 60;
 const BAG_KEY = "bowling-bag";
@@ -248,6 +248,11 @@ function filterChips() {
 
 const ROLES = [["하이", "오일이 많은 레인에서 쓰는 강한 공"], ["미드", "제일 자주 쓰는 중간 강도 공"], ["엔트리", "레인이 말랐을 때 꺼내는 약한 공"], ["스페어", "핀이 남았을 때 곧게 치는 공"]];
 
+function wishSection() {
+  const list = LISTS.wish().map((id) => state.byId.get(id)).filter(Boolean);
+  return `<section id="wish-sec"><h2>찜한 공${list.length ? ` ${list.length}개` : ""}</h2>${grid(list, null) || '<p class="note">사고 싶은 공을 열어 ‘찜하기’를 누르면 여기에 모여요.</p>'}</section>`;
+}
+
 function bagGaps() {
   const owned = [...state.bag].map((id) => state.byId.get(id));
   if (!owned.length) return "";
@@ -295,7 +300,7 @@ function renderList() {
   $("#feeds").hidden = state.tab === "bag";
   for (const btn of $("#feeds").children) btn.setAttribute("aria-pressed", btn.dataset.feed === state.feed);
   if (state.tab !== "bag" && !rows.length) $("#count").textContent = state.feed === "seen" && !state.seen.length ? "아직 본 공이 없어요. 공을 열어 보면 여기에 모여요." : state.feed === "wish" && !state.wish.size ? "아직 찜한 공이 없어요. 사고 싶은 공을 열어 ‘찜하기’를 누르세요." : (active && $("#q").value.trim() ? "필터에 걸려서 안 보일 수 있어요. 필터를 지우고 다시 찾아 보세요." : "조건에 맞는 공이 없어요.");
-  $("#bag-gaps").innerHTML = state.tab === "bag" && !state.shared ? bagGaps() : "";
+  $("#bag-gaps").innerHTML = state.tab === "bag" && !state.shared ? wishSection() + bagGaps() : "";
   $("#more").hidden = rows.length <= state.shown;
   $("#bag-count").textContent = state.bag.size;
 }
@@ -421,6 +426,7 @@ function renderDetail() {
           <a class="ghost" href="https://search.shopping.naver.com/search/all?query=${encodeURIComponent(`${b.ko || b.name} 볼링공`)}" target="_blank" rel="noopener">네이버 쇼핑에서 찾기</a>
           ${b.source ? `<a class="ghost" href="${esc(b.source)}" target="_blank" rel="noopener">원자료 보기</a>` : ""}
         </div>
+        <p class="note" id="wish-note" aria-live="polite"></p>
       </div>
     </header>
     ${b.note ? `<p class="lead">${esc(b.note)}</p>` : ""}
@@ -1035,7 +1041,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z24");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z25");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1591,6 +1597,7 @@ $("#detail").addEventListener("click", (e) => {
     localStorage.setItem(WISH_KEY, JSON.stringify([...state.wish]));
     e.target.setAttribute("aria-pressed", on);
     e.target.textContent = on ? "찜 빼기" : "찜하기";
+    $("#wish-note").innerHTML = on ? 'My Bowling Bag의 ‘찜한 공’에 담았어요. <a href="#bag">보러 가기</a>' : "찜에서 뺐어요.";
     renderList();
     return;
   }

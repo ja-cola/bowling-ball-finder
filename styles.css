@@ -738,3 +738,8 @@ main section > h2, .lane-view { scroll-margin-top: 78px; }
 .papers { margin: 12px 0 0; padding-left: 18px; font-size: 15px; line-height: 1.6; }
 .papers a { color: var(--link); }
 @media (max-width: 820px) { .roll-grid { grid-template-columns: minmax(0, 1fr); } .roll-svg { max-height: calc(100svh - 170px); } }
+#wish-note:empty { display: none; }
+#wish-note { margin-top: 12px; }
+#wish-note a { color: var(--link); font-weight: 600; }
+#wish-sec { margin-top: 32px; }
+#wish-sec .grid { margin-top: 12px; }
