@@ -143,6 +143,11 @@ function filtered() {
     (inBag ? (state.shared || state.bag).has(b.id) : (!spec || b.hasSpec) && (!sale || b.status === "판매 중") && (!recent || b.recent)) &&
     (!brand || b.brand === brand) && (!cover || b.cover === cover) && inPower(b) && words.every((w) => b.key.includes(w)));
   const date = (b) => b.released || b.usbc || "";
+  if (sort.includes("-")) {
+    const [field, dir] = sort.split("-");
+    const sign = dir === "asc" ? 1 : -1;
+    return rows.sort((x, y) => (x[field] === null) - (y[field] === null) || (x[field] - y[field]) * sign || date(y).localeCompare(date(x)));
+  }
   return rows.sort((x, y) => (sort === "old" ? (date(x) || "9").localeCompare(date(y) || "9") : date(y).localeCompare(date(x))));
 }
 
