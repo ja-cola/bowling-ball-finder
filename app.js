@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z23";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z24";
 
 const PAGE_SIZE = 60;
 const BAG_KEY = "bowling-bag";
@@ -481,7 +481,7 @@ function tuneBar(line) {
     : Math.abs(off) <= 1 ? "포켓에 맞아요."
     : `포켓보다 ${Math.abs(off).toFixed(1)}보드 ${off > 0 ? `${inner}, 두꺼워요.` : `${handSide()}, 얇아요.`}`;
   const angle = line.physics && !line.gutter ? ` 입사각 ${line.angle.toFixed(1)}도.` : "";
-  return `<div class="tune">${step("stand", "서는 곳", line.stand, 1)}${step("arrow", "겨냥", line.arrow, 0.5)}<p aria-live="polite" class="${Math.abs(off) <= 1 && !line.noPocket ? "" : "miss"}">${text}${angle}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button>' : ""}</p></div>`;
+  return `<div class="tune">${step("stand", "서는 곳", line.stand, 0.5)}${step("arrow", "겨냥", line.arrow, 0.5)}<p aria-live="polite" class="${Math.abs(off) <= 1 && !line.noPocket ? "" : "miss"}">${text}${angle}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button>' : ""}</p></div>`;
 }
 
 const ROLL_NOTES = {
@@ -1035,7 +1035,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z23");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z24");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
