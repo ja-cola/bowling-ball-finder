@@ -557,3 +557,4 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
 .maker-foot .primary { width: 100%; min-height: 54px; }
 .maker-foot p { margin: 0 0 8px; color: #ff6961; font-weight: 600; }
 .maker-foot p:empty { display: none; }
+.logo .ch, .logo .pin { will-change: transform, opacity; }

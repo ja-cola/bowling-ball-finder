@@ -1031,6 +1031,11 @@ function flashLogo(btn) {
 const logo = document.querySelector(".logo");
 let logoTimer = 0;
 let logoBusy = false;
+const BACK_MS = 1000, ROLL_MS = 1500, FALL_MS = 1100, REST_MS = 600, RETURN_MS = 900;
+
+// 움직임을 촘촘한 키프레임으로 미리 계산해 브라우저가 이어서 재생하게 한다
+const track = (steps, at) => Array.from({ length: steps + 1 }, (_, i) => at(i / steps));
+
 async function strike() {
   if (logoBusy) return;
   logoBusy = true;
@@ -1038,50 +1043,42 @@ async function strike() {
   const chars = [...logo.querySelectorAll(".ch")];
   const letters = [...logo.querySelectorAll(".l b")];
   const pins = [...logo.querySelectorAll(".pin")];
-  const start = ball.getBoundingClientRect();
-  const marks = chars.map((el) => el.getBoundingClientRect().left - start.right + 6);
-  const end = logo.getBoundingClientRect().right - start.left + 70;
-  const back = -86;
-  const hold = { fill: "forwards" };
-  for (const el of letters) el.animate({ opacity: 0 }, { duration: 220, ...hold });
-  for (const el of pins) el.animate({ opacity: 1 }, { duration: 220, ...hold });
-  await ball.animate([{ transform: "none" }, { transform: `translateX(${back}px) rotate(-250deg)` }], { duration: 380, easing: "cubic-bezier(0.3, 0, 0.2, 1)", ...hold }).finished;
-  await ball.animate([{ transform: `translateX(${back}px) rotate(-250deg)` }, { transform: `translateX(${back - 10}px) rotate(-275deg)` }], { duration: 150, easing: "ease-out", ...hold }).finished;
-  const knock = (el, i) => {
+  const box = ball.getBoundingClientRect();
+  const back = -72;
+  const end = logo.getBoundingClientRect().right - box.left + 90;
+  const total = BACK_MS + ROLL_MS;
+  const ballX = (ms) => ms <= BACK_MS
+    ? back * (1 - Math.cos(Math.PI * ms / BACK_MS)) / 2
+    : back + (end - back) * ((ms - BACK_MS) / ROLL_MS) ** 2.2;
+  const roll = (x) => `translateX(${x.toFixed(2)}px) rotate(${(x / (box.width * Math.PI) * 360).toFixed(1)}deg)`;
+  const hold = { fill: "both", easing: "linear" };
+  const fade = (els, from, to, opts) => els.map((el) => el.animate({ opacity: [from, to] }, { ...hold, easing: "ease-in-out", ...opts }));
+
+  fade(letters, 1, 0, { duration: 500, delay: 150 });
+  fade(pins, 0, 1, { duration: 500, delay: 150 });
+  ball.animate(track(100, (t) => ({ transform: roll(ballX(t * total)), opacity: t > 0.94 ? (1 - t) / 0.06 : 1 })), { duration: total, ...hold });
+  const falls = chars.map((el, i) => {
     const pin = el.classList.contains("l");
-    const up = (pin ? 30 : 16) + (i % 2) * 10;
-    const far = 26 + i * 7 + (pin ? 16 : 0);
-    const spin = (pin ? 250 : 120) + i * 22;
-    el.animate([
-      { transform: "none" },
-      { transform: `translate(${far * 0.45}px, -${up}px) rotate(${spin * 0.5}deg)`, offset: 0.32 },
-      { transform: `translate(${far}px, 9px) rotate(${spin}deg)`, offset: 0.78 },
-      { transform: `translate(${far + 5}px, 6px) rotate(${spin + 12}deg)` },
-    ], { duration: 600, easing: "cubic-bezier(0.2, 0.6, 0.4, 1)", ...hold });
-  };
-  await new Promise((done) => {
-    const from = back - 10;
-    const span = 710;
-    const t0 = performance.now();
-    let next = 0;
-    const frame = (now) => {
-      const t = Math.min(1, (now - t0) / span);
-      const x = from + (end - from) * t ** 2.6;
-      ball.style.transform = `translateX(${x}px) rotate(${-275 + (x - from) * 3.2}deg)`;
-      ball.style.opacity = t > 0.86 ? String(1 - (t - 0.86) / 0.14) : "1";
-      while (next < chars.length && x >= marks[next]) knock(chars[next], next++);
-      if (t < 1) requestAnimationFrame(frame); else done();
-    };
-    for (const a of ball.getAnimations()) a.cancel();
-    requestAnimationFrame(frame);
+    const mark = el.getBoundingClientRect().left - box.right + 4;
+    let hit = BACK_MS;
+    while (ballX(hit) < mark) hit += 4;
+    const far = 30 + i * 9 + (pin ? 18 : 0), up = (pin ? 34 : 20) + (i % 2) * 8, spin = (pin ? 300 : 150) + i * 14;
+    const lean = `translate(${far}px, 7px) rotate(${spin}deg)`;
+    const anim = el.animate(track(40, (t) => {
+      const out = 1 - (1 - t) ** 2;
+      const y = t < 0.72 ? -4 * up * (t / 0.72) * (1 - t / 0.72) + 7 * t / 0.72 : 7 - 5 * Math.sin(Math.PI * (t - 0.72) / 0.28);
+      return { transform: `translate(${(far * out).toFixed(2)}px, ${y.toFixed(2)}px) rotate(${(spin * out).toFixed(1)}deg)` };
+    }), { duration: FALL_MS, delay: hit, ...hold });
+    return { el, anim, lean, turn: spin > 180 ? 360 : 0 };
   });
-  await new Promise((done) => setTimeout(done, 900));
-  await logo.querySelector(".word").animate({ opacity: 0 }, { duration: 200, ...hold }).finished;
-  for (const el of [...chars, ...letters, ...pins, logo.querySelector(".word")]) for (const a of el.getAnimations()) a.cancel();
-  ball.style.transform = "";
-  ball.style.opacity = "";
-  logo.querySelector(".word").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
-  await ball.animate([{ opacity: 0, transform: "scale(0.6)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: "cubic-bezier(0.2, 1.4, 0.4, 1)" }).finished;
+  await Promise.all(falls.map((f) => f.anim.finished));
+  const back2 = { duration: RETURN_MS, delay: REST_MS, fill: "both", easing: "cubic-bezier(0.45, 0, 0.2, 1)" };
+  const returns = falls.map(({ el, lean, turn }) => el.animate({ transform: [lean, `translate(0px, 0px) rotate(${turn}deg)`] }, back2));
+  fade(letters, 0, 1, { duration: 450, delay: REST_MS + RETURN_MS - 300 });
+  fade(pins, 1, 0, { duration: 450, delay: REST_MS + RETURN_MS - 300 });
+  const home = ball.animate(track(60, (t) => ({ transform: roll(-90 * (1 - t) ** 3), opacity: Math.min(1, t * 3) })), { duration: 1200, delay: REST_MS + 200, ...hold });
+  await Promise.all([...returns, home].map((a) => a.finished));
+  for (const el of [ball, ...chars, ...letters, ...pins]) for (const a of el.getAnimations()) a.cancel();
   logoBusy = false;
 }
 logo.addEventListener("pointerenter", (e) => {
