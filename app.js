@@ -342,11 +342,11 @@ function laneDiagram(plan, line) {
   });
   const point = (ft, board) => `${xOf(board).toFixed(1)} ${yOf(ft).toFixed(1)}`;
   const path = `M${point(0, line.lay)} L${point(15, line.arrow)} L${point(plan.length, line.breakBoard)} Q${point(plan.length + 6, line.breakBoard - 0.5)} ${point(60, 17.5)}`;
-  return `<figure class="lane-fig"><svg class="lane-svg" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 0 176 ${top + 360 + 8}" role="img" aria-label="레인을 위에서 본 오일 그림. 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
+  return `<figure class="lane-fig"><svg class="lane-svg" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 0 180 ${top + 360 + 8}" role="img" aria-label="레인을 위에서 본 오일 그림. 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
     <rect class="lane-wood" x="0" y="${top}" width="156" height="360"/>
     <rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
     <g class="lane-oil">${cells}</g>
-    ${[10, 20, 30, 40, 50].map((ft) => `<line class="lane-tick" x1="0" x2="156" y1="${yOf(ft)}" y2="${yOf(ft)}"/><text x="160" y="${yOf(ft) + 3}">${ft}</text>`).join("")}
+    ${Array.from({ length: 60 }, (_, i) => i + 1).map((ft) => { const major = ft % 10 === 0, mid = ft % 5 === 0; return `${major ? `<line class="lane-tick" x1="0" x2="156" y1="${yOf(ft)}" y2="${yOf(ft)}"/>` : ""}<line class="lane-rule" x1="156" x2="${major ? 163 : mid ? 161 : 159}" y1="${yOf(ft)}" y2="${yOf(ft)}"/><text class="${major ? "major" : "minor"}" x="165" y="${yOf(ft) + (major ? 3 : 1.6)}">${ft}</text>`; }).join("")}
     ${[5, 10, 15, 20, 25, 30, 35].map((board) => `<path class="lane-arrow" d="M${xOf(board) - 2.5} ${yOf(15 - Math.abs(20 - board) * 0.12) + 4} l2.5 -7 l2.5 7z"/>`).join("")}
     ${[0, 1, 2, 3].flatMap((row) => Array.from({ length: row + 1 }, (_, i) => `<circle class="lane-pin" cx="${78 - row * 9 + i * 18}" cy="${top - 2 - row * 5}" r="3"/>`)).join("")}
     <path class="lane-path" d="${path}"/>
