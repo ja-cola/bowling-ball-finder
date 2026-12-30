@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z61";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z62";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -222,7 +222,7 @@ function filtered() {
     const sign = dir === "asc" ? 1 : -1;
     return rows.sort((x, y) => (x[field] === null) - (y[field] === null) || (x[field] - y[field]) * sign || date(y).localeCompare(date(x)));
   }
-  // 한국에 아직 없을 수 있는 공은 '새로 나온'에서만 앞에 둔다
+  // 한국에 아직 없을 수 있는 공은 '최신순'에서만 앞에 둔다
   const later = (b) => !sort && !text && state.feed !== "new" && b.status === "출시 예정";
   return rows.sort((x, y) => later(x) - later(y) || (sort === "old" ? (date(x) || "9").localeCompare(date(y) || "9") : date(y).localeCompare(date(x))));
 }
@@ -1326,7 +1326,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z61");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z62");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1733,14 +1733,14 @@ function rollBall(svg) {
   const line = Array.from({ length: 241 }, (_, i) => path.getPointAtLength((total * i) / 240));
   const start = line[0], end = line.at(-1), before = line.at(-12);
   const slope = (end.x - before.x) / (before.y - end.y);
-  // 레인을 벗어나는 자리. 거기서 거터로 떨어져 홈을 따라 굴러간다
+  // 레인을 벗어나는 자리. 거기서 거터로 떨어져 사라진다
   const out = line.find((p) => p.x > 155.8 || p.x < 0.2), dir = out && out.x > 78 ? 1 : -1, groove = dir > 0 ? 156 + GUTTER / 2 : -GUTTER / 2;
   const far = out ? start.y - top : start.y - end.y;
   const at = (t) => {
     const y = start.y - far * t;
     if (out && y <= out.y) {
       const drop = Math.min(1, (out.y - y) / 24), ease = 1 - (1 - drop) ** 3;
-      return { x: out.x + (groove - out.x) * ease + Math.sin(drop * Math.PI * 3) * (1 - drop) * 1.6 * dir, y, size: 1 - 0.38 * ease };
+      return { x: out.x + (groove - out.x) * ease + Math.sin(drop * Math.PI * 3) * (1 - drop) * 1.6 * dir, y, size: 1 - 0.38 * ease, fade: clamp(1 - (out.y - y - 14) / 22, 0, 1) };
     }
     if (t >= 1) return { x: end.x + (end.y - y) * slope, y };
     const i = Math.max(1, line.findIndex((p) => p.y <= y)), a = line[i - 1], b = line[i];
@@ -1755,12 +1755,13 @@ function rollBall(svg) {
   const frame = (now) => {
     if (!svg.isConnected) return;
     const t = Math.max(0, (now - from) / 1000 / seconds);
-    const { x, y, size = 1 } = at(t);
+    const { x, y, size = 1, fade = 1 } = at(t);
     // 처음엔 옆으로 비스듬히 돌다가 핀에 가까워질수록 앞으로 구른다
     const tilt = (Number(svg.dataset.axis || 45) * Math.PI / 180) * (1 - Math.min(1, t)) ** 0.7;
     points = points.map((p) => spinPoint(p, -Math.cos(tilt), -Math.sin(tilt) * side, (t - last) * turns * 2 * Math.PI));
     last = t;
     ball.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${size.toFixed(3)})`);
+    ball.setAttribute("opacity", fade.toFixed(2));
     dots.forEach((dot, i) => {
       const [px, py, pz] = points[i];
       dot.setAttribute("cx", (px * BALL_R * 0.92).toFixed(2));
@@ -1771,7 +1772,7 @@ function rollBall(svg) {
     count.setAttribute("y", Math.max(end.y + 26, y + 4));
     count.textContent = size < 1 ? "거터" : `${(Math.min(1, t) * turns).toFixed(1)}바퀴`;
     if (t >= 0.985 && !hit) { hit = true; knock(out || miss > 90 ? [] : miss > 3 ? pins.filter((p) => { const b = p.getBBox(); return Math.abs(b.x + b.width / 2 - x) < 32; }) : pins, x); }
-    if (t < 1.3) return requestAnimationFrame(frame);
+    if (t < 1.3 && fade > 0) return requestAnimationFrame(frame);
     ball.setAttribute("hidden", "");
     count.setAttribute("x", 78);
     count.textContent = out ? "거터로 빠졌어요" : `${turns.toFixed(1)}바퀴, ${seconds.toFixed(1)}초`;
