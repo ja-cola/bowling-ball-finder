@@ -3,12 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1d1d1f">
+<meta name="theme-color" content="#000000">
 <title>Ballog</title>
 <meta name="description" content="볼링공을 고르면 스펙이 가까운 공과 같은 제조사 공을 찾아 줘요. 오일 패턴과 투구로도 추천해요.">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
-<link rel="stylesheet" href="styles.css?v=20261230s">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Ballog">
+<link rel="stylesheet" href="styles.css?v=20261230t">
 </head>
 <body data-view="list">
 <header class="top">
@@ -49,11 +53,13 @@
     </div>
     <button type="button" class="ghost" id="filter-reset">필터 지우기</button>
   </div>
+  <div class="feeds" id="feeds" role="group" aria-label="보여 줄 공"><button type="button" data-feed="">전체</button><button type="button" data-feed="new">새로 나온 공</button><button type="button" data-feed="seen">최근 본 공</button></div>
   <p class="count" id="count" aria-live="polite"></p>
   <ul class="tiles" id="list"></ul>
+  <div id="bag-gaps"></div>
   <button type="button" class="more" id="more" hidden>더 보기</button>
 </section>
 <main id="detail" tabindex="-1"></main>
-<script type="module" src="app.js?v=20261230s"></script>
+<script type="module" src="app.js?v=20261230t"></script>
 </body>
 </html>

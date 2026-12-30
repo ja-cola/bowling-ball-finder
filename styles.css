@@ -492,3 +492,17 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
   .anno { max-width: 250px; }
   .hero { gap: 14px; }
 }
+.feeds { display: flex; gap: 8px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; }
+.feeds[hidden] { display: none; }
+.feeds button { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--surface); font-size: 16px; font-weight: 600; cursor: pointer; }
+.feeds button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.feeds + .count { margin-top: 16px; }
+.role { padding: 16px 0; border-top: 1px solid var(--line); }
+.role h3 { margin: 0 0 4px; font-size: 20px; }
+.role h3 b { margin-left: 6px; font-size: 16px; font-weight: 600; color: var(--ok); }
+.role.missing h3 b { color: #ffb340; }
+.role .note { margin: 0; }
+.role .grid { margin-top: 12px; }
+.pattern-add textarea { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); font: 16px/1.5 ui-monospace, Consolas, monospace; resize: vertical; }
+.pattern-add .note { margin: 0; font-size: 15px; }
+@media (max-width: 640px) { body:has(textarea:focus) .nav { display: none; } }

@@ -3,6 +3,9 @@ const BAG_KEY = "bowling-bag";
 const LANE_KEY = "bowling-lane";
 const PROFILE_KEY = "bowling-profile";
 const PATTERN_KEY = "bowling-patterns";
+const SEEN_KEY = "bowling-seen";
+const SEEN_MAX = 20;
+const NEW_DAYS = 90;
 const LOGO_ON_DARK = new Set(["Columbia 300", "Brunswick", "Hammer", "900 Global", "Track", "Radical", "DV8", "Lord Field"]);
 const BRAND_LOGO = {"Storm":"https://www.bowwwl.com/sites/default/files/brand-logo/storm-logo-teal.png","Columbia 300":"https://www.bowwwl.com/sites/default/files/brand-logo/columbia-300.png","Brunswick":"https://www.bowwwl.com/sites/default/files/brand-logo/brunswick-dark.png","Hammer":"https://www.bowwwl.com/sites/default/files/brand-logo/hammer-bowling.png","Ebonite":"https://www.bowwwl.com/sites/default/files/brand-logo/ebonite-logo-2020.png","Roto Grip":"https://www.bowwwl.com/sites/default/files/brand-logo/roto-grip-red.png","900 Global":"https://www.bowwwl.com/sites/default/files/brand-logo/900-global-logo.png","Motiv":"https://www.bowwwl.com/sites/default/files/brand-logo/motiv-orange.png","Track":"https://www.bowwwl.com/sites/default/files/brand-logo/track-bowling-logo-2020.png","Radical":"https://www.bowwwl.com/sites/default/files/brand-logo/radical-black.png","DV8":"https://www.bowwwl.com/sites/default/files/brand-logo/dv8-black.png","Lord Field":"https://www.bowwwl.com/sites/default/files/brand-logo/lord-field.jpg"};
 const LANE_DEFAULT = { preset: "easy-street", length: 39, volume: 22.4, ratio: 12, speed: 26, rpm: 350, sale: true, ball: "" };
@@ -49,6 +52,8 @@ const state = {
   simSale: false, simOther: false,
   patterns: { hidden: [], added: [], mine: [], detail: false, ...JSON.parse(localStorage.getItem(PATTERN_KEY) || "{}") },
   patternMode: "",
+  feed: "",
+  seen: JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"),
   profile: JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}"),
   lane: { ...LANE_DEFAULT, ...JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}"), ...JSON.parse(localStorage.getItem(LANE_KEY) || "{}") },
 };
@@ -135,6 +140,8 @@ function fillSelect(el, values) {
   el.insertAdjacentHTML("beforeend", values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join(""));
 }
 
+const dayText = (offset) => new Date(Date.now() + offset * 86400000).toLocaleDateString("sv-SE");
+
 function filtered() {
   const words = $("#q").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const brand = $("#f-brand").value, cover = $("#f-cover").value;
@@ -143,9 +150,13 @@ function filtered() {
   const power = $("#f-power").value, sort = $("#f-sort").value;
   const inPower = (b) => !power || b.tier === power;
   if (inBag) return state.balls.filter((b) => (state.shared || state.bag).has(b.id));
-  const rows = state.balls.filter((b) =>
-    (!spec || b.hasSpec) && (!sale || b.status === "판매 중") && (!recent || b.recent) &&
+  const from = dayText(-NEW_DAYS), today = dayText(0);
+  const inFeed = (b) => state.feed !== "new" || (b.released >= from && b.released <= today);
+  const source = state.feed === "seen" ? state.seen.map((id) => state.byId.get(id)).filter(Boolean) : state.balls;
+  const rows = source.filter((b) => inFeed(b) &&
+    (!spec || b.hasSpec) && (!sale || b.status === "판매 중") && (!recent || b.recent || state.feed === "seen") &&
     (!brand || b.brand === brand) && (!cover || b.cover === cover) && inPower(b) && words.every((w) => b.key.includes(w)));
+  if (state.feed === "seen" && !sort) return rows;
   const date = (b) => b.released || b.usbc || "";
   if (sort.includes("-")) {
     const [field, dir] = sort.split("-");
@@ -177,6 +188,31 @@ function filterChips() {
     + (state.tab === "bag" ? "" : group("조건", check("#f-sale", "판매 중만") + check("#f-spec", "스펙 있는 공만") + check("#f-recent", "2020년 이후")));
 }
 
+const ROLES = [["하이", "오일이 많은 레인에서 쓰는 강한 공"], ["미드", "제일 자주 쓰는 중간 강도 공"], ["엔트리", "레인이 말랐을 때 꺼내는 약한 공"], ["스페어", "핀이 남았을 때 곧게 치는 공"]];
+
+function bagGaps() {
+  const owned = [...state.bag].map((id) => state.byId.get(id));
+  if (!owned.length) return "";
+  const unknown = owned.filter((b) => !b.tier).length;
+  const rows = ROLES.map(([tier, use]) => {
+    const mine = owned.filter((b) => b.tier === tier);
+    if (mine.length) return `<div class="role"><h3>${tier} <b>${mine.length}개</b></h3><p class="note">${mine.map((b) => esc(b.name)).join(", ")}</p></div>`;
+    const lines = new Set();
+    const picks = state.balls.filter((b) => b.tier === tier && b.status === "판매 중" && (tier !== "미드" || b.cover !== "우레탄") && !lines.has(b.brand + b.line) && lines.add(b.brand + b.line)).slice(0, 3);
+    return `<div class="role missing"><h3>${tier} <b>비어 있어요</b></h3><p class="note">${use}이에요. 지금 파는 공 중 최근 것이에요.</p>${grid(picks, null)}</div>`;
+  }).join("");
+  return `<section><h2>빈자리 찾기</h2>${rows}<p class="note">꼭 네 가지를 다 갖출 필요는 없어요. 등급이 안 적힌 공은 꺾임 정도로 나눈 거예요.${unknown ? ` 스펙 자료가 없는 ${unknown}개는 빼고 봤어요.` : ""}</p></section>`;
+}
+
+function surfaceGuide(b) {
+  if (b.cover === "폴리에스터" || !b.cover || b.cover === "기타") return "";
+  const polished = /polish|compound|ポリッシュ|コンパウンド/i.test(b.finish);
+  const earlier = polished ? "광택을 걷어내고 3000방쯤으로 문지르기. 더 일찍 잡게 하려면 2000방" : b.rough === null ? "지금 표면보다 낮은 번호(거친) 패드로 문지르기" : b.rough >= 0.8 ? "이미 거친 표면이에요. 닳아서 매끈해졌으면 같은 번호로 다시 문지르기" : b.rough >= 0.55 ? "1000방처럼 번호가 더 낮은 패드로 문지르기" : "2000방이나 1000방처럼 번호가 낮은 패드로 문지르기";
+  const longer = polished ? "이미 광택 표면이에요. 광택이 죽었으면 광택제로 다시 내기" : "4000방처럼 번호가 높은 패드로 문지르기. 더 길게 보내려면 광택 내기";
+  const rows = [["출고 상태", b.finish || "자료 없음"], ["더 일찍 구르게", earlier], ["더 길게 보내기", longer]];
+  return section("표면 손보기", `<dl class="traits">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`, "패드 번호가 낮을수록 표면이 거칠어져서 일찍 굴러요. 일반적인 방법이라 공마다 차이가 있어요. 대회에서는 경기 중에 표면을 바꾸는 걸 막는 경우가 있으니 규정을 확인하세요.");
+}
+
 function renderList() {
   const rows = filtered();
   const active = ["#f-cover", "#f-power", "#f-sort"].filter((id) => $(id).value).length + (state.tab === "bag" ? 0 : [["#f-sale", false], ["#f-spec", false], ["#f-recent", true]].filter(([id, base]) => $(id).checked !== base).length);
@@ -197,6 +233,10 @@ function renderList() {
       <span class="spec">${[b.cover, b.hook !== null ? `꺾임 ${b.hook.toFixed(1)}` : "", b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
       ${b.status === "판매 중" ? '<em class="sale">판매 중</em>' : ""}
     </a></li>`).join("");
+  $("#feeds").hidden = state.tab === "bag";
+  for (const btn of $("#feeds").children) btn.setAttribute("aria-pressed", btn.dataset.feed === state.feed);
+  if (state.tab !== "bag" && !rows.length) $("#count").textContent = state.feed === "seen" && !state.seen.length ? "아직 본 공이 없어요. 공을 열어 보면 여기에 모여요." : "조건에 맞는 공이 없어요.";
+  $("#bag-gaps").innerHTML = state.tab === "bag" && !state.shared ? bagGaps() : "";
   $("#more").hidden = rows.length <= state.shown;
   $("#bag-count").textContent = state.bag.size;
 }
@@ -258,6 +298,8 @@ function renderDetail() {
     return;
   }
   document.title = `${b.name}, Ballog`;
+  state.seen = [b.id, ...state.seen.filter((id) => id !== b.id)].slice(0, SEEN_MAX);
+  localStorage.setItem(SEEN_KEY, JSON.stringify(state.seen));
   const inBag = state.bag.has(b.id);
   const facts = [["커버스톡", b.coverstock], ["출고 마감", b.finish], ["코어", b.core], ["출시일", b.released], ["USBC 승인일", b.usbc], ["등급", b.tier ? `${b.tier}${b.tierGuess ? " (꺾임 정도로 추정)" : ""}` : ""]].filter(([, v]) => v);
   let body = "";
@@ -310,6 +352,7 @@ function renderDetail() {
       <dl class="traits">${traits(b).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       ${b.memo ? `<p class="note">${esc(b.memo)}</p>` : ""}
     </section>
+    ${surfaceGuide(b)}
     ${body}
     <section><h2>스펙</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       <p class="note">RG와 디퍼렌셜은 15파운드 기준이에요. 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.</p></section>
@@ -344,8 +387,15 @@ function laneCost(b, plan, target) {
   return cost;
 }
 
+function parseLoads(text) {
+  const row = /(\d+)\s*L\s*[–-]?\s*(\d+)\s*R\s+(\d+)\s([\s\S]*?)(\d+(?:\.\d+)?)\s*(?:→|->|~|–|-)\s*(\d+(?:\.\d+)?)/gi;
+  return [...text.matchAll(row)].map((m) => [m[1], m[2], m[3], m[5], m[6]].map(Number))
+    .filter(([l, r, , from, to]) => l + r <= 40 && from <= 60 && to <= 60);
+}
+
 function oilRows(plan) {
-  const known = LOADS[state.lane.preset];
+  const mine = state.patterns.mine.find((p) => p.k === state.lane.preset);
+  const known = LOADS[state.lane.preset] ?? (mine?.loads ? { f: mine.loads, r: [] } : null);
   const len = plan.length;
   const flat = plan.ratio !== null && plan.ratio <= 5;
   const rows = known ? [...known.f, ...known.r] : flat
@@ -492,6 +542,9 @@ function patternBox() {
       <div class="three"><label>길이 (ft)<input id="np-length" type="number" inputmode="decimal" min="30" max="52" value="${esc(v.length)}"></label>
       <label>오일량 (mL)<input id="np-volume" type="number" inputmode="decimal" min="12" max="35" step="0.1" value="${esc(v.volume)}" placeholder="모름"></label>
       <label>비율 (:1)<input id="np-ratio" type="number" inputmode="decimal" min="1" max="15" step="0.1" value="${esc(v.ratio)}" placeholder="모름"></label></div>
+      <label>로드 표 붙여 넣기 (없어도 돼요)<textarea id="np-loads" rows="5" spellcheck="false" placeholder="2L 2R 4 50 18 0 → 8
+7L 7R 3 50 18 8 → 15"></textarea></label>
+      <p class="note">Kegel, CarryDown, Pinlocity 같은 사이트의 Forward, Reverse 표를 복사해 넣으면 레인 그림이 실제 모양으로 나와요. 길이도 표에서 읽어요.</p>
       <p class="note" id="np-error" role="alert"></p>
       <button type="button" class="primary" data-act="pattern-save">내 패턴으로 저장</button></div>`;
   const tool = (name, label) => `<button type="button" data-pattern-mode="${name}" aria-pressed="${mode === name}">${mode === name ? "완료" : label}</button>`;
@@ -515,14 +568,20 @@ function onPatternClick(t) {
     if (state.lane.preset === patternRemove) state.lane.preset = "custom";
   } else {
     const name = $("#np-name").value.trim();
-    const length = Number($("#np-length").value);
+    const text = $("#np-loads").value.trim();
+    const table = parseLoads(text);
+    if (text && !table.some(([, , n]) => n > 0)) {
+      $("#np-error").textContent = "로드 표를 못 읽었어요. 한 줄에 2L 2R 4 50 18 0 → 8처럼 시작 보드, 끝 보드, 횟수, 거리가 있어야 해요.";
+      return;
+    }
+    const length = table.length ? Math.round(Math.max(...table.flatMap(([, , , from, to]) => [from, to]))) : Number($("#np-length").value);
     if (!name || !(length >= 30 && length <= 52)) {
       $("#np-error").textContent = name ? "길이는 30~52피트로 적어 주세요." : "패턴 이름을 적어 주세요.";
       return;
     }
     const k = `my-${Date.now()}`;
     const num = (id) => ($(id).value === "" ? "" : Number($(id).value));
-    p.mine.push({ k, name, kind: "내 패턴", length, volume: num("#np-volume"), ratio: num("#np-ratio"), mine: true });
+    p.mine.push({ k, name, kind: "내 패턴", length, volume: num("#np-volume"), ratio: num("#np-ratio"), mine: true, ...(table.length && { loads: table.filter(([, , n]) => n > 0) }) });
     savePatterns();
     state.patternMode = "";
     applyPreset(k);
@@ -751,6 +810,13 @@ $("#filter-toggle").addEventListener("click", () => {
   $("#filter-panel").hidden = !open;
   $("#filter-toggle").setAttribute("aria-expanded", String(open));
 });
+$("#feeds").addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  state.feed = btn.dataset.feed;
+  state.shown = PAGE_SIZE;
+  renderList();
+});
 $("#filter-chips").addEventListener("click", (e) => {
   const chip = e.target.closest(".chip");
   if (!chip) return;
@@ -934,3 +1000,5 @@ window.addEventListener("hashchange", () => {
 });
 
 load();
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
