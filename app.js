@@ -102,7 +102,7 @@ function prepare(all, cores) {
     b.hook = hookIndex(b);
     b.key = `${b.name} ${b.ko} ${b.brand}`.toLowerCase();
     b.label = `${b.name} (${b.brand})`;
-    b.coreImg = cores[`${b.brand}|${b.core}`] || "";
+    b.coreImg = cores[`#${b.id}`] || cores[`${b.brand}|${b.core}`] || "";
   }
   const words = (b, n) => b.name.split(/\s+/).slice(0, n).join(" ");
   const pairCount = new Map();
