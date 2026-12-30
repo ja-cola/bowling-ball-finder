@@ -12,7 +12,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Ballog">
-<link rel="stylesheet" href="styles.css?v=20261230z11">
+<link rel="stylesheet" href="styles.css?v=20261230z12">
 </head>
 <body data-view="list">
 <header class="top">
@@ -53,8 +53,10 @@
     </div>
     <div class="filter-foot"><button type="button" class="ghost" id="filter-reset">필터 지우기</button><button type="button" class="primary" id="filter-done">보기</button></div>
   </div>
-  <div class="feeds" id="feeds" role="group" aria-label="보여 줄 공"><button type="button" data-feed="">전체</button><button type="button" data-feed="new">새로 나온 공</button><button type="button" data-feed="seen">최근 본 공</button></div>
-  <p class="count" id="count" aria-live="polite"></p>
+  <div class="feedbar">
+    <div class="feeds" id="feeds" role="group" aria-label="보여 줄 공"><button type="button" data-feed="">전체</button><button type="button" data-feed="new">새로 나온 공</button><button type="button" data-feed="seen">최근 본 공</button></div>
+    <p class="count" id="count" aria-live="polite"></p>
+  </div>
   <ul class="tiles" id="list"></ul>
   <div id="bag-gaps"></div>
   <button type="button" class="more" id="more" hidden>더 보기</button>
@@ -68,6 +70,6 @@
   <button type="button" class="primary" data-act="photo-again">다른 사진 고르기</button>
   <button type="button" data-act="photo-manual">한 줄씩 직접 넣기</button>
 </dialog>
-<script type="module" src="app.js?v=20261230z11"></script>
+<script type="module" src="app.js?v=20261230z12"></script>
 </body>
 </html>

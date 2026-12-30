@@ -7,6 +7,7 @@ const SEEN_KEY = "bowling-seen";
 const SEEN_MAX = 20;
 const NEW_DAYS = 90;
 const SOLD_IN_KOREA = new Set(["Lord Field", "Swag", "Lane Masters", "Legends"]);
+const BRAND_ORDER = ["Storm", "Roto Grip", "Hammer", "Brunswick", "Motiv", "900 Global", "Ebonite", "Track", "Radical", "DV8", "Columbia 300", "Swag", "Lord Field", "Legends", "Lane Masters"];
 const LOGO_ON_DARK = new Set(["Columbia 300", "Brunswick", "Hammer", "900 Global", "Track", "Radical", "DV8", "Lord Field"]);
 const BRAND_LOGO = {"Storm":"https://www.bowwwl.com/sites/default/files/brand-logo/storm-logo-teal.png","Columbia 300":"https://www.bowwwl.com/sites/default/files/brand-logo/columbia-300.png","Brunswick":"https://www.bowwwl.com/sites/default/files/brand-logo/brunswick-dark.png","Hammer":"https://www.bowwwl.com/sites/default/files/brand-logo/hammer-bowling.png","Ebonite":"https://www.bowwwl.com/sites/default/files/brand-logo/ebonite-logo-2020.png","Roto Grip":"https://www.bowwwl.com/sites/default/files/brand-logo/roto-grip-red.png","900 Global":"https://www.bowwwl.com/sites/default/files/brand-logo/900-global-logo.png","Motiv":"https://www.bowwwl.com/sites/default/files/brand-logo/motiv-orange.png","Track":"https://www.bowwwl.com/sites/default/files/brand-logo/track-bowling-logo-2020.png","Radical":"https://www.bowwwl.com/sites/default/files/brand-logo/radical-black.png","DV8":"https://www.bowwwl.com/sites/default/files/brand-logo/dv8-black.png","Lord Field":"https://www.bowwwl.com/sites/default/files/brand-logo/lord-field.jpg"};
 const LANE_DEFAULT = { preset: "jinseung-c", length: 43, volume: 29.9, ratio: 12.27, speed: 26, rpm: 350, sale: true, ball: "" };
@@ -614,7 +615,7 @@ function oilGrid(rows) {
 }
 
 function oilCells(rows) {
-  const W = 4, H = 6, top = 22, steps = FT_STEPS;
+  const W = 4, H = FT_H, top = 22, steps = FT_STEPS;
   const grid = oilGrid(rows);
   const max = Math.max(1, ...grid.map((col) => Math.max(...col)));
   const yOf = (ft) => top + (60 - ft) * H;
@@ -633,21 +634,23 @@ function oilCells(rows) {
 
 // 레인은 세로로 줄여 그리지만 핀 자리는 삼각형으로 보이게 따로 펼친다
 const DECK = 66;
+// 1피트를 그리는 높이. 레인 전체가 폰 한 화면에 들어오는 크기다
+const FT_H = 4.5, LANE_LEN = 60 * FT_H;
 
 function laneDiagram(plan, line) {
-  const W = 4, H = 6, top = 22;
+  const W = 4, H = FT_H, top = 22;
   const { rows, known, pattern } = oilRows();
   const yOf = (ft) => top + (60 - ft) * H;
   const xOf = (board) => 156 - (board - 0.5) * W;
   const cells = oilCells(rows);
   const point = (ft, board) => `${xOf(board).toFixed(1)} ${yOf(ft).toFixed(1)}`;
   const path = `M${point(0, line.lay)} L${point(15, line.arrow)} L${point(plan.length, line.breakBoard)} Q${point(plan.length + 6, line.breakBoard - 0.5)} ${point(60, 17.5)}`;
-  return `<figure class="lane-fig"><svg class="lane-svg" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 ${top - DECK} 180 ${360 + 14 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
-    <rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${360 + DECK}"/>
+  return `<figure class="lane-fig"><svg class="lane-svg" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 ${top - DECK} 180 ${LANE_LEN + 14 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
+    <rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/>
     ${known ? `<rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>` : ""}
     <g class="lane-oil">${cells}</g>
-    ${Array.from({ length: 38 }, (_, i) => i + 1).map((n) => `<line class="lane-board${n % 5 === 0 ? " five" : ""}" x1="${156 - n * W}" x2="${156 - n * W}" y1="${top - DECK}" y2="${top + 360}"/>`).join("")}
-    ${[5, 10, 15, 20, 25, 30, 35].map((n) => `<text class="board-no" x="${xOf(n)}" y="${top + 369}" text-anchor="middle">${n}</text>`).join("")}
+    ${Array.from({ length: 38 }, (_, i) => i + 1).map((n) => `<line class="lane-board${n % 5 === 0 ? " five" : ""}" x1="${156 - n * W}" x2="${156 - n * W}" y1="${top - DECK}" y2="${top + LANE_LEN}"/>`).join("")}
+    ${[5, 10, 15, 20, 25, 30, 35].map((n) => `<text class="board-no" x="${xOf(n)}" y="${top + LANE_LEN + 9}" text-anchor="middle">${n}</text>`).join("")}
     ${Array.from({ length: 60 }, (_, i) => i + 1).map((ft) => { const major = ft % 5 === 0; return `${ft % 10 === 0 ? `<line class="lane-tick" x1="0" x2="156" y1="${yOf(ft)}" y2="${yOf(ft)}"/>` : ""}<line class="lane-rule" x1="156" x2="${major ? 162 : 159}" y1="${yOf(ft)}" y2="${yOf(ft)}"/>${major ? `<text x="165" y="${yOf(ft) + 3}">${ft}</text>` : ""}`; }).join("")}
     ${[5, 10, 15, 20, 25, 30, 35].map((board) => `<path class="lane-arrow" d="M${xOf(board) - 2.5} ${yOf(15 - Math.abs(20 - board) * 0.12) + 4} l2.5 -7 l2.5 7z"/>`).join("")}
     ${[3, 2, 1, 0].flatMap((row) => Array.from({ length: row + 1 }, (_, i) => `<path class="lane-pin" transform="translate(${78 + (i * 2 - row) * 19} ${top - row * 15})" d="M0-17c2.2 0 3 1.7 2.8 3.4C2.6-11.500 2-10.600 2.300-9.200 2.800-7.200 4.400-6.200 4.400-3.600 4.400-1.800 3.200 0 2.600 0H-2.600C-3.200 0-4.400-1.800-4.400-3.600-4.400-6.200-2.800-7.200-2.300-9.200-2-10.600-2.600-11.500-2.800-13.600-3-15.300-2.200-17 0-17z"/><path class="lane-pin-band" transform="translate(${78 + (i * 2 - row) * 19} ${top - row * 15})" d="M-2.300-10.600H2.300M-2.300-9.200H2.300"/>`)).join("")}
@@ -767,7 +770,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z11");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z12");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1075,7 +1078,8 @@ async function load() {
   const tally = (key) => [...state.balls.reduce((m, b) => m.set(b[key], (m.get(b[key]) || 0) + 1), new Map())].filter(([v]) => v).sort((a, b) => b[1] - a[1]).map(([v]) => v);
   fillSelect($("#f-brand"), tally("brand"));
   fillSelect($("#f-cover"), tally("cover"));
-  $("#brands").innerHTML = ["", ...tally("brand")].map((v) => `<button type="button" data-brand="${esc(v)}" aria-pressed="${v === ""}"><span>${esc(v || "전체")}</span></button>`).join("");
+  const brandRank = (v) => (BRAND_ORDER.indexOf(v) + 1) || BRAND_ORDER.length + 1;
+$("#brands").innerHTML = ["", ...tally("brand").sort((a, b) => brandRank(a) - brandRank(b))].map((v) => `<button type="button" data-brand="${esc(v)}" aria-pressed="${v === ""}"><span>${esc(v || "전체")}</span></button>`).join("");
   for (const url of Object.values(BRAND_LOGO)) new Image().src = url;
   brandEdges();
   render();
