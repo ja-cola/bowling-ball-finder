@@ -1,8 +1,8 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z34";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z35";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
-const HOOK_NOTE = "HOOK은 공이 휘는 세기를 1~10점으로 매긴 거예요. 회사가 발표한 값이 아니라 외피, 표면, RG, 디퍼렌셜로 Ballog가 만든 어림 점수라 정확하지 않아요. 같은 솔리드라도 커버스톡 제품마다 다른 차이는 못 나눠요.";
+const HOOK_NOTE = "HOOK은 공이 휘는 세기를 1~10점으로 매긴 거예요. 회사가 발표한 값이 아니라 외피, 표면, RG, 디퍼렌셜로 Ballog가 임의로 만든 점수라 정확하지 않아요. 같은 솔리드라도 커버스톡 제품마다 다른 차이는 못 나눠요.";
 const BAG_KEY = "bowling-bag";
 const LANE_KEY = "bowling-lane";
 const PROFILE_KEY = "bowling-profile";
@@ -332,7 +332,7 @@ function renderList() {
       ${thumb(b, "lg")}
       <strong>${esc(b.name)}</strong>
       <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${(state.tab !== "bag" || state.shared) && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
-      <span class="spec">${[b.cover, b.hook !== null ? `HOOK ${b.hook.toFixed(1)}` : "", b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
+      <span class="spec">${[b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : "", b.hook !== null ? `HOOK ${b.hook.toFixed(1)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
       ${b.status === "판매 중" ? '<em class="sale">판매 중</em>' : ""}
     </a></li>`).join("");
   $("#feeds").hidden = state.tab === "bag";
@@ -570,7 +570,7 @@ function rollCompare(plan, ball, line) {
 }
 
 const stanceNote = (line) => `<section class="stance"><h2>스탠스 조절</h2><p class="note">레인 그림 위의 −, +로 서는 곳과 겨냥을 옮겨 보세요. 서는 곳은 출발할 때 ${isLeft() ? "오른발" : "왼발"} 안쪽을 두는 보드 번호예요. 이 패턴에서는 겨냥을 그대로 두고 1보드 안쪽으로 옮겨 서면 ${line.perBoard === null ? "공이 거터로 갈 수 있어요" : Math.abs(line.perBoard) < 0.3 ? "핀 쪽에서는 거의 같은 곳으로 와요. 오일이 받쳐 주는 자리예요" : `핀 쪽에서 ${Math.abs(line.perBoard).toFixed(1)}보드쯤 ${line.perBoard < 0 ? "바깥" : "안"}쪽으로 가요`}. 실제로 쳤을 때 두껍게 맞으면 ${isLeft() ? "오른쪽" : "왼쪽"}으로, 얇게 맞으면 ${handSide()}으로 옮겨 서면 돼요.</p>
-  <div class="hand walk" role="group" aria-label="걸어 들어가는 방향">${[["angle", "드리프트 (사선)"], ["straight", "일자 스텝"]].map(([k, t]) => `<button type="button" data-walk="${k}" aria-pressed="${(k === "straight") === !walkDrift()}">${t}</button>`).join("")}</div>
+  <div class="hand walk" role="group" aria-label="걸어 들어가는 방향">${[["angle", "드리프트(다운)"], ["straight", "일자 스텝"]].map(([k, t]) => `<button type="button" data-walk="${k}" aria-pressed="${(k === "straight") === !walkDrift()}">${t}</button>`).join("")}</div>
     <p class="note walk-note">드리프트는 겨냥 쪽으로 비스듬히 걸어서 발이 옆으로 옮겨지는 거예요. 출발한 보드와 멈춘 보드가 거의 같으면 일자 스텝을 고르세요. 발을 교차하는 크로스 스텝도 멈춘 보드로 고르면 돼요.</p>
   <label class="gap">퍼스널 넘버<input id="me-gap" type="number" inputmode="decimal" min="2" max="14" step="0.5" value="${footGap()}"><small>공 놓을 때 발에서 공까지의 보드 칸 수예요. 이만큼 더해서 서는 곳을 알려 드려요. 공 놓는 자세로 멈춰서 ${isLeft() ? "오른발" : "왼발"} 안쪽부터 공 든 손까지 보드가 몇 칸인지 세 보세요. 보통 남자 7~8, 여자 5~6이고, 모르면 7로 두세요. 드리프트로 옮겨지는 칸은 따로 계산하니 빼고 적으세요.</small></label></section>`;
 
@@ -1090,7 +1090,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z34");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z35");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1418,7 +1418,7 @@ function renderCompare(ids) {
   const head = (x) => `<th scope="col"><a href="#b=${x.id}">${thumb(x, "lg")}<strong>${esc(x.name)}</strong><span>${esc([x.brand, x.year].filter(Boolean).join(", "))}</span></a></th>`;
   const num = (v, digits) => (v === null || v === undefined ? "" : v.toFixed(digits));
   const rows = !b ? "" : [
-    ["HOOK (Ballog가 만든 점수)", num(a.hook, 1), num(b.hook, 1)], ["외피", a.cover, b.cover], ["커버스톡", a.coverstock, b.coverstock], ["출고 마감", a.finish, b.finish],
+    ["HOOK (임의로 만든 점수)", num(a.hook, 1), num(b.hook, 1)], ["외피", a.cover, b.cover], ["커버스톡", a.coverstock, b.coverstock], ["출고 마감", a.finish, b.finish],
     ["코어", a.core, b.core], ["코어 형태", a.coreType, b.coreType], ["RG", num(a.rg, 3), num(b.rg, 3)], ["디퍼렌셜", num(a.diff, 3), num(b.diff, 3)],
     ["매스바이어스", num(a.mb, 3), num(b.mb, 3)], ["판매 상태", a.status, b.status],
   ].filter(([, x, y]) => x || y).map(([k, x, y]) => `<tr${x !== y ? ' class="diff"' : ""}><th scope="row">${k}</th><td>${esc(x || "자료 없음")}</td><td>${esc(y || "자료 없음")}</td></tr>`).join("");
