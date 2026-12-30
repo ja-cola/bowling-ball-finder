@@ -809,3 +809,18 @@ section:has(> .fold) { margin-top: 0; }
 .fit dt { font-size: 15px; color: var(--ink-2); }
 .fit dd { height: 6px; margin: 0; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .fit i { display: block; height: 100%; border-radius: 3px; background: var(--ink); }
+.filter-foot #filter-reset { flex: none; white-space: nowrap; }
+@media (max-width: 640px) {
+  .pairs > div { display: grid; grid-template-columns: 1fr 1fr; }
+  .pairs .chip { padding: 0 6px; font-size: 15px; white-space: nowrap; }
+  .filter-foot { gap: 12px; }
+  .filter-foot .primary { flex: 1; min-width: 0; padding: 0 12px; }
+  .card:has(.score) { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 2px 12px; }
+  .card:has(.score) .ball { grid-row: 1 / span 2; }
+  .card .score { grid-column: 2; font-size: 17px; }
+  .card .score::before { content: attr(title) " "; font-size: 14px; font-weight: 400; color: var(--ink-2); letter-spacing: 0; }
+  .card .score[title^="HOOK"]::before { content: none; }
+  .card .score small { font-size: 14px; color: var(--ink-2); margin: 0; }
+}
+section:has(> .fold), .fold > summary h2 { scroll-margin-top: 150px; }
+@media (max-width: 640px) { section:has(> .fold) { scroll-margin-top: 66px; } .fold > summary h2 { scroll-margin-top: 84px; } }

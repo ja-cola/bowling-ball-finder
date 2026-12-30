@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z39";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z40";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -39,7 +39,7 @@ const state = {
   balls: [], byId: new Map(), tab: "all", shown: PAGE_SIZE,
   bag: new Set(JSON.parse(localStorage.getItem(BAG_KEY) || "[]")),
   wish: new Set(JSON.parse(localStorage.getItem(WISH_KEY) || "[]")),
-  simSale: false, simOther: false, spare: new Set([10]), open: {},
+  simSale: true, simOther: false, spare: new Set([10]), open: {},
   patterns: { hidden: [], added: [], mine: [], detail: false, ...JSON.parse(localStorage.getItem(PATTERN_KEY) || "{}") },
   circles: {}, presets: [], patternMode: "", patternQuery: "", draft: null,
   feed: "",
@@ -253,12 +253,12 @@ const profileNote = () => (hasProfile() ? "적어 뒀어요. 오일 패턴 화�
 
 function filterChips() {
   const sort = $("#f-sort").value;
-  const group = (title, chips) => `<div class="chip-group"><span>${title}</span><div>${chips}</div></div>`;
+  const group = (title, chips, cls = "") => `<div class="chip-group ${cls}"><span>${title}</span><div>${chips}</div></div>`;
   const pick = (sel, value, label, on) => `<button type="button" class="chip" data-sel="${sel}" data-val="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
   const fromSelect = (sel, all) => [...$(sel).options].map((o) => pick(sel, o.value, o.value ? o.textContent : all, $(sel).value === o.value)).join("");
   const check = (id, label) => `<button type="button" class="chip" data-check="${id}" aria-pressed="${$(id).checked}">${label}</button>`;
   return group("나온 순서", pick("#f-sort", "", "최신순", sort === "" ) + pick("#f-sort", "old", "오래된순", sort === "old"))
-    + group("RG, 디퍼렌셜 순", [["rg-asc", "RG 낮은 순"], ["rg-desc", "RG 높은 순"], ["diff-desc", "디퍼렌셜 높은 순"], ["diff-asc", "디퍼렌셜 낮은 순"]].map(([v, l]) => pick("#f-sort", v, l, sort === v)).join(""))
+    + group("RG, 디퍼렌셜 순", [["rg-asc", "RG 낮은 순"], ["rg-desc", "RG 높은 순"], ["diff-asc", "디퍼렌셜 낮은 순"], ["diff-desc", "디퍼렌셜 높은 순"]].map(([v, l]) => pick("#f-sort", v, l, sort === v)).join(""), "pairs")
     + group("등급", fromSelect("#f-power", "전체"))
     + group("외피", fromSelect("#f-cover", "전체"))
     + (state.tab === "bag" ? "" : group("조건", check("#f-sale", "판매 중만") + check("#f-spec", "스펙 있는 공만") + check("#f-recent", "2020년 이후")));
@@ -400,7 +400,7 @@ const JUMP_NAMES = [[/^어떤 공/, "성격"], [/^표면/, "표면"], [/^비슷�
 
 // 긴 화면에서 원하는 곳으로 바로 가는 버튼 줄. 화면에 실제로 있는 제목으로 만든다.
 function addJumps(el) {
-  const heads = [...el.querySelectorAll("section > h2")];
+  const heads = [...el.querySelectorAll("section > h2, section > .fold > summary > h2")];
   const items = heads.map((h, i) => [i, JUMP_NAMES.find(([re]) => re.test(h.textContent))?.[1]]).filter(([, name]) => name);
   const nav = document.createElement("nav");
   nav.className = "jump";
@@ -413,6 +413,8 @@ function addJumps(el) {
   el.querySelector(".hero").after(nav);
 }
 
+// b와 색만 다른 공을 빼고, 나머지도 같은 공은 하나씩만 남긴다
+const distinct = (b, balls, n) => { const seen = new Set([sameBall(b)]); return balls.filter((o) => !seen.has(sameBall(o)) && seen.add(sameBall(o))).slice(0, n); };
 const similarTo = (b, balls) => balls.map((o) => ({ o, s: similarity(b, o) })).sort((x, y) => y.s - x.s).map((r) => r.o);
 // 스펙은 비슷하면서 한 단계쯤 더(dir 1) 또는 덜(dir -1) 꺾이는 공
 const stepFrom = (b, balls, dir) => balls.filter((o) => { const d = (o.hook - b.hook) * dir; return d >= 0.6 && d <= 2.2; })
@@ -435,23 +437,23 @@ function renderDetail() {
   let body = "";
   if (b.hasSpec) {
     const candidates = pool(b);
-    const similar = similarTo(b, candidates).slice(0, 8);
-    const shifted = (dir) => stepFrom(b, candidates, dir).slice(0, 4);
+    const similar = distinct(b, similarTo(b, candidates), 6);
+    const shifted = (dir) => distinct(b, stepFrom(b, candidates, dir), 4);
     const chips = `<div class="chips">
       <label><input type="checkbox" id="sim-sale"${state.simSale ? " checked" : ""}> 판매 중만</label>
       <label><input type="checkbox" id="sim-other"${state.simOther ? " checked" : ""}> 다른 브랜드만</label></div>`;
     body += bagCompare(b);
     body += `<section><h2>비슷한 공</h2><p class="note">스펙이 가까운 순서예요. 숫자는 얼마나 가까운지이고, 구질까지 같다는 뜻은 아니에요.</p>${chips}${grid(similar, b) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>`;
-    body += section("조금 덜 꺾이는 공", grid(shifted(-1), b, true), "한 단계쯤 덜 꺾이면서 나머지는 비슷한 공이에요.");
-    body += section("조금 더 꺾이는 공", grid(shifted(1), b, true), "한 단계쯤 더 꺾이면서 나머지는 비슷한 공이에요.");
+    body += fold("less", section("조금 덜 꺾이는 공", grid(shifted(-1), b, true), "한 단계쯤 덜 꺾이면서 나머지는 비슷한 공이에요."));
+    body += fold("more", section("조금 더 꺾이는 공", grid(shifted(1), b, true), "한 단계쯤 더 꺾이면서 나머지는 비슷한 공이에요."));
   } else {
     body += `<section><h2>비슷한 공</h2><p class="note">이 공은 RG와 디퍼렌셜 자료가 없어 비슷한 공을 계산할 수 없어요.</p></section>`;
   }
   const brandBalls = state.balls.filter((o) => o.brand === b.brand && o.id !== b.id);
   const line = brandBalls.filter((o) => (o.line === b.line || o.name.toLowerCase().startsWith(b.line + " ")) && b.line.length > 2).slice(0, 8);
   const lineIds = new Set(line.map((o) => o.id));
-  body += section(`같은 계열 (${esc(b.lineName)})`, grid(line, null));
-  body += section(`${esc(b.brand)}의 다른 공`, grid(brandBalls.filter((o) => !lineIds.has(o.id)).slice(0, 8), null), "최근에 나온 순서예요.");
+  body += fold("line", section(`같은 계열 (${esc(b.lineName)})`, grid(line, null)));
+  body += fold("brand", section(`${esc(b.brand)}의 다른 공`, grid(brandBalls.filter((o) => !lineIds.has(o.id)).slice(0, 8), null), "최근에 나온 순서예요."));
 
   el.innerHTML = `
     <a class="back" href="#">목록으로</a>
@@ -483,12 +485,12 @@ function renderDetail() {
       <dl class="traits">${traits(b).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       ${b.memo ? `<p class="note">${esc(b.memo)}</p>` : ""}
     </section>
-    ${surfaceGuide(b)}
     ${body}
-    <section><h2>스펙</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
-      <p class="note">RG와 디퍼렌셜은 15파운드 기준이에요. 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.</p></section>
+    ${fold("surface", surfaceGuide(b))}
+    ${fold("facts", `<section><h2>스펙</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+      <p class="note">RG와 디퍼렌셜은 15파운드 기준이에요. 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.</p></section>`)}
     <section class="method"><h2>어떻게 계산했나요</h2>
-      ${b.hook === null ? "" : `<h3>이 공의 HOOK 점수</h3><p class="note">${HOOK_NOTE} 회사가 권장 레인을 밝힌 공 ${LANE_CHECKED}개와 견주면 상관이 0.72예요(1이면 똑같이 맞는 것). 대체로 맞지만 어긋나는 공도 있어요. 권장 레인을 밝힌 공은 회사 판단을 절반 섞었어요.</p>${sumTable(hookParts(b), "HOOK 점수", b.hook)}<h3>비슷한 공</h3>`}
+      ${b.hook === null ? "" : `<h3>이 공의 HOOK 점수</h3><p class="note">회사가 권장 레인을 밝힌 공 ${LANE_CHECKED}개와 견주면 상관이 0.72예요(1이면 똑같이 맞는 것). 대체로 맞지만 어긋나는 공도 있어요. 권장 레인을 밝힌 공은 회사 판단을 절반 섞었어요.</p>${sumTable(hookParts(b), "HOOK 점수", b.hook)}<h3>비슷한 공</h3>`}
       <p>두 공의 RG 차이(0.03을 한 단위로), 디퍼렌셜 차이(0.008), 매스바이어스 차이(0.008), 외피 종류, 코어의 대칭 여부, 표면 마감의 거칠기를 하나의 거리로 합쳐요. 거리가 0이면 100%이고 멀어질수록 낮아져요. 사람이 고른 추천이 아니라 같은 공식으로 계산한 결과예요.</p>
       <p>자료는 볼링공 도감(${esc(state.exported)} 기준, ${state.balls.length.toLocaleString("ko-KR")}개)에서 가져왔어요. 스펙이 없는 공은 계산에서 빠져요.</p></section>`;
   addJumps(el);
@@ -655,7 +657,7 @@ function onMyLine(act) {
 }
 
 function setLine(line) {
-  Object.assign(state.lane, line.lane, { ball: line.ballLabel });
+  Object.assign(state.lane, line.lane, { ball: line.ballLabel, noBall: !line.ballLabel });
   state.profile.hand = line.key[0] === "L" ? "left" : "right";
   localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
@@ -1021,9 +1023,8 @@ const pickBase = () => state.byId.get(state.pick.base) ?? bagBalls()[0] ?? null;
 function pickFromBall() {
   const base = pickBase(), { step } = state.pick;
   if (!base) return '<p class="note">기준으로 삼을 공을 위에서 찾아 고르세요. My Bowling Bag에 담아 두면 여기에 바로 떠요.</p>';
-  const seen = new Set([sameBall(base)]);
   const pool = state.balls.filter((b) => b.status === "판매 중" && b.hasSpec && b.id !== base.id && !state.bag.has(b.id) && (b.cover === "폴리에스터") === (base.cover === "폴리에스터"));
-  const list = (step === "same" ? similarTo(base, pool) : stepFrom(base, pool, step === "more" ? 1 : -1)).filter((b) => !seen.has(sameBall(b)) && seen.add(sameBall(b))).slice(0, 5);
+  const list = distinct(base, step === "same" ? similarTo(base, pool) : stepFrom(base, pool, step === "more" ? 1 : -1), 5);
   const title = step === "same" ? `${esc(base.name)}${josa(base.ko || base.name, "과", "와")} 비슷한 공` : `${esc(base.name)}보다 ${step === "more" ? "센" : "약한"} 공`;
   const note = step === "same" ? "스펙이 가까운 순서예요." : `HOOK이 한 단계쯤 ${step === "more" ? "높고" : "낮고"} 나머지 스펙은 비슷한 공이에요. 숫자는 내 공과의 HOOK 차이예요.`;
   return section(title, grid(list, base, step !== "same") || '<p class="note">지금 파는 공 중에는 맞는 공이 없어요.</p>', note) + '<p class="note">지금 파는 공만 나와요. HOOK은 임의로 만든 점수라 정확하지 않아요.</p>';
@@ -1168,7 +1169,7 @@ function laneResults() {
     <div class="lane-view">${laneDiagram(plan, line)}<div class="lane-side">
     <h2>${ball ? esc(ball.name) + "로 칠 때" : "이 패턴의 기본 라인"}</h2>
     ${ball ? "" : `<p class="note">이 레인에 보통 맞는 강도의 공을 쓴다고 보고 잡은 라인이에요. 회전수가 많거나 구속이 느리면 공이 더 꺾여서 안쪽으로, 반대면 바깥쪽으로 옮겨요.</p>`}
-    ${fit ? `<p class="verdict">${fit}</p><p class="note">이 공의 HOOK 점수는 ${ball.hook.toFixed(1)}, 이 레인에 맞는 점수는 ${plan.target.toFixed(1)}이에요. ${HOOK_NOTE} 라인은 이 공의 외피, 표면, RG, 디퍼렌셜을 넣고 계산했어요.</p>` : `<p class="note">${unknown ? `"${esc(state.lane.ball)}"라는 공을 못 찾았어요. 이름을 다시 확인해 주세요. 지금은 기본 라인이에요.` : "위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요."}</p>`}
+    ${fit ? `<p class="verdict">${fit}</p><p class="note">이 공의 HOOK 점수는 ${ball.hook.toFixed(1)}, 이 레인에 맞는 점수는 ${plan.target.toFixed(1)}이에요. 라인은 이 공의 외피, 표면, RG, 디퍼렌셜을 넣고 계산했어요.</p>` : `<p class="note">${unknown ? `"${esc(state.lane.ball)}"라는 공을 못 찾았어요. 이름을 다시 확인해 주세요. 지금은 기본 라인이에요.` : "위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요."}</p>`}
     <p class="note">${isLeft() ? "왼손" : "오른손"} 기준이에요. 보드는 ${handSide()} 거터부터 세요. ${line.saved ? "직접 저장한 라인이에요." : "계산으로 잡은 출발점이니 두세 번 던져 보고 옮기세요."}</p>
     <div class="meter" role="img" aria-label="맞는 HOOK 점수 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
     <dl class="traits">
@@ -1244,7 +1245,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z39");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z40");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1430,6 +1431,8 @@ function watchLane() {
 
 function renderLane() {
   const el = $("#detail");
+  // 공을 일부러 비운 것이 아니면 가방의 첫 공으로 시작한다
+  if (!state.lane.ball && !state.lane.noBall && bagBalls().length) state.lane.ball = bagBalls()[0].label;
   const v = state.lane;
   document.body.dataset.view = "detail";
   document.title = "오일 패턴, Ballog";
@@ -1491,6 +1494,7 @@ function onLaneInput(e) {
   const id = e.target.id.replace("lane-", "");
   if (!(id in LANE_DEFAULT)) return;
   state.lane[id] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  if (id === "ball") state.lane.noBall = !e.target.value.trim();
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
   refreshLane();
   if (id === "ball") {
@@ -2124,7 +2128,7 @@ if (matchMedia("(hover: none), (max-width: 640px)").matches && !matchMedia("(pre
 let pageFrame = 0;
 // 화면을 el이 맨 위에 오는 곳까지 부드럽게 내린다. 가는 동안 사진이 떠서 길이가 바뀌어도 맞게 도착한다
 function glideTo(el) {
-  el.querySelector(":scope > details.fold")?.setAttribute("open", "");
+  (el.querySelector(":scope > details.fold") ?? el.closest("details.fold"))?.setAttribute("open", "");
   cancelAnimationFrame(pageFrame);
   const from = window.scrollY, gap = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
   const target = () => clamp(window.scrollY + el.getBoundingClientRect().top - gap, 0, document.documentElement.scrollHeight - window.innerHeight);
