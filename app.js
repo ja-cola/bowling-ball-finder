@@ -119,7 +119,6 @@ function prepare(all, cores) {
   state.balls = raw;
   state.byId = new Map(raw.map((b) => [b.id, b]));
   state.byLabel = new Map(raw.filter((b) => b.hasSpec).map((b) => [b.label, b]));
-  $("#ball-names").innerHTML = [...state.byLabel.keys()].map((label) => `<option value="${esc(label)}">`).join("");
   state.bag = new Set([...state.bag].filter((id) => state.byId.has(id)));
 }
 
@@ -146,10 +145,10 @@ const specLine = (b) => [b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.ha
 function renderList() {
   const rows = filtered();
   $("#bagbar").innerHTML = state.tab !== "bag" ? ""
-    : state.shared ? `<button type="button" class="primary" data-act="import">내 볼링백에 담기</button><a class="ghost" href="#bag">내 볼링백 보기</a>`
+    : state.shared ? `<button type="button" class="primary" data-act="import">My Bowling Bag에 담기</button><a class="ghost" href="#bag">My Bowling Bag 보기</a>`
     : state.bag.size ? `<button type="button" class="ghost" data-act="share">링크로 내보내기</button><output id="share-out"></output>` : "";
   $("#count").textContent = state.tab === "bag" && !state.shared && !state.bag.size
-    ? "아직 담은 공이 없어요. 공을 열어 ‘내 볼링백에 담기’를 누르세요."
+    ? "아직 담은 공이 없어요. 공을 열어 ‘My Bowling Bag에 담기’를 누르세요."
     : `${rows.length.toLocaleString("ko-KR")}개`;
   $("#list").innerHTML = rows.slice(0, state.shown).map((b) => `
     <li><a class="tile" href="#b=${b.id}">
@@ -203,7 +202,7 @@ function bagCompare(b) {
   const verdict = top.s >= 80 ? `가진 공 중 ${esc(top.o.name)}와 스펙이 거의 같아요. 역할이 겹칠 수 있어요.`
     : top.s >= 40 ? `가진 공 중 ${esc(top.o.name)}와 가장 가깝지만 차이가 있어요.`
     : "가진 공들과 스펙이 달라 다른 역할을 맡을 수 있어요.";
-  return section("내 볼링백과 비교", `<p class="verdict">${verdict}</p>${grid(ranked.slice(0, 4).map((r) => r.o), b)}`);
+  return section("My Bowling Bag과 비교", `<p class="verdict">${verdict}</p>${grid(ranked.slice(0, 4).map((r) => r.o), b)}`);
 }
 
 function pool(b) {
@@ -259,7 +258,7 @@ function renderDetail() {
         </ol>
         ${b.hasSpec ? `<dl class="specs">${[["RG", b.rg.toFixed(3)], ["디퍼렌셜", b.diff.toFixed(3)], ["매스바이어스", b.mb !== null ? b.mb.toFixed(3) : ""]].filter(([, v]) => v).map(([k, v]) => `<div><dd>${v}</dd><dt>${k}</dt></div>`).join("")}</dl>` : ""}
         <div class="actions">
-          <button type="button" class="primary" id="bag-toggle" aria-pressed="${inBag}">${inBag ? "내 볼링백에서 빼기" : "내 볼링백에 담기"}</button>
+          <button type="button" class="primary" id="bag-toggle" aria-pressed="${inBag}">${inBag ? "My Bowling Bag에서 빼기" : "My Bowling Bag에 담기"}</button>
           ${b.hasSpec ? `<a class="ghost" href="#vs=${b.id}">다른 공과 비교</a>` : ""}
           <a class="ghost" href="https://search.shopping.naver.com/search/all?query=${encodeURIComponent(`${b.ko || b.name} 볼링공`)}" target="_blank" rel="noopener">네이버 쇼핑에서 찾기</a>
           ${b.source ? `<a class="ghost" href="${esc(b.source)}" target="_blank" rel="noopener">원자료 보기</a>` : ""}
@@ -328,9 +327,10 @@ function findBall(text) {
   return state.byLabel.get(text) ?? matchBalls(text, 1)[0] ?? null;
 }
 
-function suggestions(text) {
+function suggestions(text, attr = "ball", skipId = "") {
   if (state.byLabel.has(text)) return "";
-  return matchBalls(text, 6).map((b) => `<button type="button" data-ball="${esc(b.label)}"><strong>${esc(b.name)}</strong><span>${esc([b.ko, b.brand].filter(Boolean).join(", "))}</span></button>`).join("");
+  const list = (text.trim() ? matchBalls(text, 7) : bagBalls()).filter((b) => b.id !== skipId).slice(0, 6);
+  return list.map((b) => `<button type="button" data-${attr}="${esc(attr === "ball" ? b.label : b.id)}">${thumb(b)}<span><strong>${esc(b.name)}</strong><small>${esc([b.ko, b.brand, b.year].filter(Boolean).join(", "))}</small></span></button>`).join("");
 }
 
 function lineFor(plan, ball) {
@@ -449,7 +449,7 @@ function renderLane() {
       ${field("speed", "구속 (km/h)", "볼링장 전광판에 나오는 값", 'type="number" min="15" max="36" step="0.5" required')}
       ${field("rpm", "회전수 (RPM)", "모르면 스트로커 250, 트위너 350, 크랭커 450, 투핸드 500", 'type="number" min="100" max="650" step="10" required')}
       <div class="wide myball"><span class="myball-title">My Ball</span>
-      ${bagBalls().length ? `<div class="bagpick">${bagBalls().map((b) => `<button type="button" data-ball="${esc(b.label)}" aria-pressed="${v.ball === b.label}">${esc(b.name)}</button>`).join("")}</div>` : '<p class="note">내 볼링백에 공을 담아 두면 여기에 먼저 떠요.</p>'}
+      ${bagBalls().length ? `<div class="bagpick">${bagBalls().map((b) => `<button type="button" data-ball="${esc(b.label)}" aria-pressed="${v.ball === b.label}">${esc(b.name)}</button>`).join("")}</div>` : '<p class="note">My Bowling Bag에 공을 담아 두면 여기에 먼저 떠요.</p>'}
       <input id="lane-ball" type="search" value="${esc(v.ball)}" placeholder="다른 공은 이름으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false" aria-label="My Ball 이름으로 찾기">
       <div class="suggest" id="ball-suggest"></div>
       <small>고르면 그 공에 맞춰 서는 곳과 겨냥할 곳을 계산해요. 비워 두면 기본 라인만 보여 줘요.</small></div>
@@ -489,7 +489,7 @@ function onLaneInput(e) {
   $("#lane-out").innerHTML = laneResults();
   animateLane(before);
   if (id === "ball") {
-    $("#ball-suggest").innerHTML = suggestions(state.lane.ball);
+    $("#ball-suggest").innerHTML = state.lane.ball.trim() ? suggestions(state.lane.ball) : "";
     for (const btn of document.querySelectorAll(".bagpick button")) btn.setAttribute("aria-pressed", btn.dataset.ball === state.lane.ball);
   }
 }
@@ -519,7 +519,9 @@ function renderCompare(ids) {
   el.innerHTML = `
     <a class="back" href="#b=${a.id}">${esc(a.name)}로 돌아가기</a>
     <header class="lane-head"><h1>공 비교</h1></header>
-    <label class="vs-pick">비교할 공<input id="vs-pick" type="search" list="ball-names" value="${b ? esc(b.label) : ""}" placeholder="공 이름을 입력해 고르세요" autocomplete="off"><small>목록에서 고르면 바로 비교해요. RG와 디퍼렌셜 자료가 있는 공만 나와요.</small></label>
+    <div class="vs-pick"><label for="vs-pick">비교할 공</label><input id="vs-pick" type="search" value="${b ? esc(b.label) : ""}" placeholder="공 이름으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false">
+      <div class="suggest" id="vs-suggest">${b ? "" : suggestions("", "vs", a.id)}</div>
+      <small>${!b && bagBalls().some((o) => o.id !== a.id) ? "My Bowling Bag의 공을 먼저 보여 드려요. " : ""}후보를 누르면 바로 비교해요. RG와 디퍼렌셜 자료가 있는 공만 나와요.</small></div>
     ${b ? `${verdict}<div class="vs-wrap"><table class="vs"><thead><tr><td></td>${head(a)}${head(b)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">서로 다른 칸은 밝게 표시했어요. RG와 디퍼렌셜은 15파운드 기준이에요.</p>` : ""}`;
 }
 
@@ -537,7 +539,7 @@ function render() {
     if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
   }
   document.querySelector(".toggles").hidden = state.tab === "bag";
-  $("#headline").innerHTML = state.shared ? `받은 볼링백. <span>공 ${state.shared.size}개예요. 담으면 내 볼링백에 더해져요.</span>` : state.tab === "bag" ? "내 볼링백. <span>담아 두면 새 공이랑 겹치는지 봐 드려요.</span>" : "Lookin' for?";
+  $("#headline").innerHTML = state.shared ? `받은 볼링백. <span>공 ${state.shared.size}개예요. 담으면 My Bowling Bag에 더해져요.</span>` : state.tab === "bag" ? "My Bowling Bag. <span>담아 두면 새 공이랑 겹치는지 봐 드려요.</span>" : "Lookin' for?";
   renderList();
   if (hash === "#lane") { renderLane(); window.scrollTo(0, 0); } else if (params.has("vs")) { renderCompare(params.get("vs").split(",")); window.scrollTo(0, 0); } else renderDetail();
   if (document.body.dataset.view === "list") {
@@ -587,6 +589,11 @@ for (const id of ["#q", "#f-brand", "#f-cover", "#f-spec", "#f-sale", "#f-recent
 $("#detail").addEventListener("click", (e) => {
   const pattern = e.target.closest(".pattern");
   if (pattern) { applyPreset(pattern.dataset.preset); return; }
+  const versus = e.target.closest("[data-vs]");
+  if (versus) {
+    location.hash = `vs=${new URLSearchParams(location.hash.slice(1)).get("vs").split(",")[0]},${versus.dataset.vs}`;
+    return;
+  }
   const picked = e.target.closest("[data-ball]");
   if (picked) {
     state.lane.ball = picked.dataset.ball;
@@ -602,9 +609,8 @@ $("#detail").addEventListener("click", (e) => {
 });
 $("#detail").addEventListener("input", (e) => {
   if (e.target.id === "vs-pick") {
-    const other = state.byLabel.get(e.target.value);
     const base = new URLSearchParams(location.hash.slice(1)).get("vs").split(",")[0];
-    if (other && other.id !== base) location.hash = `vs=${base},${other.id}`;
+    $("#vs-suggest").innerHTML = suggestions(e.target.value, "vs", base);
     return;
   }
   if (e.target.id.startsWith("lane-")) onLaneInput(e);

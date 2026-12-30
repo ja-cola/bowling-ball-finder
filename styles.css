@@ -330,3 +330,9 @@ dd { overflow-wrap: anywhere; }
 .lane-board { stroke: rgba(0, 0, 0, 0.2); stroke-width: 0.35; }
 .lane-board.five { stroke: rgba(0, 0, 0, 0.5); stroke-width: 0.6; }
 .lane-svg text.board-no { font-size: 7px; font-weight: 400; fill: var(--ink-2); }
+.headline span { display: block; margin-top: 8px; font-size: max(15px, 0.38em); line-height: 1.35; font-weight: 400; letter-spacing: -0.01em; color: var(--ink-2); }
+.suggest button { display: flex; align-items: center; gap: 14px; }
+.suggest .ball { width: 48px; height: 48px; }
+.suggest button > span { display: grid; gap: 2px; min-width: 0; }
+.suggest small { font-size: 14px; color: var(--ink-3); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-pick label { font-size: 16px; font-weight: 600; }
