@@ -8,7 +8,7 @@
 <meta name="description" content="볼링공을 고르면 스펙이 가까운 공과 같은 제조사 공을 찾아 줘요. 오일 패턴과 투구로도 추천해요.">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/variable/split/WantedSansVariable.min.css">
-<link rel="stylesheet" href="styles.css?v=20261230m">
+<link rel="stylesheet" href="styles.css?v=20261230n">
 </head>
 <body data-view="list">
 <header class="top">
@@ -32,7 +32,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="공 이름, 브랜드" autocomplete="off" spellcheck="false" aria-label="공 검색">
     </label>
+    <button type="button" class="filter-toggle" id="filter-toggle" aria-expanded="false" aria-controls="filter-panel">필터</button>
     <select id="f-brand" aria-label="브랜드" hidden><option value="">브랜드 전체</option></select>
+  </div>
+  <div class="filter-panel" id="filter-panel" hidden>
     <select id="f-cover" aria-label="외피"><option value="">외피 전체</option></select>
     <select id="f-power" aria-label="강도"><option value="">강도 전체</option><option value="strong">강한 공 (많이 꺾임)</option><option value="mid">중간</option><option value="weak">약한 공 (덜 꺾임)</option></select>
     <select id="f-sort" aria-label="정렬"><option value="">최신순</option><option value="hook-desc">많이 꺾이는 순</option><option value="hook-asc">덜 꺾이는 순</option><option value="rg-asc">RG 낮은 순 (일찍 구름)</option><option value="rg-desc">RG 높은 순 (길게 감)</option></select>
@@ -41,12 +44,13 @@
       <label><input type="checkbox" id="f-spec"> 스펙 있는 공만</label>
       <label><input type="checkbox" id="f-recent" checked> 2020년 이후</label>
     </div>
+    <button type="button" class="ghost" id="filter-reset">필터 지우기</button>
   </div>
   <p class="count" id="count" aria-live="polite"></p>
   <ul class="tiles" id="list"></ul>
   <button type="button" class="more" id="more" hidden>더 보기</button>
 </section>
 <main id="detail" tabindex="-1"></main>
-<script type="module" src="app.js?v=20261230m"></script>
+<script type="module" src="app.js?v=20261230n"></script>
 </body>
 </html>

@@ -157,6 +157,9 @@ const profileNote = () => (hasProfile() ? "적어 뒀어요. 오일 패턴 화�
 
 function renderList() {
   const rows = filtered();
+  const active = ["#f-cover", "#f-power", "#f-sort"].filter((id) => $(id).value).length + (state.tab === "bag" ? 0 : [["#f-sale", false], ["#f-spec", false], ["#f-recent", true]].filter(([id, base]) => $(id).checked !== base).length);
+  $("#filter-toggle").textContent = active ? `필터 ${active}` : "필터";
+  $("#filter-toggle").classList.toggle("on", active > 0);
   $("#bagbar").innerHTML = state.tab !== "bag" ? ""
     : state.shared ? `<button type="button" class="primary" data-act="import">My Bowling Bag에 담기</button><a class="ghost" href="#bag">My Bowling Bag 보기</a>`
     : `<div class="profile"><label>내 구속 (km/h)<input id="me-speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>내 회전수 (RPM)<input id="me-rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 350"></label><p class="note" id="me-note">${profileNote()}</p></div>${state.bag.size ? `<button type="button" class="ghost" data-act="share">링크로 내보내기</button><output id="share-out"></output>` : ""}`;
@@ -653,6 +656,19 @@ document.addEventListener("error", (e) => {
     e.target.replaceWith(blank);
   }
 }, true);
+$("#filter-toggle").addEventListener("click", () => {
+  const open = $("#filter-panel").hidden;
+  $("#filter-panel").hidden = !open;
+  $("#filter-toggle").setAttribute("aria-expanded", String(open));
+});
+$("#filter-reset").addEventListener("click", () => {
+  for (const id of ["#f-cover", "#f-power", "#f-sort"]) $(id).value = "";
+  $("#f-sale").checked = false;
+  $("#f-spec").checked = false;
+  $("#f-recent").checked = true;
+  state.shown = PAGE_SIZE;
+  renderList();
+});
 $("#bagbar").addEventListener("input", (e) => {
   const key = { "me-speed": "speed", "me-rpm": "rpm" }[e.target.id];
   if (!key) return;

@@ -428,3 +428,14 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
 .filters { grid-template-columns: minmax(220px, 1.5fr) repeat(3, minmax(130px, 0.7fr)) auto; }
 @media (max-width: 1100px) { .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); } .filters .search, .filters .toggles { grid-column: 1 / -1; } }
 @media (max-width: 640px) { .filters { grid-template-columns: 1fr 1fr; } .filters #f-sort { grid-column: 1 / -1; } }
+.filters { grid-template-columns: minmax(0, 1fr) auto; }
+.filters .search { grid-column: auto; }
+.filter-toggle { min-height: 52px; padding: 0 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); font-size: 17px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.filter-toggle[aria-expanded="true"] { background: var(--surface-2); border-color: var(--ink-3); }
+.filter-toggle.on { border-color: var(--action); color: var(--link); }
+.filter-panel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: center; margin-top: 12px; padding: 16px; border-radius: 14px; background: var(--surface); }
+.filter-panel[hidden] { display: none; }
+.filter-panel .toggles { grid-column: 1 / -1; }
+.filter-panel #filter-reset { justify-self: start; min-height: 44px; border: 0; padding: 0; background: none; color: var(--link); font-size: 16px; cursor: pointer; }
+@media (max-width: 1100px) { .filters { grid-template-columns: minmax(0, 1fr) auto; } .filters .search { grid-column: auto; } }
+@media (max-width: 640px) { .filters { grid-template-columns: minmax(0, 1fr) auto; } .filter-panel { grid-template-columns: 1fr 1fr; padding: 14px; } .filter-panel #f-sort { grid-column: 1 / -1; } }
