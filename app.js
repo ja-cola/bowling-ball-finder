@@ -735,7 +735,6 @@ $("#brands").addEventListener("click", (e) => {
   $("#f-brand").value = btn.dataset.brand;
   flashLogo(btn);
   for (const el of $("#brands").children) el.setAttribute("aria-pressed", el === btn);
-  glide($("#brands"), btn.offsetLeft - ($("#brands").clientWidth - btn.offsetWidth) / 2);
   state.shown = PAGE_SIZE;
   renderList();
 });
