@@ -43,7 +43,10 @@ export function rollBall(mu, { lay, arrow, speed, rpm, axis, rg, diff, grip, len
     if (trace && i % 8 === 0) trace.push([ft, board]);
     if (ft <= length) exit = board;
     if (board < low) { low = board; lowFt = ft; }
-    if (board < 0.5 || board > 39.5) return { gutter: true, low, lowFt, ft };
+    if (board < 0.5 || board > 39.5) {
+      if (trace) trace.push([ft, board]);
+      return { gutter: true, low, lowFt, ft };
+    }
     if (ft >= 60) {
       if (trace) trace.push([60, board]);
       return { board, angle: Math.atan2(vx, vy) * 180 / Math.PI, low, lowFt, exit, rolled: Math.hypot(vx - R * wy, vy + R * wx) < 0.1, end: Math.hypot(vx, vy) };

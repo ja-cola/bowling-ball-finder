@@ -901,3 +901,5 @@ section:has(> .fold), .fold > summary h2 { scroll-margin-top: 150px; }
   .nav-away:not(.lane-seen) .line-bar { transform: translateY(62px); }
 }
 @media (max-width: 640px) and (prefers-reduced-motion: reduce) { .nav a, .line-bar { transition: none; } }
+.lane-gutter { fill: #2b2c31; }
+.lane-groove { fill: #17181b; }
