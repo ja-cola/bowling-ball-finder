@@ -4,9 +4,9 @@
   --surface-2: #272729;
   --field: #1d1d1f;
   --ink: #f5f5f7;
-  --ink-2: #a1a1a6;
-  --ink-3: #86868b;
-  --line: #424245;
+  --ink-2: #d2d2d7;
+  --ink-3: #aeaeb2;
+  --line: #48484a;
   --link: #2997ff;
   --action: #0071e3;
   --on-action: #ffffff;
@@ -356,3 +356,48 @@ dd { overflow-wrap: anywhere; }
 .profile input { border: 1px solid var(--line); border-radius: 12px; background: var(--field); min-height: 52px; padding: 0 14px; width: 100%; font-size: 19px; font-weight: 600; }
 .profile .note { grid-column: 1 / -1; margin: 0; }
 .lane-form .ghost.wide { justify-self: start; text-align: left; }
+body { font-size: 19px; line-height: 1.55; }
+.note { font-size: 17px; line-height: 1.5; color: var(--ink-2); }
+.brand { font-size: 21px; color: var(--ink-2); }
+.ko { font-size: 22px; }
+.status { font-size: 18px; }
+.callouts li { grid-template-columns: 30px 56px minmax(0, 1fr); padding: 16px 0; }
+.callouts li:has(.core-img) { grid-template-columns: 30px 56px minmax(0, 1fr) clamp(96px, 22vw, 150px); }
+.callouts b { font-size: 17px; color: var(--ink-2); }
+.callouts strong { font-size: 24px; }
+.callouts span { font-size: 17px; }
+.callouts span:empty { display: none; }
+.core-link { font-size: 17px; }
+.specs dt { font-size: 17px; color: var(--ink-2); }
+.actions { gap: 12px; margin-top: 28px; }
+.actions .ghost, .bagbar .ghost { min-height: 48px; padding: 0 20px; border: 1px solid var(--line); border-radius: 980px; color: var(--ink); font-size: 17px; font-weight: 600; }
+.actions .ghost:hover, .bagbar .ghost:hover { background: var(--surface); text-decoration: none; }
+.primary { min-height: 48px; font-weight: 600; }
+.traits dt, .facts dt { font-size: 17px; color: var(--ink-2); }
+.traits div, .facts div { padding: 16px 0; }
+.card-text strong { font-size: 19px; }
+.card-text span { font-size: 16px; }
+.card-text .why { font-size: 15px; color: var(--ink-2); }
+.tile .spec { font-size: 15px; color: var(--ink-2); }
+.count { font-size: 16px; color: var(--ink-2); }
+.toggles, .chips { font-size: 16px; color: var(--ink); }
+.meter { font-size: 15px; color: var(--ink-2); }
+.pattern span, .pattern-foot i { font-size: 16px; }
+.lane-form small, .vs-pick small, .suggest small { font-size: 15px; color: var(--ink-2); }
+.lane-form label { font-size: 16px; }
+.lane-fig figcaption { font-size: 15px; color: var(--ink-2); }
+.vs tbody th { font-size: 16px; color: var(--ink-2); }
+.vs tbody td { font-size: 17px; }
+.method p { font-size: 16px; }
+section h2, .empty h2, .lane-side h2 { font-size: 34px; }
+@media (max-width: 640px) {
+  body { font-size: 18px; }
+  .callouts li, .callouts li:has(.core-img) { grid-template-columns: 30px 48px minmax(0, 1fr); }
+  .callouts li:has(.core-img) { grid-template-columns: 30px 48px minmax(0, 1fr) 96px; }
+  .callouts strong { font-size: 21px; }
+  .tile .spec { font-size: 14px; }
+  .vs tbody th { font-size: 14px; }
+  .vs tbody td { font-size: 15px; }
+  section h2, .lane-side h2 { font-size: 28px; }
+  .actions .ghost { flex: 1 1 auto; }
+}
