@@ -685,6 +685,40 @@ function flashLogo(btn) {
   img.src = url;
 }
 
+const logo = document.querySelector(".logo");
+let logoTimer = 0;
+let logoBusy = false;
+async function strike() {
+  if (logoBusy) return;
+  logoBusy = true;
+  const ball = logo.querySelector("svg");
+  const letters = [...logo.querySelectorAll(".l b")];
+  const pins = [...logo.querySelectorAll(".pin")];
+  const reach = pins[0].getBoundingClientRect().left - ball.getBoundingClientRect().right + 4;
+  const hold = { fill: "forwards" };
+  const swap = (els, to, ms) => Promise.all(els.map((el) => el.animate({ opacity: to }, { duration: ms, ...hold }).finished));
+  const all = [];
+  const run = (el, frames, opts) => { const a = el.animate(frames, { ...hold, ...opts }); all.push(a); return a.finished; };
+  swap(letters, 0, 260);
+  swap(pins, 1, 260);
+  await run(ball, [{ transform: "none", opacity: 1 }, { transform: "translateX(-64px) rotate(-300deg)", opacity: 0 }], { duration: 420, easing: "ease-in" });
+  await run(ball, [{ transform: "translateX(-64px) rotate(-300deg)", opacity: 0 }, { transform: "translateX(-40px) rotate(-180deg)", opacity: 1, offset: 0.2 }, { transform: `translateX(${reach}px) rotate(540deg)`, opacity: 1 }], { duration: 780, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" });
+  run(ball, [{ transform: `translateX(${reach}px) rotate(540deg)`, opacity: 1 }, { transform: `translateX(${reach + 46}px) rotate(760deg)`, opacity: 0 }], { duration: 420, easing: "ease-out" });
+  run(pins[0], [{ transform: "translateX(-50%) rotate(0deg)" }, { transform: "translateX(-10%) translateY(8%) rotate(78deg)" }], { duration: 300, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" });
+  await run(pins[1], [{ transform: "translateX(-50%) rotate(0deg)" }, { transform: "translateX(40%) translateY(6%) rotate(104deg)" }], { duration: 360, delay: 70, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" });
+  await new Promise((done) => setTimeout(done, 520));
+  await Promise.all([swap(pins, 0, 240), swap(letters, 1, 240)]);
+  for (const el of [ball, ...letters, ...pins]) for (const a of el.getAnimations()) a.cancel();
+  await ball.animate([{ opacity: 0, transform: "scale(0.7)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "ease-out" }).finished;
+  logoBusy = false;
+}
+logo.addEventListener("pointerenter", (e) => {
+  if (e.pointerType !== "mouse") return;
+  clearTimeout(logoTimer);
+  logoTimer = setTimeout(strike, 1000);
+});
+logo.addEventListener("pointerleave", () => clearTimeout(logoTimer));
+
 let glideFrame = 0;
 function glide(el, to, ms = 420) {
   const from = el.scrollLeft;

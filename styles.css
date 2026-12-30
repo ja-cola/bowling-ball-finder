@@ -417,3 +417,10 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
 .brand-flash.inv { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
 @keyframes brand-name { 0% { opacity: 1; } 14%, 82% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes brand-logo { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.86); } 14%, 82% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
+.logo .word { display: inline-block; white-space: nowrap; }
+.logo .l { position: relative; display: inline-block; }
+.logo .l b { font-weight: inherit; }
+.logo .pin { position: absolute; left: 50%; bottom: 0.14em; width: 0.36em; height: 0.9em; fill: var(--ink); opacity: 0; transform: translateX(-50%); transform-origin: 50% 100%; pointer-events: none; }
+.logo .pin .stripe { fill: #e5484d; }
+.logo svg:first-child { will-change: transform; }
+.top { overflow: visible; }
