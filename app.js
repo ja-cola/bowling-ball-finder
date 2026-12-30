@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z71";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z72";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -582,9 +582,9 @@ function tuneLine(line, plan, ball) {
   if (line.physics) {
     const at = (ds, da) => simulate(plan, ball, layOf(line.stand + ds, line.arrow + da), line.arrow + da);
     const start = at(0, 0), next = at(1, 0), perBoard = start.gutter || next.gutter ? null : next.hit - start.hit;
-    if (!stand && !arrow) return { ...line, off: 0, perBoard, tuned: false };
+    if (!stand && !arrow) return { ...line, off: start.hit - POCKET, perBoard, tuned: false };
     const now = at(stand, arrow);
-    return { ...line, ...now, stand: line.stand + stand, arrow: line.arrow + arrow, lay: layOf(line.stand + stand, line.arrow + arrow), off: now.gutter ? 99 : now.hit - start.hit, perBoard, tuned: true };
+    return { ...line, ...now, stand: line.stand + stand, arrow: line.arrow + arrow, lay: layOf(line.stand + stand, line.arrow + arrow), off: now.gutter ? 99 : now.hit - POCKET, perBoard, tuned: true };
   }
   const reach = (plan.length - 15) / 15;
   const lay = (stand + walkDrift() * arrow) / (1 + walkDrift());
@@ -592,10 +592,16 @@ function tuneLine(line, plan, ball) {
   return { ...line, stand: line.stand + stand, lay: line.lay + lay, arrow: line.arrow + arrow, breakBoard: Math.round((line.breakBoard + off) * 2) / 2, off, perBoard: -reach / (1 + walkDrift()), tuned: Boolean(stand || arrow) };
 }
 
+function wayBar(line) {
+  if (!line.physics || !(line.ways?.length > 1)) return "";
+  const now = tuneNow(), stand = line.stand - now.stand, arrow = line.arrow - now.arrow;
+  return `<div class="ways" role="group" aria-label="포켓에 맞는 다른 라인" style="grid-template-columns:repeat(${line.ways.length},1fr)">${line.ways.map((x) => `<button type="button" data-way="${x.stand},${x.arrow}" aria-pressed="${x.stand === now.stand && x.arrow === now.arrow}">${x.name}<b>${stand + x.stand} / ${arrow + x.arrow}</b></button>`).join("")}</div>`;
+}
+
 function tuneBar(line, plan, ball) {
   const step = (field, label, value, by) => `<div class="tune-step"><button type="button" data-tune="${field},-${by}" aria-label="${label} ${by}보드 줄이기">−</button><span>${label}<b>${value}</b></span><button type="button" data-tune="${field},${by}" aria-label="${label} ${by}보드 늘리기">+</button></div>`;
   const inner = isLeft() ? "오른쪽" : "왼쪽", { off } = line;
-  const text = line.noPocket ? "이 구속과 회전수로는 포켓 라인을 못 찾았어요."
+  const text = line.saved && !line.tuned ? "내가 저장한 라인이에요." : line.noPocket ? "이 구속과 회전수로는 포켓 라인을 못 찾았어요."
     : line.breakBoard < 1 ? "거터로 빠져요."
     : Math.abs(off) <= 1 ? "포켓에 맞아요."
     : `포켓보다 ${Math.abs(off).toFixed(1)}보드 ${off > 0 ? `${inner}, 두꺼워요.` : `${handSide()}, 얇아요.`}`;
@@ -604,7 +610,7 @@ function tuneBar(line, plan, ball) {
   const usual = now && percent(oddsAt(plan, ball, line.lay, line.arrow));
   // 추천 라인 240가지(패턴 60개, 투구 4가지)에서 4분의 1은 47%보다 낮고 4분의 1은 53%보다 높았다
   const odds = now ? `<span class="odds">이대로 들어가면 스트라이크 <b>${now.gutter ? 0 : percent(strikeChance(now.hit, now.angle))}%</b><small>조금씩 빗나가는 것까지 넣으면 ${usual}%쯤, ${usual >= 53 ? "높은 편" : usual >= 47 ? "보통" : "낮은 편"}</small></span>` : "";
-  return `<div class="tune">${step("stand", "스탠스", line.stand, 0.5)}${step("arrow", "에임스팟", line.arrow, 0.5)}<p aria-live="polite" class="${Math.abs(off) <= 1 && !line.noPocket ? "" : "miss"}">${text}${angle}${odds}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button>' : ""}</p></div>`;
+  return `<div class="tune">${step("stand", "스탠스", line.stand, 0.5)}${step("arrow", "에임스팟", line.arrow, 0.5)}<p aria-live="polite" class="${Math.abs(off) <= 1 && !line.noPocket ? "" : "miss"}">${text}${angle}${odds}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button><button type="button" data-act="line-save">이 라인 저장</button>' : ""}</p></div>`;
 }
 
 const ROLL_NOTES = {
@@ -670,6 +676,17 @@ function onTune(value) {
     if (base[field] + next[field] < 1 || base[field] + next[field] > 39) return;
     state.tune = next;
   }
+  drawTune(`[data-tune="${value}"]`);
+}
+
+// 바깥쪽, 추천, 안쪽 가운데 고른 라인으로 옮긴다
+function onWay(value) {
+  const [stand, arrow] = value.split(",").map(Number);
+  state.tune = stand || arrow ? { key: tuneKey(), stand, arrow } : null;
+  drawTune(`[data-way="${value}"]`);
+}
+
+function drawTune(pressed) {
   const was = { stand: tuneShown("stand"), arrow: tuneShown("arrow"), x: shoeX() };
   // 공 사진이 깜빡이지 않게 달라진 칸만 바꾼다
   const box = $("#lane-out"), next = document.createElement("div");
@@ -678,7 +695,7 @@ function onTune(value) {
   if (olds.length === news.length) olds.forEach((el, i) => { if (!el.isEqualNode(news[i])) el.replaceWith(news[i]); });
   else box.replaceChildren(...next.childNodes);
   watchLane();
-  if (!held) document.querySelector(`[data-tune="${value}"]`)?.focus({ preventScroll: true });
+  if (!held) document.querySelector(pressed)?.focus({ preventScroll: true });
   if (calmMotion()) return;
   for (const field of ["stand", "arrow"]) rollNumber(field, was[field]);
   const mark = document.querySelector(".stance-mark");
@@ -1006,8 +1023,10 @@ function physicsLine(plan, ball, axis = rollAxis()) {
   if (!lineCache.has(key)) lineCache.set(key, bestLine(mu, shot));
   const best = lineCache.get(key);
   if (!best) return null;
-  const { lay, arrow } = best;
-  return { ...simulate(plan, ball, lay, arrow, axis), lay, arrow, stand: clamp(Math.round(standOf(lay, arrow)), 1, 39) };
+  const { lay, arrow } = best, standAt = (x) => clamp(Math.round(standOf(x.lay, x.arrow)), 1, 39);
+  // 추천 라인에서 얼마나 옮기면 되는지로 적어 둔다
+  const ways = [["바깥쪽", best.outside], ["추천", best], ["안쪽", best.inside]].filter(([, x]) => x).map(([name, x]) => ({ name, stand: standAt(x) - standAt(best), arrow: x.arrow - arrow }));
+  return { ...simulate(plan, ball, lay, arrow, axis), lay, arrow, stand: standAt(best), ways };
 }
 
 function lineFor(plan, ball) {
@@ -1125,8 +1144,8 @@ function laneDiagram(plan, line, ball) {
     ${stanceMark(line.stand)}
     ${ROLL_PARTS}
   </svg>
-  <button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>
-  <figcaption>${known ? `진할수록 오일이 많아요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""}` : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b>"} 아래는 보드 번호, 오른쪽은 거리(피트), 점은 브레이크 스팟이에요. 확률은 USBC 핀 실험으로 낸 어림값이에요. 빗나가는 것까지 넣은 값은 평균 200점 볼러의 실제 기록(50%)에 맞췄어요. PBA 선수는 58%쯤이에요.</figcaption></figure>`;
+  <button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>${wayBar(line)}
+  <figcaption>${known ? `진할수록 오일이 많아요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""}` : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b>"} 아래는 보드 번호, 오른쪽은 거리(피트), 점은 브레이크 스팟이에요. 확률은 USBC 핀 실험으로 낸 어림값이고, 실제 기록은 200점 볼러가 50%, PBA 선수가 58%쯤이에요.</figcaption></figure>`;
 }
 
 const sameBall = (b) => `${b.brand}|${b.rg}|${b.diff}|${b.cover}|${b.coverstock}`;
@@ -1314,8 +1333,8 @@ function laneResults() {
   const ball = findBall(state.lane.ball);
   const unknown = !ball && state.lane.ball.trim() !== "";
   const line = tuneLine(lineToUse(plan, ball), plan, ball);
-  const fit = !ball ? "" : line.delta > 0.8 ? `이 레인에서 치기엔 센 공이에요(맞는 점수보다 HOOK ${signed(line.delta, 1)}). 안쪽에 서서 오일이 많은 쪽으로 치는 라인이에요.`
-    : line.delta < -0.8 ? `이 레인에서 치기엔 약한 공이에요(맞는 점수보다 HOOK ${signed(line.delta, 1)}). 바깥쪽에서 곧게 치는 라인이에요.`
+  const fit = !ball ? "" : line.delta > 0.8 ? `이 레인에서 치기엔 센 공이에요(맞는 점수보다 HOOK ${signed(line.delta, 1)}).`
+    : line.delta < -0.8 ? `이 레인에서 치기엔 약한 공이에요(맞는 점수보다 HOOK ${signed(line.delta, 1)}).`
     : `이 레인에 잘 맞는 세기예요(맞는 점수와 차이 ${signed(line.delta, 1)}).`;
   return `
     ${bagLines(plan, ball)}
@@ -1399,7 +1418,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z71");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z72");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1766,7 +1785,7 @@ function render() {
   for (const [id, on] of [["#nav-all", hash === "" || hash === "#"], ["#nav-lane", hash === "#lane" || hash === "#spare"], ["#nav-pick", hash === "#pick"], ["#nav-bag", state.tab === "bag"]]) {
     if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
   }
-  for (const el of document.querySelectorAll(".brandbar, .filters")) el.hidden = state.tab === "bag";
+  for (const el of document.querySelectorAll(".brandbar, .filters, .hook-note")) el.hidden = state.tab === "bag";
   if (state.tab === "bag") $("#filter-panel").hidden = true;
   $("#filter-toggle").setAttribute("aria-expanded", String(!$("#filter-panel").hidden));
   $("#headline").innerHTML = state.shared ? `받은 볼링백. <span>공 ${state.shared.size}개예요. 담으면 My Bag에 더해져요.</span>` : state.tab === "bag" ? "My Bag." : "Lookin' for?";
@@ -1931,6 +1950,8 @@ $("#detail").addEventListener("click", (e) => {
     document.querySelector(".bag-lines").scrollLeft = row;
     return;
   }
+  const way = e.target.closest("[data-way]");
+  if (way) { onWay(way.dataset.way); return; }
   const tune = e.target.closest("[data-tune]");
   if (tune) { onTune(tune.dataset.tune); return; }
   const spare = e.target.closest("[data-pin], [data-spare]");

@@ -950,3 +950,11 @@ dialog { word-break: keep-all; overflow-wrap: anywhere; }
 .tune-step b { position: relative; display: block; min-width: 2.4em; overflow: hidden; text-align: center; font-variant-numeric: tabular-nums; }
 .tune-step b i { display: block; font-style: normal; }
 .tune-step b .gone { position: absolute; inset: 0; }
+/* 레인 아래: 포켓에 맞는 라인 고르기 */
+.ways { display: grid; gap: 8px; margin-top: 8px; }
+.ways button { display: grid; gap: 2px; justify-items: center; min-height: 58px; padding: 8px 4px; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink-2); font-size: 14px; font-weight: 600; cursor: pointer; }
+.ways b { color: var(--ink); font-size: 18px; }
+.ways button[aria-pressed="true"] { background: var(--ink); color: #4a4a4f; }
+.ways button[aria-pressed="true"] b { color: var(--bg); }
+.hook-note[hidden] { display: none; }
+.lane-head .lead { word-break: keep-all; }

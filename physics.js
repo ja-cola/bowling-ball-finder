@@ -94,5 +94,8 @@ export function bestLine(mu, shot, miss = 0.9) {
   for (const x of lines) { const w = (x.worth / top) ** 4; sum += w; middle += w * x.lay; }
   middle /= sum;
   const closest = Math.min(...lines.map((x) => Math.abs(x.lay - middle)));
-  return lines.filter((x) => Math.abs(x.lay - middle) < closest + 0.01).reduce((a, b) => (b.worth > a.worth ? b : a));
+  const best = lines.filter((x) => Math.abs(x.lay - middle) < closest + 0.01).reduce((a, b) => (b.worth > a.worth ? b : a));
+  // 추천에서 4~9보드 떨어진 곳에도 거의 그만큼 좋은 라인이 있으면 바깥쪽과 안쪽에서 하나씩 함께 알려 준다
+  const beside = (dir) => lines.filter((x) => (x.lay - best.lay) * dir >= 4 && (x.lay - best.lay) * dir <= 9 && x.score >= best.score * 0.75).sort((a, b) => b.score - a.score)[0] ?? null;
+  return { ...best, outside: beside(-1), inside: beside(1) };
 }
