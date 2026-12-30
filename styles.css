@@ -789,3 +789,18 @@ body:not([data-view="list"]) .hook-note, #count:empty ~ .hook-note { display: no
 .pick-brand select { min-height: 52px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--ink); font-size: 17px; }
 .pick-top ul { display: grid; gap: 8px; margin: 16px 0 18px; padding-left: 20px; font-size: 17px; line-height: 1.45; }
 @media (max-width: 640px) { .nav { gap: 6px; } .nav a { flex: 1 1 auto; padding: 0 5px; } }
+.fold > summary { display: flex; align-items: center; justify-content: space-between; min-height: 60px; list-style: none; cursor: pointer; border-top: 1px solid var(--line); }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary h2 { margin: 0; font-size: 21px; }
+.fold > summary::after { content: ""; flex: none; width: 9px; height: 9px; margin: 0 6px 4px 0; border: solid var(--ink-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.fold[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; }
+.fold[open] { padding-bottom: 28px; }
+section:has(> .fold) { margin-top: 0; }
+.lane-view + section:has(> .fold) { margin-top: 44px; }
+.pattern-more > .pattern-list, .pattern-more > .patterns { margin-bottom: 14px; }
+.pick-mode { margin-top: 18px; }
+.pick-form .chip-group { border-bottom: 0; padding: 12px 0; }
+.pick-search { width: 100%; max-width: 412px; min-height: 50px; margin-top: 12px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); font-size: 17px; }
+.pick-more { margin-top: 10px; }
+.pick-more > div { padding: 0 16px 18px; }
+@media (max-width: 640px) { #pick-out section { margin-top: 32px; } }

@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z36";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z37";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -46,7 +46,7 @@ const state = {
   seen: JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"),
   profile: JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}"),
   lines: JSON.parse(localStorage.getItem(LINES_KEY) || "[]"),
-  pick: { use: "main", oil: "mid", move: "any", brand: "", ...JSON.parse(localStorage.getItem(PICK_KEY) || "{}") },
+  pick: { step: "same", base: "", use: "main", oil: "mid", move: "any", brand: "", ...JSON.parse(localStorage.getItem(PICK_KEY) || "{}") },
   lane: { ...LANE_DEFAULT, ...JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}"), ...JSON.parse(localStorage.getItem(LANE_KEY) || "{}") },
 };
 
@@ -410,6 +410,11 @@ function addJumps(el) {
   el.querySelector(".hero").after(nav);
 }
 
+const similarTo = (b, balls) => balls.map((o) => ({ o, s: similarity(b, o) })).sort((x, y) => y.s - x.s).map((r) => r.o);
+// 스펙은 비슷하면서 한 단계쯤 더(dir 1) 또는 덜(dir -1) 꺾이는 공
+const stepFrom = (b, balls, dir) => balls.filter((o) => { const d = (o.hook - b.hook) * dir; return d >= 0.6 && d <= 2.2; })
+  .map((o) => ({ o, cost: Math.abs((o.hook - b.hook) * dir - 1.2) + (100 - similarity(b, o)) / 40 })).sort((x, y) => x.cost - y.cost).map((r) => r.o);
+
 function renderDetail() {
   const el = $("#detail");
   const b = state.byId.get(currentId());
@@ -427,9 +432,8 @@ function renderDetail() {
   let body = "";
   if (b.hasSpec) {
     const candidates = pool(b);
-    const similar = candidates.map((o) => ({ o, s: similarity(b, o) })).sort((x, y) => y.s - x.s).slice(0, 8).map((r) => r.o);
-    const shifted = (dir) => candidates.filter((o) => { const d = (o.hook - b.hook) * dir; return d >= 0.6 && d <= 2.2; })
-      .map((o) => ({ o, cost: Math.abs((o.hook - b.hook) * dir - 1.2) + (100 - similarity(b, o)) / 40 })).sort((x, y) => x.cost - y.cost).slice(0, 4).map((r) => r.o);
+    const similar = similarTo(b, candidates).slice(0, 8);
+    const shifted = (dir) => stepFrom(b, candidates, dir).slice(0, 4);
     const chips = `<div class="chips">
       <label><input type="checkbox" id="sim-sale"${state.simSale ? " checked" : ""}> 판매 중만</label>
       <label><input type="checkbox" id="sim-other"${state.simOther ? " checked" : ""}> 다른 브랜드만</label></div>`;
@@ -1007,7 +1011,23 @@ const PICK_COVER = { smooth: ["솔리드", "우레탄"], sharp: ["펄", "하이�
 const PICK_SHIFT = { main: 0, first: -1, dry: -1.7 };
 const COVER_MOVE = { 솔리드: "일찍 잡혀서 부드럽게 꺾여요", 하이브리드: "솔리드와 펄의 중간이에요", 펄: "멀리 미끄러졌다가 핀 앞에서 꺾여요", 우레탄: "조금씩 완만하게 휘어서 다루기 쉬워요" };
 
+const PICK_STEP = [["same", "비슷한 공"], ["more", "더 센 공"], ["less", "더 약한 공"]];
+const pickMode = () => state.pick.mode ?? (bagBalls().length ? "ball" : "cond");
+const pickBase = () => state.byId.get(state.pick.base) ?? bagBalls()[0] ?? null;
+
+function pickFromBall() {
+  const base = pickBase(), { step } = state.pick;
+  if (!base) return '<p class="note">기준으로 삼을 공을 위에서 찾아 고르세요. My Bowling Bag에 담아 두면 여기에 바로 떠요.</p>';
+  const seen = new Set([sameBall(base)]);
+  const pool = state.balls.filter((b) => b.status === "판매 중" && b.hasSpec && b.id !== base.id && !state.bag.has(b.id) && (b.cover === "폴리에스터") === (base.cover === "폴리에스터"));
+  const list = (step === "same" ? similarTo(base, pool) : stepFrom(base, pool, step === "more" ? 1 : -1)).filter((b) => !seen.has(sameBall(b)) && seen.add(sameBall(b))).slice(0, 5);
+  const title = step === "same" ? `${esc(base.name)}${josa(base.ko || base.name, "과", "와")} 비슷한 공` : `${esc(base.name)}보다 ${step === "more" ? "센" : "약한"} 공`;
+  const note = step === "same" ? "스펙이 가까운 순서예요." : `HOOK이 한 단계쯤 ${step === "more" ? "높고" : "낮고"} 나머지 스펙은 비슷한 공이에요. 숫자는 내 공과의 HOOK 차이예요.`;
+  return section(title, grid(list, base, step !== "same") || '<p class="note">지금 파는 공 중에는 맞는 공이 없어요.</p>', note) + '<p class="note">지금 파는 공만 나와요. HOOK은 임의로 만든 점수라 정확하지 않아요.</p>';
+}
+
 function pickResults() {
+  if (pickMode() === "ball") return pickFromBall();
   const want = state.pick, plan = lanePlan({ ...PICK_LANE[want.oil], ratio: "", speed: state.profile.speed, rpm: state.profile.rpm });
   const owned = ballsOf([...state.bag]), spare = want.use === "spare";
   if (want.use === "first") plan.control = 1;
@@ -1032,27 +1052,42 @@ function pickResults() {
     <p class="note">지금 파는 공 중에서 골랐어요.${owned.length ? " 가방에 있는 공은 뺐어요." : ""}${skipped ? ` 가진 공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_NOTE}`} 사기 전에 볼링장이나 프로샵에서 한 번 물어보세요.</p>`;
 }
 
+const josa = (word, withFinal, without) => ((word.charCodeAt(word.length - 1) - 0xac00) % 28 > 0 ? withFinal : without);
+
 function renderPick() {
   document.body.dataset.view = "detail";
   document.title = "볼링공 추천, Ballog";
+  const mode = pickMode(), base = pickBase();
+  const chips = (name, options, now) => options.map(([value, text]) => `<button type="button" class="chip" data-pick="${name}" data-value="${value}" aria-pressed="${now === value}">${esc(text)}</button>`).join("");
+  const ask = ([name, title, options]) => `<div class="chip-group" data-ask="${name}"><span>${title}</span><div>${chips(name, options, state.pick[name])}</div></div>`;
+  const mine = bagBalls().map((b) => [b.id, b.name]);
+  if (base && !state.bag.has(base.id)) mine.unshift([base.id, base.name]);
   const brands = [...new Set(state.balls.filter((b) => b.status === "판매 중").map((b) => b.brand))].sort((a, b) => a.localeCompare(b));
-  $("#detail").innerHTML = `
-    <header class="lane-head"><h1>볼링공 추천</h1><p class="lead">고르시면 맞는 공과 이유를 바로 보여 드려요.</p></header>
-    <div class="pick-form">${PICK_ASK.map(([name, title, options]) => `<div class="chip-group" data-ask="${name}"><span>${title}</span><div>${options.map(([value, text]) => `<button type="button" class="chip" data-pick="${name}" data-value="${value}" aria-pressed="${state.pick[name] === value}">${text}</button>`).join("")}</div></div>`).join("")}
+  const form = mode === "ball"
+    ? `<div class="chip-group"><span>기준으로 볼 공</span>${mine.length ? `<div>${chips("base", mine, base?.id)}</div>` : ""}
+        <input id="pick-search" class="pick-search" type="search" placeholder="다른 공 이름으로 찾기" autocomplete="off" spellcheck="false" aria-label="기준으로 볼 공 찾기"><div class="suggest" id="pick-suggest"></div></div>
+      ${ask(["step", "어떤 공을 찾으세요?", PICK_STEP])}`
+    : `${PICK_ASK.map(ask).join("")}
+      <details class="setup pick-more" data-keep="pick"${state.open.pick ? " open" : ""}><summary><span>구속, 회전수, 브랜드</span><b>바꾸기</b></summary><div>
       <div class="profile"><label>구속 (km/h)<input data-pick-num="speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>회전수 (RPM)<input data-pick-num="rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 300"></label><p class="note">모르면 비워 두세요. 26km/h, 300 RPM으로 볼게요.</p></div>
-      <label class="pick-brand">브랜드<select data-pick-brand><option value="">전체</option>${brands.map((b) => `<option${b === state.pick.brand ? " selected" : ""}>${esc(b)}</option>`).join("")}</select></label></div>
+      <label class="pick-brand">브랜드<select data-pick-brand><option value="">전체</option>${brands.map((b) => `<option${b === state.pick.brand ? " selected" : ""}>${esc(b)}</option>`).join("")}</select></label></div></details>`;
+  $("#detail").innerHTML = `
+    <header class="lane-head"><h1>볼링공 추천</h1></header>
+    <div class="hand pick-mode" role="group" aria-label="추천 방법">${[["ball", "내 공 기준"], ["cond", "조건으로 찾기"]].map(([value, text]) => `<button type="button" data-pick="mode" data-value="${value}" aria-pressed="${mode === value}">${text}</button>`).join("")}</div>
+    <div class="pick-form">${form}</div>
     <div id="pick-out" aria-live="polite">${pickResults()}</div>`;
-  markPick();
+  if (mode === "cond") markPick();
 }
 
 function markPick() {
-  for (const btn of document.querySelectorAll("[data-pick]")) btn.setAttribute("aria-pressed", state.pick[btn.dataset.pick] === btn.dataset.value);
-  for (const el of document.querySelectorAll('[data-ask="oil"], [data-ask="move"], .pick-form .profile')) el.hidden = state.pick.use === "spare";
+  for (const btn of document.querySelectorAll(".pick-form [data-pick]")) if (btn.dataset.pick in state.pick) btn.setAttribute("aria-pressed", state.pick[btn.dataset.pick] === btn.dataset.value);
+  for (const el of document.querySelectorAll('[data-ask="oil"], [data-ask="move"], .pick-more .profile')) el.hidden = state.pick.use === "spare";
 }
 
 function setPick(change) {
   Object.assign(state.pick, change);
   localStorage.setItem(PICK_KEY, JSON.stringify(state.pick));
+  if ("mode" in change || "base" in change) { renderPick(); return; }
   markPick();
   $("#pick-out").innerHTML = pickResults();
 }
@@ -1065,8 +1100,12 @@ $("#detail").addEventListener("input", (e) => {
     localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
     localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
     setPick({});
-  } else if (e.target.matches("[data-pick-brand]")) setPick({ brand: e.target.value });
+  } else if (e.target.id === "pick-search") $("#pick-suggest").innerHTML = e.target.value.trim() ? suggestions(e.target.value, "pick-base") : "";
+  else if (e.target.matches("[data-pick-brand]")) setPick({ brand: e.target.value });
 });
+
+// 제목만 남기고 접어 둔다. 바로 가기로 오면 glideTo가 펼친다
+const fold = (key, html) => html.replace(/<section([^>]*)><h2>(.*?)<\/h2>/, `<section$1><details class="fold" data-keep="${key}"${state.open[key] ? " open" : ""}><summary><h2>$2</h2></summary>`).replace(/<\/section>\s*$/, "</details></section>");
 
 function laneResults() {
   const plan = lanePlan(state.lane);
@@ -1101,10 +1140,10 @@ function laneResults() {
       ${line.wall === null ? "" : `<div><dt>오일 경계</dt><dd>${line.wall > 3 ? `${handSide()} ${line.wall}번 보드예요. 그보다 바깥은 오일이 가운데의 60%보다 적어요.` : "뚜렷한 경계가 없어요. 바깥까지 오일이 고르게 깔려 있어요."}</dd></div>`}
       <div><dt>투구</dt><dd>${style}</dd></div>
     </dl></div></div>
-    ${stanceNote(line)}
-    ${rollCompare(plan, ball, line)}
-    ${myLineBox(line, ball)}
-    ${oilProfile()}
+    ${fold("stance", stanceNote(line))}
+    ${fold("rolls", rollCompare(plan, ball, line))}
+    ${fold("lines", myLineBox(line, ball))}
+    ${fold("oil", oilProfile())}
     <section id="fit-sec"><h2>이 레인에 맞는 공</h2><p class="note">이 레인에 맞는 HOOK 점수(${plan.target.toFixed(1)})에 가까운 순서예요. 숫자는 그 점수와의 차이예요. ${HOOK_NOTE}</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>
     ${section("레인이 마르면 바꿀 공", grid(lighter, { hook: plan.target }, true), "몇 게임 치고 나면 오일이 줄어서 공이 일찍 꺾여요. 그때 꺼낼 한 단계 약한 공이에요.")}
     ${laneMath(plan, line.calc, ball)}
@@ -1168,7 +1207,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z36");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z37");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1291,7 +1330,7 @@ function patternBox() {
   const find = mode !== "add" ? "" : `<div class="pattern-add"><input id="pattern-q" type="search" value="${esc(state.patternQuery)}" placeholder="대회나 패턴 이름, 피트 (예: 스톰컵, 울프, 41)" autocomplete="off" spellcheck="false" aria-label="패턴 찾기"><div id="pattern-finder">${patternFinder()}</div>
       <p class="note">목록에 없으면 "내 패턴 직접 넣기"로 만드세요.</p></div>`;
   const chips = `<div class="${detailed && mode !== "delete" ? "patterns" : "pattern-chips"}">${listed.map(item).join("") || '<p class="note">목록이 비었어요. 추가를 눌러 넣어 주세요.</p>'}</div>`;
-  return `${currentPattern()}${chips}<details class="pattern-more" data-keep="patterns"${state.open.patterns ? " open" : ""}><summary>패턴 추가, 삭제, 직접 넣기</summary>
+  return `${currentPattern()}<details class="pattern-more" data-keep="patterns"${state.open.patterns ? " open" : ""}><summary>패턴 바꾸기</summary>${chips}
     <div class="pattern-tools"><div class="seg" role="group" aria-label="보기 방식"><button type="button" data-pattern-view="simple" aria-pressed="${!detailed}">간단히</button><button type="button" data-pattern-view="detail" aria-pressed="${detailed}">자세히</button></div>${tool("add", "추가")}${tool("delete", "삭제")}</div>
     <button type="button" class="make-open" data-act="maker-open">내 패턴 직접 넣기</button>${find}
     <p class="note">${mode === "delete" ? "위 목록에서 누르면 빠져요. 직접 만든 패턴은 완전히 지워져요." : "목록은 이 브라우저에만 저장돼요. 다른 사람한테는 안 보여요."}</p></details>`;
@@ -1392,6 +1431,7 @@ function setPattern(key) {
 
 function applyPreset(key) {
   setPattern(key);
+  state.open.patterns = false;
   const before = laneKey();
   renderLane();
   animateLane(before);
@@ -1669,6 +1709,8 @@ for (const id of ["#q", "#f-brand", "#f-cover", "#f-power", "#f-sort", "#f-spec"
 $("#detail").addEventListener("click", (e) => {
   const choice = e.target.closest("[data-pick]");
   if (choice) { setPick({ [choice.dataset.pick]: choice.dataset.value }); return; }
+  const baseBall = e.target.closest("[data-pick-base]");
+  if (baseBall) { setPick({ base: baseBall.dataset.pickBase }); return; }
   const tryLane = e.target.closest("[data-pick-lane]");
   if (tryLane) {
     state.lane.ball = tryLane.dataset.pickLane;
@@ -2045,6 +2087,7 @@ if (matchMedia("(hover: none), (max-width: 640px)").matches && !matchMedia("(pre
 let pageFrame = 0;
 // 화면을 el이 맨 위에 오는 곳까지 부드럽게 내린다. 가는 동안 사진이 떠서 길이가 바뀌어도 맞게 도착한다
 function glideTo(el) {
+  el.querySelector(":scope > details.fold")?.setAttribute("open", "");
   cancelAnimationFrame(pageFrame);
   const from = window.scrollY, gap = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
   const target = () => clamp(window.scrollY + el.getBoundingClientRect().top - gap, 0, document.documentElement.scrollHeight - window.innerHeight);
