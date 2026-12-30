@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z72";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z73";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -335,7 +335,7 @@ function myProfile() {
       <div class="profile"><label>구속 (km/h)<input id="me-speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>회전수 (RPM)<input id="me-rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 350"></label></div>
       ${seg("hand", isLeft() ? "left" : "right", [["right", "오른손"], ["left", "왼손"]], "던지는 손")}<span class="set-title">공 회전 방향</span>${seg("axis", rollAxis(), ROLLS, "공 회전 방향")}<span class="set-title">스텝</span>${seg("walk", walkDrift() ? "angle" : "straight", WALKS, "걸어 들어가는 방향")}${gapField()}
       <p class="note" id="me-note">${profileNote()}</p>${rpmMeter()}</details>
-    <div class="my-counts">${counts.map(([to, name, n]) => `<button type="button" data-go="${to}"${n || to === "#my-balls" ? "" : " disabled"}><b>${n}</b>${name}</button>`).join("")}</div>
+    <div class="my-counts">${counts.map(([to, name, n]) => `<button type="button" ${n || to === "#my-balls" ? "data-go" : "data-make"}="${to}"><b>${n}</b>${name}</button>`).join("")}</div>
     <h2 class="my-title" id="my-balls">내 볼링공</h2>`;
 }
 
@@ -1418,7 +1418,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z72");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z73");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1540,7 +1540,10 @@ function patternBox() {
   const tool = (name, label) => `<button type="button" data-pattern-mode="${name}" aria-pressed="${mode === name}">${mode === name ? "완료" : label}</button>`;
   const find = mode !== "add" ? "" : `<div class="pattern-add"><input id="pattern-q" type="search" value="${esc(state.patternQuery)}" placeholder="대회나 패턴 이름, 피트 (예: 스톰컵, 울프, 41)" autocomplete="off" spellcheck="false" aria-label="패턴 찾기"><div id="pattern-finder">${patternFinder()}</div>
       <p class="note">목록에 없으면 "내 패턴 직접 넣기"로 만드세요.</p></div>`;
-  const chips = `<div class="${detailed && mode !== "delete" ? "patterns" : "pattern-chips"}">${listed.map(item).join("") || '<p class="note">목록이 비었어요. 추가를 눌러 넣어 주세요.</p>'}</div>`;
+  const group = (list) => `<div class="${detailed && mode !== "delete" ? "patterns" : "pattern-chips"}">${list.map(item).join("")}</div>`;
+  const mine = listed.filter((p) => p.mine), rest = listed.filter((p) => !p.mine);
+  const chips = !listed.length ? '<p class="note">목록이 비었어요. 추가를 눌러 넣어 주세요.</p>'
+    : mine.length ? `<p class="set-title">내 패턴</p>${group(mine)}${rest.length ? `<p class="set-title">다른 패턴</p>${group(rest)}` : ""}` : group(rest);
   return `${currentPattern()}<details class="pattern-more" data-keep="patterns"${state.open.patterns ? " open" : ""}><summary>패턴 바꾸기</summary>${chips}
     <div class="pattern-tools"><div class="seg" role="group" aria-label="보기 방식"><button type="button" data-pattern-view="simple" aria-pressed="${!detailed}">간단히</button><button type="button" data-pattern-view="detail" aria-pressed="${detailed}">자세히</button></div>${tool("add", "추가")}${tool("delete", "삭제")}</div>
     <button type="button" class="make-open" data-act="maker-open">내 패턴 직접 넣기</button>${find}
@@ -2266,6 +2269,13 @@ async function onMyPage(e) {
     return;
   }
   if (e.target.closest('[data-act="intro"]')) { $("#intro").showModal(); return; }
+  // 아직 0개면 만드는 곳으로 보낸다
+  const make = e.target.closest("[data-make]")?.dataset.make;
+  if (make) {
+    location.hash = make === "#wish-sec" ? "" : "lane";
+    if (make === "#my-patterns-sec") openMaker();
+    return;
+  }
   const go = e.target.closest("[data-go]"), me = e.target.closest("[data-me]");
   if (go) { glideTo($(go.dataset.go)); return; }
   if (me) {

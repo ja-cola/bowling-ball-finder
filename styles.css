@@ -925,7 +925,7 @@ dialog { word-break: keep-all; overflow-wrap: anywhere; }
 .my-card > summary span { color: var(--ink-2); font-size: 15px; font-weight: 600; }
 .my-card:not([open]) > summary span::after { content: "바꾸기"; margin-left: 10px; color: var(--link); }
 .my-card[open] > summary { margin-bottom: 10px; }
-.my-counts button:disabled { opacity: 0.45; cursor: default; }
+.my-counts [data-make] b { color: var(--ink-2); }
 .my-empty { margin-top: 28px; }
 /* 폰에서는 레인 그림이 첫 화면에 보이도록 위쪽을 얇게 한다 */
 @media (max-width: 640px) {
@@ -958,3 +958,4 @@ dialog { word-break: keep-all; overflow-wrap: anywhere; }
 .ways button[aria-pressed="true"] b { color: var(--bg); }
 .hook-note[hidden] { display: none; }
 .lane-head .lead { word-break: keep-all; }
+.pattern-more .set-title { display: block; margin: 14px 16px 8px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
