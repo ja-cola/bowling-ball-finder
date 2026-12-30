@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z58";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z59";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1322,7 +1322,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z58");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z59");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2303,6 +2303,20 @@ const brandEdges = () => {
 };
 for (const btn of document.querySelectorAll(".brand-nav")) btn.addEventListener("click", () => glide($("#brands"), $("#brands").scrollLeft + Number(btn.dataset.dir) * $("#brands").clientWidth * 0.7));
 $("#brands").addEventListener("scroll", brandEdges, { passive: true });
+
+// 폰 아래 메뉴는 내릴 때 숨고, 조금 올리거나 맨 위·맨 아래에 닿으면 나온다
+let turnY = 0;
+window.addEventListener("scroll", () => {
+  const end = document.documentElement.scrollHeight - window.innerHeight, y = clamp(window.scrollY, 0, end);
+  const away = document.body.classList.contains("nav-away");
+  // 가던 방향으로 계속 가면 기준점을 끌고 가서, 방향을 바꾼 뒤 움직인 거리만 잰다
+  turnY = away ? Math.max(turnY, y) : Math.min(turnY, y);
+  if (y < 80 || y > end - 60) document.body.classList.remove("nav-away");
+  else if (!away && y - turnY > 24) document.body.classList.add("nav-away");
+  else if (away && turnY - y > 12) document.body.classList.remove("nav-away");
+  else return;
+  turnY = y;
+}, { passive: true });
 new ResizeObserver(brandEdges).observe($("#brands"));
 $("#brands").addEventListener("wheel", (e) => {
   if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;

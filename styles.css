@@ -889,3 +889,9 @@ section:has(> .fold), .fold > summary h2 { scroll-margin-top: 150px; }
   .line-bar { bottom: calc(78px + env(safe-area-inset-bottom)); }
 }
 .my-card .set-title { display: block; margin: 14px 0 8px; font-size: 14px; font-weight: 600; }
+@media (max-width: 640px) {
+  .nav { transition: transform 0.28s cubic-bezier(0.3, 0.7, 0.2, 1); }
+  .nav-away .nav:not(:focus-within) { transform: translateY(calc(100% + 8px)); }
+  .nav-away:not(.lane-seen) .line-bar { transform: translateY(62px); }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) { .nav, .line-bar { transition: none; } }
