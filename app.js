@@ -4,6 +4,13 @@ const LANE_KEY = "bowling-lane";
 const LANE_DEFAULT = { preset: "house", length: 40, volume: "", ratio: 10, speed: 26, rpm: 350, sale: true };
 const PRESETS = [
   ["house", "하우스 패턴 (일반 볼링장)", 40, 10],
+  ["easy-street", "Kegel 이지 스트리트 7938 · 39피트", 39, 12, 22.4],
+  ["plutonium", "Kegel 플루토늄 2239 (스포츠) · 39피트", 39, 2.26, 26.66],
+  ["jinseung-a", "2026 진승 A 타입 · 45피트", 45, 9, 29.5],
+  ["jinseung-b", "2026 진승 B 타입 · 44피트", 44, 6.36, 29.8],
+  ["jinseung-c", "2026 진승 C 타입 · 43피트", 43, 12.27, 29.9],
+  ["jinseung-4th", "제4회 진승 아마추어 챔피언십 · 43피트", 43, 10.91, 27.5],
+  ["andong-4th", "제4회 안동컵 오픈부 본선 · 43피트", 43, 3.83, 30.55],
   ["wolf", "PBA 울프 32피트", 32, 3],
   ["cheetah", "PBA 치타 33피트", 33, 3],
   ["viper", "PBA 바이퍼 36피트", 36, 3],
@@ -332,7 +339,7 @@ function renderLane() {
     <header class="lane-head"><h1>레인과 투구로 찾기</h1>
       <p class="lead">오일 패턴 표의 값과 내 구속, 회전수를 넣으면 맞는 강도의 공을 계산합니다.</p></header>
     <form class="lane-form" id="lane-form">
-      <label class="wide">패턴<select id="lane-preset">${PRESETS.map(([k, name]) => `<option value="${k}"${v.preset === k ? " selected" : ""}>${name}</option>`).join("")}</select><small>패턴을 고르면 길이와 비율이 채워집니다. 표가 있으면 아래 값을 직접 고치세요.</small></label>
+      <label class="wide">패턴<select id="lane-preset">${PRESETS.map(([k, name]) => `<option value="${k}"${v.preset === k ? " selected" : ""}>${name}</option>`).join("")}</select><small>패턴을 고르면 길이, 오일량, 비율이 채워집니다. 다른 패턴은 표의 값을 아래에 직접 넣으세요.</small></label>
       ${field("length", "패턴 길이 (피트)", "패턴 표의 Oil Pattern Distance", 'type="number" min="30" max="52" step="1" required')}
       ${field("volume", "총 오일량 (mL)", "모르면 비워 두세요", 'type="number" min="12" max="35" step="0.1" placeholder="모름"')}
       ${field("ratio", "오일 비율 (안쪽 : 바깥)", "10:1이면 10. 모르면 비워 두세요", 'type="number" min="1" max="15" step="0.1" placeholder="모름"')}
@@ -351,17 +358,17 @@ function onLaneInput(e) {
   const id = e.target.id.replace("lane-", "");
   if (!(id in LANE_DEFAULT)) return;
   if (id === "preset") {
-    const [, , length, ratio] = PRESETS.find(([k]) => k === e.target.value);
+    const [, , length, ratio, volume = ""] = PRESETS.find(([k]) => k === e.target.value);
     state.lane.preset = e.target.value;
     if (length !== null) {
-      state.lane.length = length;
-      state.lane.ratio = ratio;
+      Object.assign(state.lane, { length, ratio, volume });
       $("#lane-length").value = length;
       $("#lane-ratio").value = ratio;
+      $("#lane-volume").value = volume;
     }
   } else {
     state.lane[id] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-    if (id === "length" || id === "ratio") { state.lane.preset = "custom"; $("#lane-preset").value = "custom"; }
+    if (id === "length" || id === "ratio" || id === "volume") { state.lane.preset = "custom"; $("#lane-preset").value = "custom"; }
   }
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
   $("#lane-out").innerHTML = laneResults();
