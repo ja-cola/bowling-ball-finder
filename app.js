@@ -632,14 +632,14 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z2");
     const { header, f, r } = await readPatternPhoto(file, say);
     if (f.length + r.length < 2) { say("표를 찾지 못했어요. 표가 크게 나오게 잘라서 다시 올리거나, 한 줄씩 넣어 주세요."); return; }
     const length = header.length ?? 43;
     Object.assign(state.draft, { f, r, length, drop: header.drop ?? length - 5, way: "rows", open: "", photo: { url: URL.createObjectURL(file), volume: header.volume, guessed: [!header.length && "패턴 길이", !header.drop && "후진 시작"].filter(Boolean) } });
     $("#maker").innerHTML = makerBody();
     $("#maker").scrollTop = 0;
-    if (state.draft.photo.guessed.length) $("#np-error").textContent = `${state.draft.photo.guessed.join(", ")}은 사진에서 못 읽었어요. 표를 보고 맞춰 주세요.`;
+    if (state.draft.photo.guessed.length) $("#np-error").textContent = `사진에서 못 읽은 값이 있어요: ${state.draft.photo.guessed.join(", ")}. 표를 보고 맞춰 주세요.`;
   } catch {
     say("사진을 읽지 못했어요. 인터넷 연결을 확인하고 다시 해 보세요.");
   }
@@ -669,7 +669,11 @@ function openMaker() {
 function setDraft(path, value) {
   const [dir, i, key] = path.split(".");
   if (key) Object.assign(state.draft[dir][Number(i)], { [key]: value, check: false });
-  else state.draft[dir] = value;
+  else {
+    state.draft[dir] = value;
+    const { photo } = state.draft;
+    if (photo) photo.guessed = photo.guessed.filter((name) => name !== { length: "패턴 길이", drop: "후진 시작" }[dir]);
+  }
   if ($("#draft-result")) $("#draft-result").innerHTML = draftResult();
   if ($("#photo-check")) $("#photo-check > p").innerHTML = photoCheck().match(/<p>(.*?)<\/p>/s)[1];
   if (key) $(`[data-draft-open="${dir}.${i}"]`).innerHTML = (({ l, r, n, s, m }) => `<b>${Number(i) + 1}</b> ${l}L–${r}R <span>${n}로드, 속도 ${s}, ${m}µL</span>`)(state.draft[dir][Number(i)]);
@@ -689,6 +693,12 @@ function onMakerClick(e) {
   }
   if (act === "maker-close") { $("#maker").close(); return; }
   if (act === "maker-save") {
+    if (d.way === "rows" && d.photo?.guessed.length) {
+      const values = d.photo.guessed.map((name) => `${name} ${name === "패턴 길이" ? d.length : d.drop}피트`);
+      $("#np-error").textContent = `${values.join(", ")}: 사진에서 못 읽어 임시로 넣은 값이에요. 표와 같으면 한 번 더 눌러 저장하세요.`;
+      d.photo.guessed = [];
+      return;
+    }
     if (d.way === "rows") saveMine(draftPattern(d));
     else if (d.way === "paste") saveMine(parseLoads($("#np-loads").value));
     else saveMine({ length: d.length, volume: d.volume, ratio: d.ratio });
