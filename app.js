@@ -1,7 +1,8 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z28";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z29";
 
 const PAGE_SIZE = 60;
-const HOOK_NOTE = "HOOK은 공이 휘는 세기를 1~10점으로 매긴 거예요. 회사가 발표한 값이 아니라 외피, 표면, RG, 디퍼렌셜로 Ballog가 만든 점수예요.";
+const LANE_CHECKED = 92;
+const HOOK_NOTE = "HOOK은 공이 휘는 세기를 1~10점으로 매긴 거예요. 회사가 발표한 값이 아니라 외피, 표면, RG, 디퍼렌셜로 Ballog가 만든 어림 점수라 정확하지 않아요. 같은 솔리드라도 커버스톡 제품마다 다른 차이는 못 나눠요.";
 const BAG_KEY = "bowling-bag";
 const LANE_KEY = "bowling-lane";
 const PROFILE_KEY = "bowling-profile";
@@ -59,14 +60,26 @@ function surface(finish) {
 }
 
 // 비중은 USBC 공 움직임 연구(2008)의 영향 순서를 따른다: 표면 거칠기와 마찰, 오일 흡수, RG, 디퍼렌셜, 매스바이어스
+const LANE_LEVEL = { 드라이: 1, "미디엄 드라이": 2, 미디엄: 3, "미디엄 헤비": 4, 헤비: 5 };
+// "미디엄~미디엄 헤비"처럼 적힌 권장 레인을 1(드라이)~5(헤비)로 바꾼다
+function laneLevel(lane) {
+  const levels = (lane || "").split("~").map((x) => LANE_LEVEL[x.trim()]);
+  return levels.every(Boolean) ? levels.reduce((a, b) => a + b, 0) / levels.length : null;
+}
+
 function hookParts(b) {
-  return [
+  const parts = [
     [`외피 ${b.cover || "미확인"}`, COVER_BASE[b.cover] ?? 5.5],
     [`디퍼렌셜 ${b.diff.toFixed(3)}`, (b.diff - 0.04) * 45],
     [`RG ${b.rg.toFixed(3)}`, (2.52 - b.rg) * 15],
     ...((b.mb ?? 0) >= 0.012 ? [[`매스바이어스 ${b.mb.toFixed(3)}`, 0.1]] : []),
     ...(b.rough !== null ? [["표면 마감", (b.rough - 0.4) * 2.4]] : []),
   ];
+  const want = laneLevel(b.lane);
+  if (want === null) return parts;
+  // 회사가 권장 레인을 밝힌 공은 그 판단을 절반 반영한다
+  const now = parts.reduce((sum, [, v]) => sum + v, 0);
+  return [...parts, [`회사 권장 레인 ${b.lane}`, clamp((6.43 + 1.67 * (want - 3.26) - now) / 2, -1.5, 1.5)]];
 }
 
 function hookIndex(b) {
@@ -466,7 +479,7 @@ function renderDetail() {
     <section><h2>스펙</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       <p class="note">RG와 디퍼렌셜은 15파운드 기준이에요. 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.</p></section>
     <section class="method"><h2>어떻게 계산했나요</h2>
-      ${b.hook === null ? "" : `<h3>이 공의 HOOK 점수</h3><p class="note">${HOOK_NOTE}</p>${sumTable(hookParts(b), "HOOK 점수", b.hook)}<h3>비슷한 공</h3>`}
+      ${b.hook === null ? "" : `<h3>이 공의 HOOK 점수</h3><p class="note">${HOOK_NOTE} 회사가 권장 레인을 밝힌 공 ${LANE_CHECKED}개와 견주면 상관이 0.72예요(1이면 똑같이 맞는 것). 대체로 맞지만 어긋나는 공도 있어요. 권장 레인을 밝힌 공은 회사 판단을 절반 섞었어요.</p>${sumTable(hookParts(b), "HOOK 점수", b.hook)}<h3>비슷한 공</h3>`}
       <p>두 공의 RG 차이(0.03을 한 단위로), 디퍼렌셜 차이(0.008), 매스바이어스 차이(0.008), 외피 종류, 코어의 대칭 여부, 표면 마감의 거칠기를 하나의 거리로 합쳐요. 거리가 0이면 100%이고 멀어질수록 낮아져요. 사람이 고른 추천이 아니라 같은 공식으로 계산한 결과예요.</p>
       <p>자료는 볼링공 도감(${esc(state.exported)} 기준, ${state.balls.length.toLocaleString("ko-KR")}개)에서 가져왔어요. 스펙이 없는 공은 계산에서 빠져요.</p></section>`;
   addJumps(el);
@@ -1071,7 +1084,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z28");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z29");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1543,8 +1556,10 @@ async function load() {
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     state.exported = data.exported;
-    const [cores, presets, circles] = await Promise.all(["data/cores.json", "data/patterns.json", "data/photos.json"].map((url) => fetch(url).then((r) => (r.ok ? r.json() : null), () => null)));
+    const [cores, presets, circles, lanes] = await Promise.all(["data/cores.json", "data/patterns.json", "data/photos.json", "data/lanes.json"].map((url) => fetch(url).then((r) => (r.ok ? r.json() : null), () => null)));
     state.circles = circles ?? {};
+    // 노션 도감에 아직 없는 공식 권장 레인
+    for (const b of data.balls) b.lane ||= lanes?.[b.id] ?? "";
     prepare(data.balls, cores ?? {});
     preparePatterns(presets ?? []);
   } catch {
