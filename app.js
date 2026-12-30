@@ -367,7 +367,7 @@ function renderDetail() {
         <p class="brand">${esc([b.brand, b.year].filter(Boolean).join(", "))}</p>
         <h1>${esc(b.name)}</h1>
         ${b.ko ? `<p class="ko">${esc(b.ko)}</p>` : ""}
-        <p class="status" data-status="${esc(b.status)}">${esc(b.status || "판매 상태 미확인")}</p>
+        <p class="status" data-status="${esc(b.status)}">${esc(!b.status || b.status === "미확인" ? "판매 여부 미확인" : b.status)}</p>
         <ol class="callouts">
           <li><b>외피</b><strong>${esc(b.cover || "미확인")}</strong><span>${esc([b.coverstock, b.finish].filter(Boolean).join(", "))}</span></li>
           <li><b>코어</b><strong>${esc(b.core || (b.coreType && b.coreType !== "제조사 미표기" ? b.coreType : "이름 미확인"))}</strong><span>${esc(b.core && b.coreType && b.coreType !== "제조사 미표기" ? b.coreType : "")}</span>${b.coreImg ? `<img class="core-img" src="${esc(b.coreImg)}" alt="${esc(b.core)} 코어 모양" loading="lazy" referrerpolicy="no-referrer">` : `<a class="core-link" href="https://www.google.com/search?udm=2&q=${encodeURIComponent(`${b.brand} ${b.name} core`)}" target="_blank" rel="noopener">코어 그림이 아직 없어요. 구글에서 보기</a>`}</li>
@@ -772,7 +772,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z13");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z14");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");

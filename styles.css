@@ -649,3 +649,13 @@ main section > h2, .lane-view { scroll-margin-top: 78px; }
 .roll-mark { fill: #d70015; }
 .lane-svg text.roll-count { font-size: 12px; font-weight: 700; fill: #fff; stroke: #1d1d1f; stroke-width: 3; paint-order: stroke; }
 .lane-pin-set { transform-box: fill-box; transform-origin: center; }
+@media (max-width: 640px) {
+  .card { gap: 12px; padding: 14px; }
+  .card .ball { width: 64px; height: 64px; }
+  .card-text { gap: 2px; }
+  .card-text strong { font-size: 17px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
+  .card-text span { font-size: 15px; white-space: normal; }
+  .card-text .why { font-size: 14px; }
+  .specs.line { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
+  .specs.line dt { font-size: 15px; line-height: 1.3; }
+}
