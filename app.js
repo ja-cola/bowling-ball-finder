@@ -437,12 +437,12 @@ function tuneLine(line, plan) {
 }
 
 function tuneBar(line) {
-  const step = (field, label, value) => `<div class="tune-step"><button type="button" data-tune="${field},-1" aria-label="${label} 1보드 줄이기">−</button><span>${label}<b>${value}</b></span><button type="button" data-tune="${field},1" aria-label="${label} 1보드 늘리기">+</button></div>`;
+  const step = (field, label, value, by) => `<div class="tune-step"><button type="button" data-tune="${field},-${by}" aria-label="${label} ${by}보드 줄이기">−</button><span>${label}<b>${value}</b></span><button type="button" data-tune="${field},${by}" aria-label="${label} ${by}보드 늘리기">+</button></div>`;
   const inner = isLeft() ? "오른쪽" : "왼쪽", { off } = line;
   const text = line.breakBoard < 1 ? "거터로 빠져요."
     : Math.abs(off) <= 1 ? "포켓에 맞아요."
     : `포켓보다 ${Math.abs(off).toFixed(1)}보드 ${off > 0 ? `${inner}, 두꺼워요.` : `${handSide()}, 얇아요.`}`;
-  return `<div class="tune">${step("stand", "서는 곳", line.stand)}${step("arrow", "겨냥", line.arrow)}<p aria-live="polite" class="${Math.abs(off) <= 1 ? "" : "miss"}">${text}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button>' : ""}</p></div>`;
+  return `<div class="tune">${step("stand", "서는 곳", line.stand, 1)}${step("arrow", "겨냥", line.arrow, 0.5)}<p aria-live="polite" class="${Math.abs(off) <= 1 ? "" : "miss"}">${text}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button>' : ""}</p></div>`;
 }
 
 const stanceNote = (line) => `<section class="stance"><h2>스탠스 조절</h2><p class="note">레인 그림 위의 −, +로 서는 곳과 겨냥을 옮겨 보세요. 이 패턴에서는 겨냥을 그대로 두고 1보드 옮겨 서면 핀 쪽에서 ${line.perBoard.toFixed(1)}보드쯤 반대로 움직여요. 실제로 쳤을 때 두껍게 맞으면 ${isLeft() ? "오른쪽" : "왼쪽"}으로, 얇게 맞으면 ${handSide()}으로 옮겨 서면 돼요.</p>
@@ -900,7 +900,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z18");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z19");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
