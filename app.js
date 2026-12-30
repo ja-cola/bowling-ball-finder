@@ -299,6 +299,23 @@ function pool(b) {
   return state.balls.filter((o) => o.hasSpec && o.id !== b.id && (!state.simSale || o.status === "판매 중") && (!state.simOther || o.brand !== b.brand));
 }
 
+const JUMP_NAMES = [[/^어떤 공/, "성격"], [/^표면/, "표면"], [/^비슷한/, "비슷한 공"], [/덜 꺾이는/, "덜 꺾이는 공"], [/더 꺾이는/, "더 꺾이는 공"], [/^같은 계열/, "같은 계열"], [/다른 공$/, "같은 회사"], [/^스펙/, "스펙"], [/^어떻게/, "계산"]];
+
+// 긴 화면에서 원하는 곳으로 바로 가는 버튼 줄. 화면에 실제로 있는 제목으로 만든다.
+function addJumps(el) {
+  const heads = [...el.querySelectorAll("section > h2")];
+  const items = heads.map((h, i) => [i, JUMP_NAMES.find(([re]) => re.test(h.textContent))?.[1]]).filter(([, name]) => name);
+  const nav = document.createElement("nav");
+  nav.className = "jump";
+  nav.setAttribute("aria-label", "이 화면에서 바로 가기");
+  nav.innerHTML = items.map(([i, name]) => `<button type="button" data-jump="${i}">${name}</button>`).join("");
+  nav.addEventListener("click", (e) => {
+    const { jump } = e.target.dataset;
+    if (jump) heads[Number(jump)].scrollIntoView({ block: "start" });
+  });
+  el.querySelector(".hero").after(nav);
+}
+
 function renderDetail() {
   const el = $("#detail");
   const b = state.byId.get(currentId());
@@ -371,7 +388,7 @@ function renderDetail() {
       ${b.hook === null ? "" : `<h3>이 공의 꺾임 정도</h3>${sumTable(hookParts(b), "꺾임 정도", b.hook)}<h3>비슷한 공</h3>`}
       <p>두 공의 RG 차이(0.03을 한 단위로), 디퍼렌셜 차이(0.008), 매스바이어스 차이(0.008), 외피 종류, 코어의 대칭 여부, 표면 마감의 거칠기를 하나의 거리로 합쳐요. 거리가 0이면 100%이고 멀어질수록 낮아져요. 사람이 고른 추천이 아니라 같은 공식으로 계산한 결과예요.</p>
       <p>자료는 볼링공 도감(${esc(state.exported)} 기준, ${state.balls.length.toLocaleString("ko-KR")}개)에서 가져왔어요. 스펙이 없는 공은 계산에서 빠져요.</p></section>`;
-  el.scrollTop = 0;
+  addJumps(el);
   if (state.shownId !== b.id) window.scrollTo(0, 0);
   state.shownId = b.id;
 }
@@ -654,7 +671,8 @@ function laneResults() {
     ${oilProfile()}
     <section><h2>이 레인에 맞는 공</h2><p class="note">이 레인에 맞는 강도에 가까운 순서예요. 숫자는 그 강도와의 차이예요.</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>
     ${section("레인이 마르면 바꿀 공", grid(lighter, { hook: plan.target }, true), "몇 게임 치고 나면 오일이 줄어서 공이 일찍 꺾여요. 그때 꺼낼 한 단계 약한 공이에요.")}
-    ${laneMath(plan, line, ball)}`;
+    ${laneMath(plan, line, ball)}
+    <button type="button" class="line-bar" data-act="to-line" aria-label="추천 라인 그림으로 가기"><span>서는 곳<b>${line.stand}</b></span><span>겨냥<b>${line.arrow}</b></span><span>꺾이는 곳<b>${line.breakBoard}</b></span><span>공 세기<b>${plan.target.toFixed(1)}</b></span></button>`;
 }
 
 const allPatterns = () => [...state.presets, ...state.patterns.mine];
@@ -714,7 +732,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z8");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z9");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1033,6 +1051,7 @@ for (const id of ["#q", "#f-brand", "#f-cover", "#f-power", "#f-sort", "#f-spec"
   $(id).addEventListener("input", () => { state.shown = PAGE_SIZE; renderList(); });
 }
 $("#detail").addEventListener("click", (e) => {
+  if (e.target.closest('[data-act="to-line"]')) { $(".lane-view").scrollIntoView({ block: "start" }); return; }
   const patternTool = e.target.closest('[data-pattern-view], [data-pattern-mode], [data-pattern-add], [data-pattern-remove], [data-act="maker-open"]');
   if (patternTool) { onPatternClick(patternTool); return; }
   const pattern = e.target.closest("[data-preset]");
