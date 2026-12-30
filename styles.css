@@ -876,21 +876,9 @@ section:has(> .fold), .fold > summary h2 { scroll-margin-top: 150px; }
 .roll-lab td { font-weight: 700; }
 .roll-lab .note { margin-bottom: 12px; }
 .roll-lab a { color: var(--link); }
-/* 폰 아래 메뉴: 상자 없이 아이콘과 작은 글씨 */
-.tab-icon { display: none; }
+/* 폰 아래 메뉴: 뒤 배경 없이 버튼만 띄운다 */
 @media (max-width: 640px) {
-  .nav { gap: 0; padding: 0 8px env(safe-area-inset-bottom); background: rgba(16, 16, 18, 0.88); border-top: 1px solid rgba(255, 255, 255, 0.09); }
-  .nav a, .nav a[aria-current="page"] { position: relative; flex: 1 1 0; flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; padding: 0; border: 0; border-radius: 0; background: none; color: #98989f; font-size: 12px; font-weight: 600; letter-spacing: -0.01em; }
-  .nav a[aria-current="page"] { color: #fff; }
-  .nav a:active .tab-icon { transform: scale(0.9); }
-  .tab-icon { display: block; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
-  .tab-icon .pip { fill: currentColor; stroke: currentColor; stroke-width: 0.5; }
-  .nav a[aria-current="page"] .fill { fill: currentColor; }
-  .nav a[aria-current="page"] .tab-icon .pip { fill: #101012; stroke: #101012; }
-  .nav a[aria-current="page"] .cut { stroke: #101012; }
-  .nav a #bag-count { position: absolute; top: 6px; left: calc(50% + 7px); display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--action); color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }
-  .nav a #bag-count[data-zero] { display: none; }
-  body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
-  .line-bar { bottom: calc(70px + env(safe-area-inset-bottom)); }
+  .nav { background: none; border-top: 0; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
+  .nav a { pointer-events: auto; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55); }
 }
 .my-card .set-title { display: block; margin: 14px 0 8px; font-size: 14px; font-weight: 600; }
