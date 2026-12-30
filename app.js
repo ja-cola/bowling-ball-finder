@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z62";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z63";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -14,7 +14,6 @@ const PICK_KEY = "bowling-pick";
 const PATTERN_KEY = "bowling-patterns";
 const SEEN_KEY = "bowling-seen";
 const SEEN_MAX = 20;
-const NEW_DAYS = 90;
 const SOLD_IN_KOREA = new Set(["Lord Field", "Swag", "Lane Masters", "Legends"]);
 const BRAND_ORDER = ["Storm", "Roto Grip", "Hammer", "Brunswick", "Motiv", "900 Global", "Ebonite", "Track", "Radical", "DV8", "Columbia 300", "Swag", "Lord Field", "Legends", "Lane Masters"];
 const LOGO_ON_DARK = new Set(["Columbia 300", "Brunswick", "Hammer", "900 Global", "Track", "Radical", "DV8", "Lord Field"]);
@@ -36,19 +35,23 @@ const signed = (n, digits) => {
   return (r > 0 ? "+" : r < 0 ? "−" : "±") + Math.abs(r).toFixed(digits);
 };
 
+// 저장한 기록이 깨져 있으면 그 기록만 비우고 연다
+const stored = (key, empty) => {
+  try { return JSON.parse(localStorage.getItem(key)) ?? empty; } catch { return empty; }
+};
 const state = {
   balls: [], byId: new Map(), tab: "all", shown: PAGE_SIZE,
-  bag: new Set(JSON.parse(localStorage.getItem(BAG_KEY) || "[]")),
-  wish: new Set(JSON.parse(localStorage.getItem(WISH_KEY) || "[]")),
+  bag: new Set(stored(BAG_KEY, [])),
+  wish: new Set(stored(WISH_KEY, [])),
   simSale: true, simOther: false, spare: new Set([10]), open: {},
-  patterns: { hidden: [], added: [], mine: [], detail: false, ...JSON.parse(localStorage.getItem(PATTERN_KEY) || "{}") },
+  patterns: { hidden: [], added: [], mine: [], detail: false, ...stored(PATTERN_KEY, {}) },
   circles: {}, presets: [], patternMode: "", patternQuery: "", draft: null,
   feed: "",
-  seen: JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"),
-  profile: JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}"),
-  lines: JSON.parse(localStorage.getItem(LINES_KEY) || "[]"),
-  pick: { step: "same", base: "", use: "main", oil: "mid", move: "any", brand: "", ...JSON.parse(localStorage.getItem(PICK_KEY) || "{}") },
-  lane: { ...LANE_DEFAULT, ...JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}"), ...JSON.parse(localStorage.getItem(LANE_KEY) || "{}") },
+  seen: stored(SEEN_KEY, []),
+  profile: stored(PROFILE_KEY, {}),
+  lines: stored(LINES_KEY, []),
+  pick: { step: "same", base: "", use: "main", oil: "mid", move: "any", brand: "", ...stored(PICK_KEY, {}) },
+  lane: { ...LANE_DEFAULT, ...stored(PROFILE_KEY, {}), ...stored(LANE_KEY, {}) },
 };
 
 const isPolished = (finish) => /polish|compound|gloss|ポリッシュ|コンパウンド/i.test(finish ?? "");
@@ -207,12 +210,10 @@ function filtered() {
   const inPower = (b) => !power || b.tier === power;
   state.guess = false;
   if (inBag) return state.balls.filter((b) => (state.shared || state.bag).has(b.id));
-  const from = dayText(-NEW_DAYS);
-  const inFeed = (b) => state.feed !== "new" || b.released >= from;
   const source = LISTS[state.feed] ? LISTS[state.feed]().map((id) => state.byId.get(id)).filter(Boolean) : state.balls;
   const found = searchBalls(source, text);
   state.guess = found.guess;
-  const rows = found.rows.filter((b) => inFeed(b) &&
+  const rows = found.rows.filter((b) =>
     (!spec || b.hasSpec) && (!sale || b.status === "판매 중") && (!recent || b.recent || LISTS[state.feed] || text) &&
     (!brand || b.brand === brand) && (!cover || b.cover === cover) && inPower(b));
   if ((LISTS[state.feed] || found.guess) && !sort) return rows;
@@ -411,7 +412,7 @@ function card(b, base, showHook = false) {
     </span>
     ${score === null ? "" : `<span class="score" title="스펙이 비슷한 정도">${score}<small>%</small></span>`}
     ${fit === null ? "" : `<span class="score" title="조건에 맞는 정도">${fit}<small>점</small></span>`}
-    ${shift === null ? "" : `<span class="score" title="HOOK 점수 차이"><small>HOOK</small> ${signed(shift, 1)}</span>`}
+    ${shift === null ? "" : `<span class="score" title="HOOK 점수 차이"><small>HOOK</small> ${base.rg === undefined && Math.abs(shift) < 0.15 ? "딱 맞음" : signed(shift, 1)}</span>`}
   </a>`;
 }
 
@@ -844,8 +845,16 @@ const bagBalls = () => [...state.bag].map((id) => state.byId.get(id)).filter((b)
 
 const BRAND_KO = { Storm: "스톰", "Roto Grip": "로토그립", "900 Global": "900글로벌 구백글로벌", Brunswick: "브런스윅 브런즈윅", Hammer: "해머 햄머", Ebonite: "에보나이트", Track: "트랙", "Columbia 300": "콜롬비아 컬럼비아", Radical: "래디컬 레디컬", DV8: "디비에잇", Motiv: "모티브", Swag: "스웩 스웨그", "Lord Field": "로드필드", "Lane Masters": "레인마스터", Legends: "레전드" };
 // 소리가 같은 표기를 하나로 모은다: 컨샙과 컨셉(ㅐ, ㅔ), 콘셉트와 컨셉
-const sameSound = (s) => s.normalize("NFD").replaceAll("\u1162", "\u1166").replaceAll("\u1164", "\u1168").normalize("NFC").replaceAll("콘", "컨").replaceAll("컨셉트", "컨셉").replace(/젝칼|제칼/g, "자칼").replaceAll("인펄스", "임펄스");
-const compact = (s) => sameSound(s.toLowerCase().replaceAll("!q", "iq").replace(/(^|\s)q(?=\s|$)/g, "$1iq").replace(/[^a-z0-9가-힣]/g, "").replaceAll("아이큐", "iq").replaceAll("쓰리디", "3d").replaceAll("옵셋", "오프셋"));
+// 소리가 비슷한 글자는 같은 글자로 본다. ㅐ=ㅔ, ㅒ=ㅖ, 된소리=예사소리
+const PLAIN = { "\u1101": "\u1100", "\u1104": "\u1103", "\u1108": "\u1107", "\u110a": "\u1109", "\u110d": "\u110c", "\u1162": "\u1166", "\u1164": "\u1168" };
+const sameSound = (s) => s.normalize("NFD").replace(/[\u1101\u1104\u1108\u110a\u110d\u1162\u1164]/g, (c) => PLAIN[c]).normalize("NFC").replaceAll("쉬", "시");
+// 같은 말을 다르게 적는 이름. 한글끼리는 앞의 표기로, 영문이 있으면 영문으로 모은다
+const SPELLINGS = ["맬리 밀리", "섀도우 쉐도우 새도우 쉐도", "파라곤 패러곤", "피봇 피벗", "씨어럼 시오럼 씨오렘", "신디시스 신서시스 신세시스", "컬리전 콜리전 컬리젼 콜리젼", "컨셉 콘셉트 컨셉트 콘셉", "발칸 벌컨 불칸", "알러트 얼러트 얼럿 알럿", "스트레이터지 스트래티지 스트레티지 스테레이터지", "서펀트 서펜트", "하이프드 하이프트", "하즈맷 해즈맷", "리코챗 리코셰 리코쉐", "크리테리온 크라이테리온", "인버스 인벌스", "앰프드 앰프트", "턴트 톤트", "토르피도 토피도 토페도", "다웃 다우트", "커스 컬스", "리미츠 리밋츠", "와일드 와이들", "벡스드 벡스트", "자칼 젝칼 제칼", "임펄스 인펄스", "쓰리디 3d", "오프셋 옵셋", "아이큐 iq", "엑스 x", "티샤크 t샤크", "엘티 lt", "레드홀릭 레드어홀릭", "컨 콘"].map((row) => row.split(" ").map(sameSound));
+const compact = (s) => {
+  let out = sameSound(s.toLowerCase().replaceAll("!q", "iq").replace(/(^|\s)q(?=\s|$)/g, "$1iq").replace(/[^a-z0-9가-힣]/g, ""));
+  for (const [first, ...rest] of SPELLINGS) for (const other of rest) out = /[가-힣]/.test(other) ? out.replaceAll(other, first) : out.replaceAll(first, other);
+  return out;
+};
 
 // 한글은 자모로 풀어서 두 글자씩 묶는다. '머시'와 '머씨'처럼 한 획 다른 이름도 가깝게 잡힌다.
 function pairs(s) {
@@ -1226,6 +1235,14 @@ $("#detail").addEventListener("input", (e) => {
 // 제목만 남기고 접어 둔다. 바로 가기로 오면 glideTo가 펼친다
 const fold = (key, html) => html.replace(/<section([^>]*)><h2>(.*?)<\/h2>/, `<section$1><details class="fold" data-keep="${key}"${state.open[key] ? " open" : ""}><summary><h2>$2</h2></summary>`).replace(/<\/section>\s*$/, "</details></section>");
 
+// 가방의 공마다 이 레인에서 어디 서고 어디 보는지. 누르면 그 공으로 바꾼다
+function bagLines(plan, ball) {
+  const mine = bagBalls().slice(0, 8);
+  if (!mine.length) return "";
+  const line = (b) => { const l = lineToUse(plan, b); return l.noPocket ? "맞는 라인 없음" : `스탠스 ${l.stand}, 에임스팟 ${l.arrow}`; };
+  return `<div class="bag-lines" role="group" aria-label="내 볼링공별 라인">${mine.map((b) => `<button type="button" data-quick="${esc(b.label)}" aria-pressed="${b === ball}">${thumb(b)}<span><strong>${esc(b.name)}</strong><small>${line(b)}</small></span></button>`).join("")}</div>`;
+}
+
 function laneResults() {
   const plan = lanePlan(state.lane);
   const candidates = state.balls.filter((b) => b.hasSpec && b.cover !== "폴리에스터" && (!state.lane.sale || b.status === "판매 중"));
@@ -1247,6 +1264,7 @@ function laneResults() {
     : line.delta < -0.8 ? `이 레인에서 치기엔 약한 공이에요(맞는 점수보다 HOOK ${signed(line.delta, 1)}). 바깥쪽에서 곧게 치는 라인이에요.`
     : `이 레인에 잘 맞는 세기예요(맞는 점수와 차이 ${signed(line.delta, 1)}).`;
   return `
+    ${bagLines(plan, ball)}
     <div class="lane-view">${laneDiagram(plan, line)}<div class="lane-side">
     <h2>${ball ? esc(ball.name) + "로 칠 때" : "이 패턴의 기본 라인"}</h2>
     ${ball ? "" : `<p class="note">공을 안 골라서, 이 레인에 맞는 세기의 공으로 계산했어요.</p>`}
@@ -1326,7 +1344,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z62");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z63");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1622,8 +1640,8 @@ function spareResult() {
   return `<dl class="specs line"><div><dd>${line.stand}</dd><dt>스탠스(보드)</dt></div><div><dd>${line.arrow}</dd><dt>에임스팟(보드)</dt></div><div><dd>${line.target.toFixed(1)}</dd><dt>핀 쪽 도착(보드)</dt></div></dl>
     <p class="verdict">${line.tip}</p>
     <p class="note">${isLeft() ? "왼손" : "오른손"} 기준이고 보드는 ${handSide()}부터 세요. 스페어 공으로 곧게 칠 때예요. 훅이 걸리면 그만큼 더 옮기세요.</p>
-    <figure class="lane-fig"><button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button><svg class="lane-svg" data-speed="${speed}" data-rpm="${rpm}" viewBox="0 ${top - DECK} 180 ${LANE_LEN + 18 + DECK}" role="img" aria-label="남은 핀 ${[...state.spare].join(", ")}번을 잡는 길">
-      <rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/>${laneBoards()}${laneArrows()}${lanePins(state.spare)}<path class="lane-path" d="${path}"/>${ROLL_PARTS}</svg></figure>`;
+    <figure class="lane-fig"><button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button><svg class="lane-svg" data-speed="${speed}" data-rpm="${rpm}" viewBox="${-GUTTER} ${top - DECK} ${156 + GUTTER * 2} ${LANE_LEN + 18 + DECK}" role="img" aria-label="남은 핀 ${[...state.spare].join(", ")}번을 잡는 길">
+      ${laneGutters()}<rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/>${laneBoards()}${laneArrows()}${lanePins(state.spare)}<path class="lane-path" d="${path}"/>${ROLL_PARTS}</svg></figure>`;
 }
 
 const SPARES = [[10], [7], [6, 10], [4, 7], [3, 6, 10], [2, 4, 5], [5], [7, 10]];
@@ -1849,6 +1867,14 @@ $("#detail").addEventListener("click", (e) => {
     state.lane.ball = tryLane.dataset.pickLane;
     localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
     location.hash = "lane";
+    return;
+  }
+  const quick = e.target.closest("[data-quick]");
+  if (quick) {
+    const row = quick.parentElement.scrollLeft;
+    $("#lane-ball").value = quick.dataset.quick;
+    $("#lane-ball").dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector(".bag-lines").scrollLeft = row;
     return;
   }
   const tune = e.target.closest("[data-tune]");
