@@ -585,7 +585,8 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
 .oil-profile .key { display: inline-block; width: 14px; height: 14px; margin: 0 4px 0 8px; border-radius: 4px; vertical-align: -2px; }
 .ball.cut { position: relative; display: inline-block; overflow: hidden; background: none; }
 .ball.cut img { position: absolute; max-width: none; height: auto; }
-.lane-pin { fill: #fff; stroke: #1d1d1f; stroke-width: 0.8; }
+.lane-pin { fill: #fff; stroke: #1d1d1f; stroke-width: 0.7; }
+.lane-pin-band { stroke: #d70015; stroke-width: 0.8; }
 .method h3 { margin: 22px 0 6px; font-size: 18px; }
 .sum { margin: 0; max-width: 620px; }
 .sum div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
