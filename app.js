@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z40";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z41";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -111,7 +111,7 @@ function physicsMath(line, plan) {
   return `<h3>추천 라인</h3><p class="note">패턴의 로드 표로 보드마다 마찰을 정하고, 공이 미끄러지다 구르는 움직임을 0.004초마다 계산했어요. 서는 자리와 겨냥을 바꿔 가며 굴려 보고, 겨냥이 1보드쯤 빗나가도 스트라이크가 가장 잘 나오는 라인을 골랐어요. 31의 법칙에 가까운 라인을 더 좋게 보고, 비슷하게 좋은 라인이 여럿이면 그 가운데를 골라요.</p>
     <dl class="sum">${row("파울 라인에서 공 놓는 곳", `${line.lay}번`)}${row(`15피트에서 겨냥(출발각 ${launch.toFixed(1)}도)`, `${line.arrow}번`)}${row(`오일을 벗어나는 곳(31의 법칙으로는 ${plan.board}번)`, `${line.exit.toFixed(1)}번`)}${row(`가장 바깥으로 가는 곳, ${Math.round(line.breakFt)}피트`, `${line.breakBoard}번`)}${row("곧게 갔을 때보다 꺾인 양", `${line.hook.toFixed(1)}보드`)}${row(`핀에 맞는 곳(입사각 ${line.angle.toFixed(1)}도)`, `${line.hit.toFixed(1)}번`)}
       <div class="total"><dt>서는 곳: 공 놓는 곳 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 드리프트 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
-    <p class="note">USBC 로봇이 하우스 패턴에서 던진 결과와 비교하면 꺾인 양은 12.2보드에 11.5보드, 입사각은 4.26도에 4.11도로 나와요. 평평한 패턴 17가지에서는 평균 2.6보드 차이가 났어요. 레인 재질, 앞사람이 지나간 자리, 지공은 넣지 못했으니 출발점으로 쓰세요.</p>
+    <p class="note">USBC 로봇이 하우스 패턴에서 던진 결과와 비교하면 꺾인 양은 12.2보드에 11.5보드, 입사각은 4.26도에 4.11도로 나와요. 평평한 패턴 17가지에서는 평균 2.6보드 차이가 났어요. 레인 재질, 앞사람이 지나간 자리, 지공은 넣지 못했으니 쳐 보면서 맞추세요.</p>
     <ul class="papers">${PAPERS.map(([name, url]) => `<li><a href="${url}" target="_blank" rel="noopener">${name}</a></li>`).join("")}</ul>`;
 }
 
@@ -126,7 +126,7 @@ function laneMath(plan, line, ball) {
       ${moved ? `<div><dt>오일 경계 ${line.wall}번 쪽으로 옮김</dt><dd>${line.breakBoard}번</dd></div>` : ""}
       <div><dt>겨냥할 곳: 꺾이는 곳 + 5, ${ball ? "공의 세기" : "내 투구"}로 ${signed(aim, 1)}</dt><dd>${line.arrow}번</dd></div>
       <div class="total"><dt>서는 곳: 파울 라인의 공 위치 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 드리프트 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
-    <p class="note">로드 표가 없는 패턴이라 31의 법칙과 경험 법칙으로만 잡았어요. 실제는 달라질 수 있으니 출발점으로 쓰세요.</p>`}</section>`;
+    <p class="note">로드 표가 없는 패턴이라 31의 법칙과 경험 법칙으로만 잡았어요. 실제와 다를 수 있으니 쳐 보면서 맞추세요.</p>`}</section>`;
 }
 
 function coverGap(a, b) {
@@ -246,6 +246,36 @@ document.addEventListener("error", (e) => {
   e.target.src = full;
 }, true);
 
+// 날짜가 1일이면 몇 월인지만 알려진 공이다
+const saleText = (b) => {
+  if (b.status !== "출시 예정") return b.status === "판매 중" ? "판매 중" : "";
+  const [, month, day] = b.released.split("-").map(Number);
+  return `${month}월${day > 1 ? ` ${day}일` : ""} 출시 예정`;
+};
+// 도감의 자료 메모를 읽는 사람 말로 바꾼다
+const MEMO_WORDS = [
+  [/^USBC 승인일은 USBC 검색 API 값.*/, ""],
+  [/^출시일·스펙 자료 없음 \(USBC 승인 목록에만 있음\)/, "USBC 승인 목록에만 나오는 공이라 출시일과 스펙을 아직 몰라요."],
+  [/^외피는 공 이름으로 추정/, "외피는 공 이름을 보고 짐작했어요."],
+  [/^RG·디퍼렌셜 자료 없음\(스페어·폴리에스터\)/, "스페어용 플라스틱 공이라 RG와 디퍼렌셜 자료가 없어요."],
+  [/^로드필드 쇼핑몰 상품 자료, 품절 상품\. 출시일은 적혀 있지 않음\.?/, "로드필드 쇼핑몰에 나왔던 공이에요. 지금은 품절이고 출시일은 안 적혀 있어요."],
+  [/제조사 표시가 없어 판매처인 로드필드로 적음\.?/, "제조사가 안 적혀 있어서 파는 곳인 로드필드로 적었어요."],
+  [/디퍼렌셜 ([\d.]+)[은는] 상품 사진 표기 그대로이며 USBC 기준\(([\d.]+)\)을 넘음\.?/, "디퍼렌셜은 상품 사진에 적힌 값($1)인데 USBC 기준($2)보다 높아요."],
+  [/^(?:(Brunswick|Storm) )?일본 총판\([^)]*\) 자료, 15파운드\. 출시 월만 공개\(1일로 적음\)/, (_, maker) => `${maker ? `${maker} ` : ""}일본 총판 자료예요. 출시일은 몇 월인지만 나와 있어요.`],
+  [/^(출시일 미확인\. )?색상 변형: 스펙은 "([^"]+)" 기준(?: \(USBC 승인 목록\))?/, (_, unknown, name) => `${name}${josa(name.replace(/\)$/, ""), "과", "와")} 색만 다른 공이라 스펙을 똑같이 적었어요.${unknown ? " 출시일은 아직 몰라요." : ""}`],
+  [/^스펙은 로드필드 상품 사진 기준\(15파운드\)\.?/, "스펙은 로드필드 상품 사진에 적힌 15파운드 값이에요."],
+  [/^13파운드 이하 전용/, "13파운드 이하로만 나와요."],
+  [/^(?:(Brunswick|Storm) )?일본 총판\([^)]*\) 자료, 15파운드\. 페이지 공개 월 기준\(1일로 적음\)\.?( 일본 판매 색상)?/, (_, maker, japan) => `${maker ? `${maker} ` : ""}일본 총판 자료예요.${japan ? " 일본에서 파는 색이에요." : ""} 출시일은 몇 월인지만 나와 있어요.`],
+  [/^출시일 미확인 \(USBC 승인일 기준 2020년 이후\)/, "출시일은 아직 몰라요. USBC 승인은 2020년 이후에 받았어요."],
+  [/^국내 판매 공\(스톰 국내 수입사 진승 스토어, [^)]*\)\. 커버·코어·마감은 진승 제품 페이지\. RG·디퍼렌셜은 같은 계열 "([^"]+)" 값\..*/, "진승 스토어에서 파는 공이에요. RG와 디퍼렌셜은 같은 계열인 $1 값을 적었고, 출시일은 정확하지 않을 수 있어요."],
+  [/^국내 출시 공\(브런스윅 코리아, 수입사 라운드에이치\)\..*/, "브런스윅 코리아가 한국에 내놓은 공이에요. 출시일과 스펙은 수입사 공지에 적힌 15파운드 값이에요."],
+  [/^해외 한정/, "해외에서만 파는 공이에요."],
+  [/^(\d{4})년 (\d+)월 출시 예정.*/, "$1년 $2월에 나올 예정이에요."],
+  [/커버스톡 자료 없음/, "커버스톡은 아직 몰라요."],
+  [/스펙 자료 없음\.?/, "스펙 자료가 없어요."],
+];
+const memoText = (memo) => memo.split(" / ").map((part) => MEMO_WORDS.reduce((text, [from, to]) => text.replace(from, to), part)).filter(Boolean).join(" ");
+
 const specLine = (b) => [b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : "스펙 자료 없음"].filter(Boolean).join(", ");
 
 const hasProfile = () => Number(state.profile.speed) > 0 && Number(state.profile.rpm) > 0;
@@ -264,7 +294,7 @@ function filterChips() {
     + (state.tab === "bag" ? "" : group("조건", check("#f-sale", "판매 중만") + check("#f-spec", "스펙 있는 공만") + check("#f-recent", "2020년 이후")));
 }
 
-const ROLES = [["하이", "오일이 많은 레인에서 쓰는 강한 공"], ["미드", "제일 자주 쓰는 중간 강도 공"], ["엔트리", "레인이 말랐을 때 꺼내는 약한 공"], ["스페어", "핀이 남았을 때 곧게 치는 공"]];
+const ROLES = [["하이", "오일이 많은 레인에서 쓰는 강한 공"], ["미드", "제일 자주 쓰는 중간 세기 공"], ["엔트리", "레인이 말랐을 때 꺼내는 약한 공"], ["스페어", "핀이 남았을 때 곧게 치는 공"]];
 
 const ballsOf = (ids) => ids.map((id) => state.byId.get(id)).filter(Boolean);
 const myPart = (id, title, body, empty) => `<section class="my-part" id="${id}"><h2>${title}</h2>${body || `<p class="note">${empty}</p>`}</section>`;
@@ -336,7 +366,7 @@ function renderList() {
       <strong>${esc(b.name)}</strong>
       <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${(state.tab !== "bag" || state.shared) && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
       <span class="spec">${[b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : "", b.hook !== null ? `HOOK ${b.hook.toFixed(1)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
-      ${b.status === "판매 중" ? '<em class="sale">판매 중</em>' : ""}
+      ${saleText(b) ? `<em class="sale${b.status === "출시 예정" ? " soon" : ""}">${saleText(b)}</em>` : ""}
     </a></li>`).join("");
   $("#feeds").hidden = state.tab === "bag";
   for (const btn of $("#feeds").children) btn.setAttribute("aria-pressed", btn.dataset.feed === state.feed);
@@ -355,10 +385,10 @@ function card(b, base, showHook = false) {
     ${thumb(b)}
     <span class="card-text">
       <strong>${esc(b.name)}</strong>
-      <span>${esc([b.brand, b.year, b.status === "판매 중" ? "판매 중" : ""].filter(Boolean).join(", "))}</span>
+      <span>${esc([b.brand, b.year, saleText(b)].filter(Boolean).join(", "))}</span>
       <span class="why">${esc(base && base.rg !== undefined ? reason(base, b) : specLine(b))}</span>
     </span>
-    ${score === null ? "" : `<span class="score" title="스펙이 가까운 정도">${score}<small>%</small></span>`}
+    ${score === null ? "" : `<span class="score" title="스펙이 비슷한 정도">${score}<small>%</small></span>`}
     ${fit === null ? "" : `<span class="score" title="조건에 맞는 정도">${fit}<small>점</small></span>`}
     ${shift === null ? "" : `<span class="score" title="HOOK 점수 차이"><small>HOOK</small> ${signed(shift, 1)}</span>`}
   </a>`;
@@ -369,14 +399,14 @@ const grid = (items, base, showHook = false) => items.length ? `<div class="grid
 
 function traits(b) {
   const out = [];
-  const lane = { 솔리드: "오일이 많은 레인에서 일찍 레인을 잡는 커버", 펄: "앞에서 미끄러지고 뒤에서 반응하는 커버. 오일이 중간이거나 적은 레인", 하이브리드: "솔리드와 펄의 중간 성격", 우레탄: "일찍 구르고 완만하게 움직이는 커버. 짧은 패턴이나 컨트롤용", 폴리에스터: "거의 꺾이지 않는 커버. 스페어용" }[b.cover];
+  const lane = { 솔리드: "오일이 많아도 레인을 일찍 잡아요", 펄: "앞에서는 쭉 밀리다가 뒤에서 꺾여요. 오일이 보통이거나 적을 때 좋아요", 하이브리드: "솔리드와 펄의 중간이에요", 우레탄: "일찍 구르고 완만하게 휘어요. 짧은 패턴이나 컨트롤할 때 좋아요", 폴리에스터: "거의 안 꺾여요. 스페어 잡을 때 써요" }[b.cover];
   if (lane) out.push(["외피", `${b.cover}. ${lane}`]);
   if (b.hasSpec) {
     out.push(["RG", `${b.rg.toFixed(3)}. ${b.rg < 2.5 ? "낮은 편이라 일찍 구르기 시작해요" : b.rg <= 2.55 ? "중간 정도예요" : "높은 편이라 길게 가다가 늦게 굴러요"}`]);
-    out.push(["디퍼렌셜", `${b.diff.toFixed(3)}. ${b.diff < 0.035 ? "낮아서 움직임이 완만하고 예측하기 쉬워요" : b.diff <= 0.05 ? "중간 정도예요" : "높아서 꺾이는 폭이 커요"}`]);
+    out.push(["디퍼렌셜", `${b.diff.toFixed(3)}. ${b.diff < 0.035 ? "낮아서 완만하게 휘고 다루기 쉬워요" : b.diff <= 0.05 ? "중간 정도예요" : "높아서 크게 꺾여요"}`]);
   }
-  if (b.coreType === "비대칭") out.push(["코어", `비대칭${b.mb !== null ? ` (매스바이어스 ${b.mb.toFixed(3)})` : ""}. 꺾이는 지점이 더 뚜렷한 편이에요`]);
-  else if (b.coreType === "대칭") out.push(["코어", "대칭. 움직임이 고르고 다루기 쉬운 편이에요"]);
+  if (b.coreType === "비대칭") out.push(["코어", `비대칭${b.mb !== null ? ` (매스바이어스 ${b.mb.toFixed(3)})` : ""}. 꺾일 때 확 꺾이는 편이에요`]);
+  else if (b.coreType === "대칭") out.push(["코어", "대칭. 고르게 휘어서 다루기 쉬워요"]);
   if (b.lane) out.push(["제조사 권장 레인", b.lane]);
   return out;
 }
@@ -386,9 +416,9 @@ function bagCompare(b) {
   if (!owned.length || !b.hasSpec) return "";
   const ranked = owned.map((o) => ({ o, s: similarity(b, o) })).sort((x, y) => y.s - x.s);
   const top = ranked[0];
-  const verdict = top.s >= 80 ? `가진 공 중 ${esc(top.o.name)}와 스펙이 거의 같아요. 역할이 겹칠 수 있어요.`
+  const verdict = top.s >= 80 ? `가진 공 중 ${esc(top.o.name)}와 스펙이 거의 같아요. 쓰임새가 겹칠 수 있어요.`
     : top.s >= 40 ? `가진 공 중 ${esc(top.o.name)}와 가장 가깝지만 차이가 있어요.`
-    : "가진 공들과 스펙이 달라 다른 역할을 맡을 수 있어요.";
+    : "가진 공들과 스펙이 달라서 쓰임새가 안 겹쳐요.";
   return section("My Bowling Bag과 비교", `<p class="verdict">${verdict}</p>${grid(ranked.slice(0, 4).map((r) => r.o), b)}`);
 }
 
@@ -443,9 +473,9 @@ function renderDetail() {
       <label><input type="checkbox" id="sim-sale"${state.simSale ? " checked" : ""}> 판매 중만</label>
       <label><input type="checkbox" id="sim-other"${state.simOther ? " checked" : ""}> 다른 브랜드만</label></div>`;
     body += bagCompare(b);
-    body += `<section><h2>비슷한 공</h2><p class="note">스펙이 가까운 순서예요. 숫자는 얼마나 가까운지이고, 구질까지 같다는 뜻은 아니에요.</p>${chips}${grid(similar, b) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>`;
-    body += fold("less", section("조금 덜 꺾이는 공", grid(shifted(-1), b, true), "한 단계쯤 덜 꺾이면서 나머지는 비슷한 공이에요."));
-    body += fold("more", section("조금 더 꺾이는 공", grid(shifted(1), b, true), "한 단계쯤 더 꺾이면서 나머지는 비슷한 공이에요."));
+    body += `<section><h2>비슷한 공</h2><p class="note">숫자가 클수록 스펙이 비슷해요. 그래도 실제 구질은 다를 수 있어요.</p>${chips}${grid(similar, b) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>`;
+    body += fold("less", section("조금 덜 꺾이는 공", grid(shifted(-1), b, true), "스펙은 비슷한데 한 단계쯤 덜 꺾이는 공이에요."));
+    body += fold("more", section("조금 더 꺾이는 공", grid(shifted(1), b, true), "스펙은 비슷한데 한 단계쯤 더 꺾이는 공이에요."));
   } else {
     body += `<section><h2>비슷한 공</h2><p class="note">이 공은 RG와 디퍼렌셜 자료가 없어 비슷한 공을 계산할 수 없어요.</p></section>`;
   }
@@ -463,7 +493,7 @@ function renderDetail() {
         <p class="brand">${esc([b.brand, b.year].filter(Boolean).join(", "))}</p>
         <h1>${esc(b.name)}</h1>
         ${b.ko ? `<p class="ko">${esc(b.ko)}</p>` : ""}
-        <p class="status" data-status="${esc(b.status)}">${esc(!b.status || b.status === "미확인" ? "판매 여부 미확인" : b.status)}</p>
+        <p class="status" data-status="${esc(b.status)}">${esc(!b.status || b.status === "미확인" ? "판매 여부는 아직 몰라요" : saleText(b) || b.status)}</p>
         <ol class="callouts">
           <li><b>외피</b><strong>${esc(b.cover || "미확인")}</strong><span>${esc([b.coverstock, b.finish].filter(Boolean).join(", "))}</span></li>
           <li><b>코어</b><strong>${esc(b.core || (b.coreType && b.coreType !== "제조사 미표기" ? b.coreType : "이름 미확인"))}</strong><span>${esc(b.core && b.coreType && b.coreType !== "제조사 미표기" ? b.coreType : "")}</span>${b.coreImg ? `<img class="core-img" src="${esc(b.coreImg)}" alt="${esc(b.core)} 코어 모양" loading="lazy" referrerpolicy="no-referrer">` : `<a class="core-link" href="https://www.google.com/search?udm=2&q=${encodeURIComponent(`${b.brand} ${b.name} core`)}" target="_blank" rel="noopener">코어 그림이 아직 없어요. 구글에서 보기</a>`}</li>
@@ -483,15 +513,15 @@ function renderDetail() {
     <section><h2>어떤 공이냐면</h2>
       ${b.hook === null ? "" : `<div class="meter" role="img" aria-label="HOOK 점수 10 중 ${b.hook.toFixed(1)}"><span>덜 휨</span><div class="track"><i style="inset-inline-start:${((b.hook - 1) / 9 * 100).toFixed(1)}%"></i></div><span>많이 휨</span></div><p class="verdict">HOOK ${b.hook.toFixed(1)} / 10</p><p class="note">${HOOK_NOTE} 구속이나 회전수, 지공에 따라 달라져요.</p>`}
       <dl class="traits">${traits(b).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
-      ${b.memo ? `<p class="note">${esc(b.memo)}</p>` : ""}
+      ${b.memo ? `<p class="note">${esc(memoText(b.memo))}</p>` : ""}
     </section>
     ${body}
     ${fold("surface", surfaceGuide(b))}
     ${fold("facts", `<section><h2>스펙</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       <p class="note">RG와 디퍼렌셜은 15파운드 기준이에요. 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.</p></section>`)}
     <section class="method"><h2>어떻게 계산했나요</h2>
-      ${b.hook === null ? "" : `<h3>이 공의 HOOK 점수</h3><p class="note">회사가 권장 레인을 밝힌 공 ${LANE_CHECKED}개와 견주면 상관이 0.72예요(1이면 똑같이 맞는 것). 대체로 맞지만 어긋나는 공도 있어요. 권장 레인을 밝힌 공은 회사 판단을 절반 섞었어요.</p>${sumTable(hookParts(b), "HOOK 점수", b.hook)}<h3>비슷한 공</h3>`}
-      <p>두 공의 RG 차이(0.03을 한 단위로), 디퍼렌셜 차이(0.008), 매스바이어스 차이(0.008), 외피 종류, 코어의 대칭 여부, 표면 마감의 거칠기를 하나의 거리로 합쳐요. 거리가 0이면 100%이고 멀어질수록 낮아져요. 사람이 고른 추천이 아니라 같은 공식으로 계산한 결과예요.</p>
+      ${b.hook === null ? "" : `<h3>이 공의 HOOK 점수</h3><p class="note">회사가 권장 레인을 밝힌 공 ${LANE_CHECKED}개로 맞춰 보니 0.72만큼 맞았어요(1이면 똑같은 것). 대체로 맞지만 다르게 나오는 공도 있어서, 그 공들은 회사 말을 절반 반영했어요.</p>${sumTable(hookParts(b), "HOOK 점수", b.hook)}<h3>비슷한 공</h3>`}
+      <p>두 공의 RG 차이(0.03을 한 단위로), 디퍼렌셜 차이(0.008), 매스바이어스 차이(0.008), 외피 종류, 코어의 대칭 여부, 표면 마감의 거칠기를 모두 합쳐서 얼마나 다른지 계산해요. 다른 점이 없으면 100%이고, 많이 다를수록 낮아져요. 사람이 고른 게 아니라 모든 공을 같은 공식으로 계산했어요.</p>
       <p>자료는 볼링공 도감(${esc(state.exported)} 기준, ${state.balls.length.toLocaleString("ko-KR")}개)에서 가져왔어요. 스펙이 없는 공은 계산에서 빠져요.</p></section>`;
   addJumps(el);
   if (state.shownId !== b.id) window.scrollTo(0, 0);
@@ -580,7 +610,7 @@ function rollCompare(plan, ball, line) {
     <div class="roll-cards">${spot.map(cell).join("")}</div></div></section>`;
 }
 
-const stanceNote = (line) => `<section class="stance"><h2>스탠스 조절</h2><p class="note">레인 그림 위의 −, +로 서는 곳과 겨냥을 옮겨 보세요. 서는 곳은 출발할 때 ${isLeft() ? "오른발" : "왼발"} 안쪽을 두는 보드 번호예요. 이 패턴에서는 겨냥을 그대로 두고 1보드 안쪽으로 옮겨 서면 ${line.perBoard === null ? "공이 거터로 갈 수 있어요" : Math.abs(line.perBoard) < 0.3 ? "핀 쪽에서는 거의 같은 곳으로 와요. 오일이 받쳐 주는 자리예요" : `핀 쪽에서 ${Math.abs(line.perBoard).toFixed(1)}보드쯤 ${line.perBoard < 0 ? "바깥" : "안"}쪽으로 가요`}. 실제로 쳤을 때 두껍게 맞으면 ${isLeft() ? "오른쪽" : "왼쪽"}으로, 얇게 맞으면 ${handSide()}으로 옮겨 서면 돼요.</p>
+const stanceNote = (line) => `<section class="stance"><h2>스탠스 조절</h2><p class="note">레인 그림 위의 −, +로 서는 곳과 겨냥을 옮겨 보세요. 서는 곳은 출발할 때 ${isLeft() ? "오른발" : "왼발"} 안쪽을 두는 보드 번호예요. 이 패턴에서는 겨냥을 그대로 두고 1보드 안쪽으로 옮겨 서면 ${line.perBoard === null ? "공이 거터로 갈 수 있어요" : Math.abs(line.perBoard) < 0.3 ? "핀 쪽에서는 거의 같은 곳으로 와요. 조금 빗나가도 괜찮은 자리예요" : `핀 쪽에서 ${Math.abs(line.perBoard).toFixed(1)}보드쯤 ${line.perBoard < 0 ? "바깥" : "안"}쪽으로 가요`}. 실제로 쳤을 때 두껍게 맞으면 ${isLeft() ? "오른쪽" : "왼쪽"}으로, 얇게 맞으면 ${handSide()}으로 옮겨 서면 돼요.</p>
   <div class="hand walk" role="group" aria-label="걸어 들어가는 방향">${[["angle", "드리프트(다운)"], ["straight", "일자 스텝"]].map(([k, t]) => `<button type="button" data-walk="${k}" aria-pressed="${(k === "straight") === !walkDrift()}">${t}</button>`).join("")}</div>
     <p class="note walk-note">드리프트는 겨냥 쪽으로 비스듬히 걸어서 발이 옆으로 옮겨지는 거예요. 출발한 보드와 멈춘 보드가 거의 같으면 일자 스텝을 고르세요. 발을 교차하는 크로스 스텝도 멈춘 보드로 고르면 돼요.</p>
   <label class="gap">퍼스널 넘버<input id="me-gap" type="number" inputmode="decimal" min="2" max="14" step="0.5" value="${footGap()}"><small>공 놓을 때 발에서 공까지의 보드 칸 수예요. 이만큼 더해서 서는 곳을 알려 드려요. 공 놓는 자세로 멈춰서 ${isLeft() ? "오른발" : "왼발"} 안쪽부터 공 든 손까지 보드가 몇 칸인지 세 보세요. 보통 남자 7~8, 여자 5~6이고, 모르면 7로 두세요. 드리프트로 옮겨지는 칸은 따로 계산하니 빼고 적으세요.</small></label></section>`;
@@ -784,7 +814,7 @@ const bagBalls = () => [...state.bag].map((id) => state.byId.get(id)).filter((b)
 
 const BRAND_KO = { Storm: "스톰", "Roto Grip": "로토그립", "900 Global": "900글로벌 구백글로벌", Brunswick: "브런스윅 브런즈윅", Hammer: "해머 햄머", Ebonite: "에보나이트", Track: "트랙", "Columbia 300": "콜롬비아 컬럼비아", Radical: "래디컬 레디컬", DV8: "디비에잇", Motiv: "모티브", Swag: "스웩 스웨그", "Lord Field": "로드필드", "Lane Masters": "레인마스터", Legends: "레전드" };
 // 소리가 같은 표기를 하나로 모은다: 컨샙과 컨셉(ㅐ, ㅔ), 콘셉트와 컨셉
-const sameSound = (s) => s.normalize("NFD").replaceAll("\u1162", "\u1166").replaceAll("\u1164", "\u1168").normalize("NFC").replaceAll("콘", "컨").replaceAll("컨셉트", "컨셉");
+const sameSound = (s) => s.normalize("NFD").replaceAll("\u1162", "\u1166").replaceAll("\u1164", "\u1168").normalize("NFC").replaceAll("콘", "컨").replaceAll("컨셉트", "컨셉").replace(/젝칼|제칼/g, "자칼").replaceAll("인펄스", "임펄스");
 const compact = (s) => sameSound(s.toLowerCase().replaceAll("!q", "iq").replace(/[^a-z0-9가-힣]/g, ""));
 
 // 한글은 자모로 풀어서 두 글자씩 묶는다. '머시'와 '머씨'처럼 한 획 다른 이름도 가깝게 잡힌다.
@@ -805,7 +835,12 @@ function searchBalls(balls, text) {
   const words = text.split(/\s+/).map(compact).filter(Boolean);
   if (!words.length) return { rows: balls, guess: false };
   const whole = words.join("");
-  const rows = balls.filter((b) => b.key.includes(whole) || words.every((w) => b.key.includes(w)));
+  // '젠'처럼 한 글자는 '마젠타'에도 걸리므로 낱말의 첫 글자만 본다
+  const rows = /^[가-힣]$/.test(whole) ? balls.filter((b) => [...b.ko.split(/\s+/), ...(BRAND_KO[b.brand] ?? "").split(" ")].some((w) => compact(w).startsWith(whole)))
+    : balls.filter((b) => b.key.includes(whole) || words.every((w) => b.key.includes(w)));
+  // '페이즈 투'는 '페이즈 2'로 다시 찾는다
+  const digits = text.trim().replace(/(투|쓰리)$/, (w) => (w === "투" ? "2" : "3"));
+  if (!rows.length && digits !== text.trim()) { const again = searchBalls(balls, digits); if (!again.guess && again.rows.length) return again; }
   // '컨셉 오리지널'처럼 첫 모델을 뜻하는 말은 이름에 없으면 빼고 찾는다
   const plain = words.filter((w) => !/^(오리지널|오리지날|original)$/.test(w));
   if (!rows.length && plain.length && plain.length < words.length) return searchBalls(balls, plain.join(" "));
@@ -1076,14 +1111,14 @@ function pickResults() {
     `HOOK ${top.hook.toFixed(1)}. 고르신 조건에 맞는 점수 ${target.toFixed(1)}${Math.abs(gap) < 0.25 ? `${josa(target.toFixed(1), "과", "와")} 거의 같아요.` : `보다 조금 ${gap > 0 ? "강해요" : "약해요"}.`}`,
     `${top.cover}: ${COVER_MOVE[top.cover] ?? "외피 종류가 따로 정해지지 않은 공이에요"}.`,
     ...(plan.balance > 1.2 ? ["구속에 비해 회전이 많으셔서 한 단계 약한 쪽으로 골랐어요."] : plan.balance < 0.85 ? ["회전에 비해 구속이 빠르셔서 한 단계 강한 쪽으로 골랐어요."] : []),
-    ...(want.use === "first" ? ["처음 쓰기 쉽게 덜 꺾이고 움직임이 완만한 공을 먼저 골랐어요."] : want.use === "dry" ? ["오일이 줄어도 너무 일찍 꺾이지 않게 약한 공으로 골랐어요."] : []),
+    ...(want.use === "first" ? ["처음 쓰기 쉽게 덜 꺾이고 완만하게 휘는 공을 먼저 골랐어요."] : want.use === "dry" ? ["오일이 줄어도 너무 일찍 꺾이지 않게 약한 공으로 골랐어요."] : []),
   ];
   const skipped = pool.length - fresh.length;
   return `<section class="pick-top"><h2>제일 먼저 볼 공</h2>${grid([top], spare ? null : { fits })}<ul>${why.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
       ${spare ? "" : `<dl class="fit">${fits.get(top.id).parts.map(([name, , v]) => `<div><dt>${name}</dt><dd><i style="width:${Math.round(v * 100)}%"></i></dd></div>`).join("")}</dl>`}
       <button type="button" class="ghost" data-pick-lane="${esc(top.label)}">이 공으로 라인 보기</button></section>
     ${section("이 공들도 맞아요", grid(rest, spare ? null : { fits }), spare ? "최근에 나온 순서예요." : "조건에 맞는 정도를 100점으로 매긴 순서예요.")}
-    <p class="note">지금 파는 공 중에서 골랐어요.${owned.length ? " 가방에 있는 공은 뺐어요." : ""}${skipped ? ` 가진 공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_NOTE}`} ${spare ? "" : "점수는 공 세기를 절반, 꺾이는 모양을 4분의 1로 보고 회사 권장 레인, 가방 빈자리, 출시 시기를 더한 거예요. 비중은 Ballog가 정했어요. "}사기 전에 볼링장이나 프로샵에서 한 번 물어보세요.</p>`;
+    <p class="note">지금 파는 공 중에서 골랐어요.${owned.length ? " 가방에 있는 공은 뺐어요." : ""}${skipped ? ` 가진 공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_NOTE}`} ${spare ? "" : "점수는 공 세기가 절반, 꺾이는 모양이 4분의 1이고 나머지는 회사 권장 레인, 가방 빈자리, 출시 시기예요. 이 비율은 Ballog가 임의로 정했어요. "}사기 전에 볼링장이나 프로샵에서 한 번 물어보세요.</p>`;
 }
 
 // 받침이 있으면 앞의 조사. 숫자는 읽는 소리(영일이삼…)로 본다
@@ -1152,25 +1187,25 @@ function laneResults() {
   const used = new Set();
   const main = pick(plan.target, 8, used);
   const lighter = pick(Math.max(1.5, plan.target - 1.4), 4, used);
-  const style = plan.balance > 1.2 ? "구속에 비해 회전이 많은 편이에요. 공이 일찍 꺾이기 쉬워 한 단계 약한 공, RG가 높은 공을 우선했어요."
-    : plan.balance < 0.85 ? "회전에 비해 구속이 빠른 편이에요. 공이 밀리기 쉬워 한 단계 강한 공, RG가 낮은 공을 우선했어요."
-    : "구속과 회전이 균형에 가까워 투구 성향으로 더하거나 뺀 것이 거의 없어요.";
+  const style = plan.balance > 1.2 ? "구속에 비해 회전이 많은 편이에요. 공이 일찍 꺾이기 쉬워 한 단계 약한 공, RG가 높은 공을 먼저 골랐어요."
+    : plan.balance < 0.85 ? "회전에 비해 구속이 빠른 편이에요. 공이 밀리기 쉬워 한 단계 강한 공, RG가 낮은 공을 먼저 골랐어요."
+    : "구속과 회전이 잘 맞아서 공 세기를 따로 올리거나 내리지 않았어요.";
   const lane = plan.length <= 36 ? "짧은 패턴이라 공이 일찍 꺾여요. 약한 공이 맞아요."
     : plan.length >= 42 ? "긴 패턴이라 공이 늦게 꺾여요. 오일에서 일찍 구르는 강한 공이 맞아요."
     : "중간 길이 패턴이에요.";
-  const flat = plan.control === 1 ? " 오일 비율이 낮은 스포츠 패턴이라 디퍼렌셜이 낮아 움직임이 완만한 공을 우선했어요." : plan.control === 0.5 ? " 오일 비율이 중간이라 디퍼렌셜이 아주 높은 공은 조금 뒤로 미뤘어요." : "";
+  const flat = plan.control === 1 ? " 오일 비율이 낮은 스포츠 패턴이라 완만하게 휘는 공을 먼저 골랐어요." : plan.control === 0.5 ? " 오일 비율이 중간이라 디퍼렌셜이 아주 높은 공은 조금 뒤로 미뤘어요." : "";
   const ball = findBall(state.lane.ball);
   const unknown = !ball && state.lane.ball.trim() !== "";
   const line = tuneLine(lineToUse(plan, ball), plan, ball);
-  const fit = !ball ? "" : line.delta > 0.8 ? `이 레인에는 강한 공이에요(목표보다 HOOK ${signed(line.delta, 1)}). 안쪽으로 들어가서 오일을 더 쓰는 라인을 잡았어요.`
-    : line.delta < -0.8 ? `이 레인에는 약한 공이에요(목표보다 HOOK ${signed(line.delta, 1)}). 바깥쪽에서 곧게 치는 라인을 잡았어요.`
-    : `이 레인에 잘 맞는 강도예요(목표와 차이 ${signed(line.delta, 1)}).`;
+  const fit = !ball ? "" : line.delta > 0.8 ? `이 레인에서 치기엔 센 공이에요(맞는 점수보다 HOOK ${signed(line.delta, 1)}). 안쪽에 서서 오일이 많은 쪽으로 치는 라인이에요.`
+    : line.delta < -0.8 ? `이 레인에서 치기엔 약한 공이에요(맞는 점수보다 HOOK ${signed(line.delta, 1)}). 바깥쪽에서 곧게 치는 라인이에요.`
+    : `이 레인에 잘 맞는 세기예요(맞는 점수와 차이 ${signed(line.delta, 1)}).`;
   return `
     <div class="lane-view">${laneDiagram(plan, line)}<div class="lane-side">
     <h2>${ball ? esc(ball.name) + "로 칠 때" : "이 패턴의 기본 라인"}</h2>
-    ${ball ? "" : `<p class="note">이 레인에 보통 맞는 강도의 공을 쓴다고 보고 잡은 라인이에요. 회전수가 많거나 구속이 느리면 공이 더 꺾여서 안쪽으로, 반대면 바깥쪽으로 옮겨요.</p>`}
+    ${ball ? "" : `<p class="note">이 레인에 맞는 세기의 공으로 친다고 보고 계산한 라인이에요. 회전수가 많거나 구속이 느리면 공이 더 꺾여서 안쪽으로, 반대면 바깥쪽으로 옮겨요.</p>`}
     ${fit ? `<p class="verdict">${fit}</p><p class="note">이 공의 HOOK 점수는 ${ball.hook.toFixed(1)}, 이 레인에 맞는 점수는 ${plan.target.toFixed(1)}이에요. 라인은 이 공의 외피, 표면, RG, 디퍼렌셜을 넣고 계산했어요.</p>` : `<p class="note">${unknown ? `"${esc(state.lane.ball)}"라는 공을 못 찾았어요. 이름을 다시 확인해 주세요. 지금은 기본 라인이에요.` : "위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요."}</p>`}
-    <p class="note">${isLeft() ? "왼손" : "오른손"} 기준이에요. 보드는 ${handSide()} 거터부터 세요. ${line.saved ? "직접 저장한 라인이에요." : "계산으로 잡은 출발점이니 두세 번 던져 보고 옮기세요."}</p>
+    <p class="note">${isLeft() ? "왼손" : "오른손"} 기준이에요. 보드는 ${handSide()} 거터부터 세요. ${line.saved ? "직접 저장한 라인이에요." : "계산한 라인이니 두세 번 쳐 보고 조금씩 옮기세요."}</p>
     <div class="meter" role="img" aria-label="맞는 HOOK 점수 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
     <dl class="traits">
       <div><dt>레인</dt><dd>${lane}${flat} 길이로만 보면 ${plan.board}번 보드 근처에서 오일을 벗어나요(31의 법칙).</dd></div>
@@ -1245,7 +1280,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z40");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z41");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1516,12 +1551,12 @@ const HIT = 6.2;
 function spareLine(pins) {
   const list = [...pins].sort((a, b) => a - b), boards = list.map(pinBoard);
   const front = list[0], lo = Math.min(...boards), hi = Math.max(...boards);
-  let target = (lo + hi) / 2, tip = list.length === 1 ? `${front}번 핀 한가운데를 노려요.` : "공이 남은 핀에 모두 바로 닿는 라인이에요.";
+  let target = (lo + hi) / 2, tip = list.length === 1 ? `${front}번 핀 한가운데를 노려요.` : "공 하나로 남은 핀을 다 맞히는 라인이에요.";
   if ((hi - lo) / 2 > HIT) {
     if (front === 1) {
       const lean = boards.reduce((s, b) => s + b, 0) / boards.length - 20;
       target = Math.abs(lean) > 2 ? 20 + Math.sign(lean) * 3 : 17.5;
-      tip = Math.abs(lean) > 2 ? "1번 핀을 남은 핀이 많은 쪽으로 살짝 치우쳐 맞혀서 뒤쪽 핀까지 이어지게 해요." : "스트라이크를 칠 때처럼 1번 핀 옆 포켓을 노려요.";
+      tip = Math.abs(lean) > 2 ? "1번 핀을 정면보다 남은 핀이 많은 쪽으로 살짝 비켜 맞혀서 뒤쪽 핀까지 같이 넘겨요." : "스트라이크를 칠 때처럼 1번 핀 옆 포켓을 노려요.";
     } else {
       target = pinBoard(front);
       tip = `핀 사이가 넓어서 공 하나로 다 닿지 않아요. ${front}번 핀을 확실히 잡는 라인이에요.`;
@@ -1587,8 +1622,8 @@ function renderCompare(ids) {
     const score = Math.round(similarity(a, b));
     const hook = Math.abs(gap) < 0.4 ? "꺾이는 정도는 거의 같아요." : `${esc(gap > 0 ? b.name : a.name)}가 ${Math.abs(gap) >= 1.5 ? "꽤 많이" : "조금"} 더 꺾여요(차이 ${Math.abs(gap).toFixed(1)}).`;
     const roll = Math.abs(a.rg - b.rg) < 0.015 ? "구르기 시작하는 시점도 비슷해요." : `${esc(a.rg < b.rg ? a.name : b.name)}가 RG가 낮아서 더 일찍 구르기 시작해요.`;
-    const role = score >= 80 ? "둘은 역할이 거의 겹쳐요. 둘 다 살 필요는 적어요." : score >= 40 ? "성격은 가깝지만 차이가 있어요." : "성격이 꽤 달라서 서로 다른 상황에 쓸 수 있어요.";
-    verdict = `<p class="verdict">${role}</p><p class="note">${hook} ${roll} 스펙이 가까운 정도는 100점 중 ${score}점이에요.</p>`;
+    const role = score >= 80 ? "둘은 쓰임새가 거의 같아요. 둘 다 살 필요는 없어 보여요." : score >= 40 ? "비슷하지만 조금 달라요." : "꽤 다른 공이라 상황에 따라 나눠 쓰기 좋아요.";
+    verdict = `<p class="verdict">${role}</p><p class="note">${hook} ${roll} 스펙이 비슷한 정도는 100점 만점에 ${score}점이에요.</p>`;
   }
   el.innerHTML = `
     <a class="back" href="#b=${a.id}">${esc(a.name)}로 돌아가기</a>
@@ -1721,10 +1756,13 @@ async function load() {
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     state.exported = data.exported;
-    const [cores, presets, circles, lanes] = await Promise.all(["data/cores.json", "data/patterns.json", "data/photos.json", "data/lanes.json"].map((url) => fetch(url).then((r) => (r.ok ? r.json() : null), () => null)));
+    const [cores, presets, circles, fixes] = await Promise.all(["data/cores.json", "data/patterns.json", "data/photos.json", "data/fixes.json"].map((url) => fetch(url).then((r) => (r.ok ? r.json() : null), () => null)));
     state.circles = circles ?? {};
-    // 노션 도감에 아직 없는 공식 권장 레인
-    for (const b of data.balls) b.lane ||= lanes?.[b.id] ?? "";
+    // 노션 도감에 아직 옮기지 못한 권장 레인, 외피, 판매 상태
+    for (const b of data.balls) {
+      Object.assign(b, fixes?.[b.id]);
+      if (b.released > dayText(0)) b.status = "출시 예정";
+    }
     prepare(data.balls, cores ?? {});
     preparePatterns(presets ?? []);
   } catch {

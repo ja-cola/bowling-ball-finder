@@ -824,3 +824,6 @@ section:has(> .fold) { margin-top: 0; }
 }
 section:has(> .fold), .fold > summary h2 { scroll-margin-top: 150px; }
 @media (max-width: 640px) { section:has(> .fold) { scroll-margin-top: 66px; } .fold > summary h2 { scroll-margin-top: 84px; } }
+@media (min-width: 821px) { .hero { align-items: start; } .anno { position: sticky; top: 100px; } }
+.sale.soon { color: #ffd60a; }
+.status[data-status="출시 예정"] { color: #ffd60a; }
