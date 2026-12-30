@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z29";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z30";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -769,7 +769,9 @@ function oilRows() {
 const bagBalls = () => [...state.bag].map((id) => state.byId.get(id)).filter((b) => b && b.hasSpec);
 
 const BRAND_KO = { Storm: "스톰", "Roto Grip": "로토그립", "900 Global": "900글로벌 구백글로벌", Brunswick: "브런스윅 브런즈윅", Hammer: "해머 햄머", Ebonite: "에보나이트", Track: "트랙", "Columbia 300": "콜롬비아 컬럼비아", Radical: "래디컬 레디컬", DV8: "디비에잇", Motiv: "모티브", Swag: "스웩 스웨그", "Lord Field": "로드필드", "Lane Masters": "레인마스터", Legends: "레전드" };
-const compact = (s) => s.toLowerCase().replaceAll("!q", "iq").replace(/[^a-z0-9가-힣]/g, "");
+// 소리가 같은 표기를 하나로 모은다: 컨샙과 컨셉(ㅐ, ㅔ), 콘셉트와 컨셉
+const sameSound = (s) => s.normalize("NFD").replaceAll("\u1162", "\u1166").replaceAll("\u1164", "\u1168").normalize("NFC").replaceAll("콘", "컨").replaceAll("컨셉트", "컨셉");
+const compact = (s) => sameSound(s.toLowerCase().replaceAll("!q", "iq").replace(/[^a-z0-9가-힣]/g, ""));
 
 // 한글은 자모로 풀어서 두 글자씩 묶는다. '머시'와 '머씨'처럼 한 획 다른 이름도 가깝게 잡힌다.
 function pairs(s) {
@@ -790,6 +792,9 @@ function searchBalls(balls, text) {
   if (!words.length) return { rows: balls, guess: false };
   const whole = words.join("");
   const rows = balls.filter((b) => b.key.includes(whole) || words.every((w) => b.key.includes(w)));
+  // '컨셉 오리지널'처럼 첫 모델을 뜻하는 말은 이름에 없으면 빼고 찾는다
+  const plain = words.filter((w) => !/^(오리지널|오리지날|original)$/.test(w));
+  if (!rows.length && plain.length && plain.length < words.length) return searchBalls(balls, plain.join(" "));
   if (rows.length || whole.length < 3) return { rows, guess: false };
   const query = pairs(whole);
   const near = balls.map((b) => ({ b, score: Math.max(nearness(query, b.name), nearness(query, b.ko)) })).filter((x) => x.score >= 0.6);
@@ -1084,7 +1089,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z29");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z30");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
