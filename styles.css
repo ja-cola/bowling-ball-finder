@@ -283,6 +283,5 @@ dd { overflow-wrap: anywhere; }
   .nav a { min-height: 46px; padding: 0 8px; font-size: 16px; }
   body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
-.lane-rule { stroke: var(--ink-3); stroke-width: 0.5; }
-.lane-svg text.minor { font-size: 4.6px; fill: var(--ink-3); }
+.lane-svg text.minor { font-size: 5.2px; fill: var(--ink-2); }
 .lane-svg text.major { font-size: 9px; font-weight: 600; fill: var(--ink); }
