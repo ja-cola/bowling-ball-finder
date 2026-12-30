@@ -346,7 +346,7 @@ function laneDiagram(plan, line) {
     <rect class="lane-wood" x="0" y="${top}" width="156" height="360"/>
     <rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
     <g class="lane-oil">${cells}</g>
-    ${Array.from({ length: 60 }, (_, i) => i + 1).map((ft) => { const major = ft % 5 === 0; return `${ft % 10 === 0 ? `<line class="lane-tick" x1="0" x2="156" y1="${yOf(ft)}" y2="${yOf(ft)}"/>` : ""}<text class="${major ? "major" : "minor"}" x="160" y="${yOf(ft) + (major ? 3 : 1.8)}">${ft}</text>`; }).join("")}
+    ${Array.from({ length: 60 }, (_, i) => i + 1).map((ft) => { const major = ft % 5 === 0; return `${ft % 10 === 0 ? `<line class="lane-tick" x1="0" x2="156" y1="${yOf(ft)}" y2="${yOf(ft)}"/>` : ""}<line class="lane-rule" x1="156" x2="${major ? 162 : 159}" y1="${yOf(ft)}" y2="${yOf(ft)}"/>${major ? `<text x="165" y="${yOf(ft) + 3}">${ft}</text>` : ""}`; }).join("")}
     ${[5, 10, 15, 20, 25, 30, 35].map((board) => `<path class="lane-arrow" d="M${xOf(board) - 2.5} ${yOf(15 - Math.abs(20 - board) * 0.12) + 4} l2.5 -7 l2.5 7z"/>`).join("")}
     ${[0, 1, 2, 3].flatMap((row) => Array.from({ length: row + 1 }, (_, i) => `<circle class="lane-pin" cx="${78 - row * 9 + i * 18}" cy="${top - 2 - row * 5}" r="3"/>`)).join("")}
     <path class="lane-path" d="${path}"/>
