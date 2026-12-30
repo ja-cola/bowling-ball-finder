@@ -160,10 +160,24 @@ const specLine = (b) => [b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.ha
 const hasProfile = () => Number(state.profile.speed) > 0 && Number(state.profile.rpm) > 0;
 const profileNote = () => (hasProfile() ? "적어 뒀어요. 오일 패턴 화면이 이 값으로 시작해요. 그 화면에서 바꿔 볼 수도 있어요." : "둘 다 적어 두면 오일 패턴 화면이 이 값으로 시작해요.");
 
+function filterChips() {
+  const sort = $("#f-sort").value;
+  const group = (title, chips) => `<div class="chip-group"><span>${title}</span><div>${chips}</div></div>`;
+  const pick = (sel, value, label, on) => `<button type="button" class="chip" data-sel="${sel}" data-val="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
+  const fromSelect = (sel, all) => [...$(sel).options].map((o) => pick(sel, o.value, o.value ? o.textContent : all, $(sel).value === o.value)).join("");
+  const check = (id, label) => `<button type="button" class="chip" data-check="${id}" aria-pressed="${$(id).checked}">${label}</button>`;
+  return group("나온 순서", pick("#f-sort", "", "최신순", sort === "" ) + pick("#f-sort", "old", "오래된순", sort === "old"))
+    + group("RG, 디퍼렌셜 순", [["rg-asc", "RG 낮은 순"], ["rg-desc", "RG 높은 순"], ["diff-desc", "디퍼렌셜 높은 순"], ["diff-asc", "디퍼렌셜 낮은 순"]].map(([v, l]) => pick("#f-sort", v, l, sort === v)).join(""))
+    + group("등급", fromSelect("#f-power", "전체"))
+    + group("외피", fromSelect("#f-cover", "전체"))
+    + (state.tab === "bag" ? "" : group("조건", check("#f-sale", "판매 중만") + check("#f-spec", "스펙 있는 공만") + check("#f-recent", "2020년 이후")));
+}
+
 function renderList() {
   const rows = filtered();
   const active = ["#f-cover", "#f-power", "#f-sort"].filter((id) => $(id).value).length + (state.tab === "bag" ? 0 : [["#f-sale", false], ["#f-spec", false], ["#f-recent", true]].filter(([id, base]) => $(id).checked !== base).length);
-  $("#filter-toggle").textContent = active ? `필터 ${active}` : "필터";
+  $("#filter-label").innerHTML = active ? `필터 <b>${active}</b>` : "필터";
+  $("#filter-chips").innerHTML = filterChips();
   $("#filter-toggle").classList.toggle("on", active > 0);
   $("#bagbar").innerHTML = state.tab !== "bag" ? ""
     : state.shared ? `<button type="button" class="primary" data-act="import">My Bowling Bag에 담기</button><a class="ghost" href="#bag">My Bowling Bag 보기</a>`
@@ -631,6 +645,7 @@ $("#detail").addEventListener("click", (e) => {
     renderLane();
     return;
   }
+  if (e.target.classList.contains("core-img")) { e.target.classList.toggle("zoom"); return; }
   if (e.target.id !== "bag-toggle") return;
   const id = currentId();
   if (state.bag.has(id)) state.bag.delete(id); else state.bag.add(id);
@@ -665,6 +680,14 @@ $("#filter-toggle").addEventListener("click", () => {
   const open = $("#filter-panel").hidden;
   $("#filter-panel").hidden = !open;
   $("#filter-toggle").setAttribute("aria-expanded", String(open));
+});
+$("#filter-chips").addEventListener("click", (e) => {
+  const chip = e.target.closest(".chip");
+  if (!chip) return;
+  if (chip.dataset.check) $(chip.dataset.check).checked = !$(chip.dataset.check).checked;
+  else $(chip.dataset.sel).value = chip.getAttribute("aria-pressed") === "true" && chip.dataset.sel === "#f-sort" ? "" : chip.dataset.val;
+  state.shown = PAGE_SIZE;
+  renderList();
 });
 $("#filter-reset").addEventListener("click", () => {
   for (const id of ["#f-cover", "#f-power", "#f-sort"]) $(id).value = "";
