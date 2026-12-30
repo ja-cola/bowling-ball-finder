@@ -777,3 +777,5 @@ main section > h2, .lane-view { scroll-margin-top: 78px; }
   #intro { padding: 22px 20px 8px; }
   #intro ol { gap: 12px; margin: 16px 0 18px; }
 }
+.hook-note { margin: 0 0 10px; font-size: 14px; color: var(--ink-2); }
+body:not([data-view="list"]) .hook-note, #count:empty ~ .hook-note { display: none; }
