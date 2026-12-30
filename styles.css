@@ -414,7 +414,6 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
 .brands button { position: relative; }
 .brands button.flash > span { animation: brand-name 1.6s ease both; }
 .brand-flash { position: absolute; left: 50%; top: 50%; height: 1.3em; width: 104%; object-fit: contain; transform: translate(-50%, -50%); pointer-events: none; animation: brand-logo 1.6s ease both; }
-.brand-flash.inv { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
 @keyframes brand-name { 0% { opacity: 1; } 14%, 82% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes brand-logo { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.86); } 14%, 82% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
 .logo .word { display: inline-block; white-space: nowrap; }
@@ -948,3 +947,6 @@ dialog { word-break: keep-all; overflow-wrap: anywhere; }
 }
 .tune-step button, .step button, [data-rv] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .odds small { display: block; margin-top: -4px; color: var(--ink-2); font-size: 13px; font-weight: 500; line-height: 20px; }
+.tune-step b { position: relative; display: block; min-width: 2.4em; overflow: hidden; text-align: center; font-variant-numeric: tabular-nums; }
+.tune-step b i { display: block; font-style: normal; }
+.tune-step b .gone { position: absolute; inset: 0; }

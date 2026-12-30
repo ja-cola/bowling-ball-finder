@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z70";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z71";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -16,8 +16,8 @@ const SEEN_KEY = "bowling-seen";
 const SEEN_MAX = 20;
 const SOLD_IN_KOREA = new Set(["Lord Field", "Swag", "Lane Masters", "Legends"]);
 const BRAND_ORDER = ["Storm", "Roto Grip", "Hammer", "Brunswick", "Motiv", "900 Global", "Ebonite", "Track", "Radical", "DV8", "Columbia 300", "Swag", "Lord Field", "Legends", "Lane Masters"];
-const LOGO_ON_DARK = new Set(["Columbia 300", "Brunswick", "Hammer", "900 Global", "Track", "Radical", "DV8", "Lord Field"]);
-const BRAND_LOGO = {"Storm":"https://www.bowwwl.com/sites/default/files/brand-logo/storm-logo-teal.png","Columbia 300":"https://www.bowwwl.com/sites/default/files/brand-logo/columbia-300.png","Brunswick":"https://www.bowwwl.com/sites/default/files/brand-logo/brunswick-dark.png","Hammer":"https://www.bowwwl.com/sites/default/files/brand-logo/hammer-bowling.png","Ebonite":"https://www.bowwwl.com/sites/default/files/brand-logo/ebonite-logo-2020.png","Roto Grip":"https://www.bowwwl.com/sites/default/files/brand-logo/roto-grip-red.png","900 Global":"https://www.bowwwl.com/sites/default/files/brand-logo/900-global-logo.png","Motiv":"https://www.bowwwl.com/sites/default/files/brand-logo/motiv-orange.png","Track":"https://www.bowwwl.com/sites/default/files/brand-logo/track-bowling-logo-2020.png","Radical":"https://www.bowwwl.com/sites/default/files/brand-logo/radical-black.png","DV8":"https://www.bowwwl.com/sites/default/files/brand-logo/dv8-black.png","Lord Field":"https://www.bowwwl.com/sites/default/files/brand-logo/lord-field.jpg"};
+// 검은 바탕에서 보이게 다듬은 로고. 파일 이름은 브랜드 이름을 소문자와 -로 바꾼 것
+const brandLogo = (brand) => `logos/${brand.toLowerCase().replaceAll(" ", "-")}.webp`;
 const LANE_DEFAULT = { preset: "jinseung-c", length: 43, volume: 29.9, ratio: 12.27, speed: 26, rpm: 350, sale: true, ball: "" };
 const COVER_BASE = { 솔리드: 6.5, 하이브리드: 6, 펄: 5.2, 기타: 5.5, 우레탄: 3, 폴리에스터: 1 };
 const COVER_GAP = {
@@ -333,7 +333,7 @@ function myProfile() {
   const open = !hasProfile() || state.open.me;
   return `<details class="my-card" data-keep="me"${open ? " open" : ""}><summary><h2>내 투구</h2><span id="me-sum">${esc(profileLine())}</span></summary>
       <div class="profile"><label>구속 (km/h)<input id="me-speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>회전수 (RPM)<input id="me-rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 350"></label></div>
-      ${seg("hand", isLeft() ? "left" : "right", [["right", "오른손"], ["left", "왼손"]], "던지는 손")}<span class="set-title">공 회전 방향</span>${seg("axis", rollAxis(), ROLLS, "공 회전 방향")}
+      ${seg("hand", isLeft() ? "left" : "right", [["right", "오른손"], ["left", "왼손"]], "던지는 손")}<span class="set-title">공 회전 방향</span>${seg("axis", rollAxis(), ROLLS, "공 회전 방향")}<span class="set-title">스텝</span>${seg("walk", walkDrift() ? "angle" : "straight", WALKS, "걸어 들어가는 방향")}${gapField()}
       <p class="note" id="me-note">${profileNote()}</p>${rpmMeter()}</details>
     <div class="my-counts">${counts.map(([to, name, n]) => `<button type="button" data-go="${to}"${n || to === "#my-balls" ? "" : " disabled"}><b>${n}</b>${name}</button>`).join("")}</div>
     <h2 class="my-title" id="my-balls">내 볼링공</h2>`;
@@ -564,6 +564,8 @@ const isLeft = () => state.profile.hand === "left";
 const footGap = () => Number(state.profile.gap) || 7;
 const POCKET = 17.5;
 // 어프로치(약 15피트)를 겨냥 쪽으로 걸어 들어가면 시작한 자리와 파울 라인의 자리가 다르다. 똑바로 걸으면 0
+const WALKS = [["angle", "드리프트(다운)"], ["straight", "일자 스텝"]];
+const gapField = () => `<label class="gap">퍼스널 넘버<input id="me-gap" type="number" inputmode="decimal" min="2" max="14" step="0.5" value="${footGap()}"><small>공 놓을 때 ${isLeft() ? "오른발" : "왼발"} 안쪽부터 공까지의 보드 수예요. 보통 남자 7~8, 여자 5~6이고 모르면 7이에요.</small></label>`;
 const walkDrift = () => (state.profile.walk === "straight" ? 0 : 1);
 const standOf = (lay, arrow) => lay + footGap() + walkDrift() * (lay - arrow);
 // 축 회전: 공이 굴러가는 방향과 도는 방향의 각도. 작으면 전진 롤, 크면 사이드 롤
@@ -655,9 +657,9 @@ function rollCompare(plan, ball, line) {
 }
 
 const stanceNote = (line) => `<section class="stance"><h2>스탠스 조절</h2><p class="note">−, +로 옮겨 보세요. 스탠스는 출발할 때 ${isLeft() ? "오른발" : "왼발"} 안쪽의 보드예요. 여기서 1보드 안쪽에 서면 ${line.perBoard === null ? "공이 거터로 갈 수 있어요" : Math.abs(line.perBoard) < 0.3 ? "핀 쪽에서는 거의 같은 곳으로 와요. 조금 빗나가도 괜찮은 자리예요" : `핀 쪽에서 ${Math.abs(line.perBoard).toFixed(1)}보드쯤 ${line.perBoard < 0 ? "바깥" : "안"}쪽으로 가요`}. 두껍게 맞으면 ${isLeft() ? "오른쪽" : "왼쪽"}으로, 얇게 맞으면 ${handSide()}으로 옮기세요.</p>
-  <div class="hand walk" role="group" aria-label="걸어 들어가는 방향">${[["angle", "드리프트(다운)"], ["straight", "일자 스텝"]].map(([k, t]) => `<button type="button" data-walk="${k}" aria-pressed="${(k === "straight") === !walkDrift()}">${t}</button>`).join("")}</div>
+  <div class="hand walk" role="group" aria-label="걸어 들어가는 방향">${WALKS.map(([k, t]) => `<button type="button" data-walk="${k}" aria-pressed="${(k === "straight") === !walkDrift()}">${t}</button>`).join("")}</div>
     <p class="note walk-note">비스듬히 걸으면 드리프트, 출발한 보드에 그대로 멈추면 일자 스텝이에요.</p>
-  <label class="gap">퍼스널 넘버<input id="me-gap" type="number" inputmode="decimal" min="2" max="14" step="0.5" value="${footGap()}"><small>공 놓을 때 ${isLeft() ? "오른발" : "왼발"} 안쪽부터 공까지의 보드 수예요. 보통 남자 7~8, 여자 5~6이고 모르면 7이에요.</small></label></section>`;
+  ${gapField()}</section>`;
 
 function onTune(value) {
   if (value === "reset") state.tune = null;
@@ -668,9 +670,38 @@ function onTune(value) {
     if (base[field] + next[field] < 1 || base[field] + next[field] > 39) return;
     state.tune = next;
   }
-  $("#lane-out").innerHTML = laneResults();
+  const was = { stand: tuneShown("stand"), arrow: tuneShown("arrow"), x: shoeX() };
+  // 공 사진이 깜빡이지 않게 달라진 칸만 바꾼다
+  const box = $("#lane-out"), next = document.createElement("div");
+  next.innerHTML = laneResults();
+  const olds = [...box.children], news = [...next.children];
+  if (olds.length === news.length) olds.forEach((el, i) => { if (!el.isEqualNode(news[i])) el.replaceWith(news[i]); });
+  else box.replaceChildren(...next.childNodes);
   watchLane();
-  document.querySelector(`[data-tune="${value}"]`)?.focus({ preventScroll: true });
+  if (!held) document.querySelector(`[data-tune="${value}"]`)?.focus({ preventScroll: true });
+  if (calmMotion()) return;
+  for (const field of ["stand", "arrow"]) rollNumber(field, was[field]);
+  const mark = document.querySelector(".stance-mark");
+  if (mark && was.x !== shoeX()) mark.animate([{ transform: `translateX(${was.x - shoeX()}px)` }, { transform: "none" }], { duration: 150, easing: "ease-out" });
+}
+
+const calmMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const tuneNumber = (field) => document.querySelector(`[data-tune^="${field},"]`)?.parentElement.querySelector("b");
+// 움직이는 동안에는 새 숫자와 옛 숫자가 함께 있으므로 앞의 새 숫자만 읽는다
+const tuneShown = (field) => { const el = tuneNumber(field); return Number((el?.firstElementChild ?? el)?.textContent); };
+const shoeX = () => Number(document.querySelector(".stance-stick")?.getAttribute("d").match(/M([\d.]+)/)[1]);
+
+// 옛 숫자는 밀려 나가고 새 숫자가 뒤따라 들어온다. 늘면 위로, 줄면 아래로
+function rollNumber(field, old) {
+  const el = tuneNumber(field), now = tuneShown(field);
+  if (old === now) return;
+  const dir = now > old ? 1 : -1, timing = { duration: 170, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" };
+  const [fresh, gone] = [now, old].map((n) => Object.assign(document.createElement("i"), { textContent: n }));
+  gone.setAttribute("aria-hidden", "true");
+  gone.className = "gone";
+  el.replaceChildren(fresh, gone);
+  fresh.animate([{ transform: `translateY(${dir * 80}%)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], timing);
+  gone.animate([{ transform: "none", opacity: 1 }, { transform: `translateY(${dir * -80}%)`, opacity: 0 }], timing).onfinish = () => { el.textContent = now; };
 }
 const handSide = () => (isLeft() ? "왼쪽" : "오른쪽");
 const lineKey = () => `${isLeft() ? "L" : "R"}|${state.lane.preset === "custom" ? `custom ${state.lane.length}` : state.lane.preset}`;
@@ -705,6 +736,7 @@ function myLineBox(line, ball) {
 }
 
 function refreshLane() {
+  if (!$("#lane-out")) return;
   const before = laneKey();
   $("#lane-out").innerHTML = laneResults();
   $("#setup-text").innerHTML = setupText();
@@ -1367,7 +1399,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z70");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z71");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1869,7 +1901,7 @@ async function load() {
   fillSelect($("#f-cover"), tally("cover"));
   const brandRank = (v) => (BRAND_ORDER.indexOf(v) + 1) || BRAND_ORDER.length + 1;
 $("#brands").innerHTML = ["", ...tally("brand").sort((a, b) => brandRank(a) - brandRank(b))].map((v) => `<button type="button" data-brand="${esc(v)}" aria-pressed="${v === ""}"><span>${esc(v || "전체")}</span></button>`).join("");
-  for (const url of Object.values(BRAND_LOGO)) new Image().src = url;
+  for (const v of tally("brand")) new Image().src = brandLogo(v);
   brandEdges();
   render();
   showIntro();
@@ -2243,18 +2275,16 @@ async function onMyPage(e) {
 $("#bagbar").addEventListener("click", onMyPage);
 $("#bag-gaps").addEventListener("click", onMyPage);
 function flashLogo(btn) {
-  const url = BRAND_LOGO[btn.dataset.brand];
-  if (!url || btn.querySelector(".brand-flash")) return;
+  if (!btn.dataset.brand || btn.querySelector(".brand-flash")) return;
   const img = new Image();
-  img.className = `brand-flash${LOGO_ON_DARK.has(btn.dataset.brand) ? " inv" : ""}`;
+  img.className = "brand-flash";
   img.alt = "";
-  img.referrerPolicy = "no-referrer";
   img.onload = () => {
     btn.append(img);
     btn.classList.add("flash");
     img.addEventListener("animationend", () => { img.remove(); btn.classList.remove("flash"); }, { once: true });
   };
-  img.src = url;
+  img.src = brandLogo(btn.dataset.brand);
 }
 
 const logo = document.querySelector(".logo");
@@ -2378,11 +2408,13 @@ document.addEventListener("pointerdown", (e) => {
   // 누를 때마다 화면을 다시 그려 버튼이 바뀌므로 같은 버튼을 다시 찾고, 누르는 손은 안 바뀌는 바깥 칸이 붙잡는다
   const same = [...btn.attributes].filter((a) => a.name.startsWith("data-")).map((a) => `[${a.name}="${a.value}"]`).join("");
   const root = btn.closest("dialog, #detail, #bagbar");
+  let count = 0;
   const again = () => {
     const now = root.querySelector(same);
     if (!now) return;
     now.click();
-    holdTimer = setTimeout(again, 80);
+    // 처음엔 천천히, 오래 누를수록 빨라진다
+    holdTimer = setTimeout(again, Math.max(70, 170 - count++ * 14));
   };
   holdTimer = setTimeout(() => {
     held = true;
@@ -2397,6 +2429,10 @@ window.addEventListener("click", (e) => {
   held = false;
   e.stopPropagation();
 }, true);
+document.addEventListener("click", (e) => {
+  const step = e.target.closest("[data-step]"), input = step && document.getElementById(`d-${step.dataset.step}`);
+  if (input && !calmMotion()) input.animate([{ transform: `translateY(${Math.sign(step.dataset.by) * 5}px)`, opacity: 0.5 }, { transform: "none", opacity: 1 }], { duration: 150, easing: "ease-out" });
+});
 window.addEventListener("contextmenu", (e) => { if (e.target.closest?.(HOLD)) e.preventDefault(); });
 
 // 폰 아래 메뉴는 내릴 때 숨고, 조금 올리거나 맨 위·맨 아래에 닿으면 나온다
