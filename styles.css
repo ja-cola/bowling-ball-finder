@@ -401,3 +401,13 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
   section h2, .lane-side h2 { font-size: 28px; }
   .actions .ghost { flex: 1 1 auto; }
 }
+.brand-head:empty { display: none; }
+.brand-head { margin: 0 0 18px; }
+.brand-head img { display: block; height: 72px; width: auto; max-width: min(100%, 320px); object-fit: contain; padding: 12px 20px; background: #fff; border-radius: 14px; }
+@media (max-width: 640px) {
+  .nav { gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
+  .nav a { min-height: 48px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 14px; font-weight: 600; font-size: 15px; padding: 0 6px; }
+  .nav a[aria-current="page"] { border-color: var(--ink); }
+  body { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .brand-head img { height: 60px; }
+}
