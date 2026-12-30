@@ -3,47 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f2f3f0" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c0c0c" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#132350">
 <title>볼링공 찾기</title>
-<meta name="description" content="볼링공을 고르면 스펙이 가까운 공과 같은 제조사 공을 찾아 줍니다.">
+<meta name="description" content="볼링공을 고르면 스펙이 가까운 공과 같은 제조사 공을 찾아 줍니다. 오일 패턴과 투구로도 추천합니다.">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body data-view="list">
-<div class="app">
-  <aside class="panel" aria-label="공 목록">
-    <header class="panel-head">
-      <h1>볼링공 찾기</h1>
-      <div class="segment" role="tablist" aria-label="목록 종류">
-        <button type="button" role="tab" id="tab-all" aria-selected="true">전체</button>
-        <button type="button" role="tab" id="tab-bag" aria-selected="false">내 볼링백 <span id="bag-count">0</span></button>
-      </div>
-    </header>
-    <a class="lane-link" href="#lane">오일 패턴과 투구로 추천받기</a>
-    <div class="controls">
-      <label class="search">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="q" type="search" placeholder="공 이름, 브랜드" autocomplete="off" spellcheck="false" aria-label="공 검색">
-      </label>
-      <div class="selects">
-        <label>브랜드<select id="f-brand"><option value="">전체</option></select></label>
-        <label>외피<select id="f-cover"><option value="">전체</option></select></label>
-      </div>
-      <div class="toggles">
-        <label><input type="checkbox" id="f-spec" checked> 스펙 있는 공만</label>
-        <label><input type="checkbox" id="f-sale"> 판매 중만</label>
-        <label><input type="checkbox" id="f-recent" checked> 2020년 이후</label>
-      </div>
+<header class="top">
+  <a class="logo" href="#">볼링공 찾기</a>
+  <nav class="nav" aria-label="화면">
+    <a href="#" id="nav-all">공 보기</a>
+    <a href="#lane" id="nav-lane">패턴으로 추천</a>
+    <a href="#bag" id="nav-bag">내 볼링백 <span id="bag-count">0</span></a>
+  </nav>
+</header>
+<section class="browse" aria-label="공 목록">
+  <div class="filters">
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="공 이름, 브랜드" autocomplete="off" spellcheck="false" aria-label="공 검색">
+    </label>
+    <select id="f-brand" aria-label="브랜드"><option value="">브랜드 전체</option></select>
+    <select id="f-cover" aria-label="외피"><option value="">외피 전체</option></select>
+    <div class="toggles">
+      <label><input type="checkbox" id="f-sale"> 판매 중만</label>
+      <label><input type="checkbox" id="f-spec"> 스펙 있는 공만</label>
+      <label><input type="checkbox" id="f-recent" checked> 2020년 이후</label>
     </div>
-    <p class="count" id="count" aria-live="polite"></p>
-    <ul class="list" id="list"></ul>
-    <button type="button" class="more" id="more" hidden>더 보기</button>
-  </aside>
-  <main id="detail" tabindex="-1"></main>
-</div>
+  </div>
+  <p class="count" id="count" aria-live="polite"></p>
+  <ul class="tiles" id="list"></ul>
+  <button type="button" class="more" id="more" hidden>더 보기</button>
+</section>
+<main id="detail" tabindex="-1"></main>
 <script type="module" src="app.js"></script>
 </body>
 </html>

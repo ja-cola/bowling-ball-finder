@@ -1,25 +1,26 @@
 const PAGE_SIZE = 60;
 const BAG_KEY = "bowling-bag";
 const LANE_KEY = "bowling-lane";
-const LANE_DEFAULT = { preset: "house", length: 40, volume: "", ratio: 10, speed: 26, rpm: 350, sale: true };
+const LANE_DEFAULT = { preset: "easy-street", length: 39, volume: 22.4, ratio: 12, speed: 26, rpm: 350, sale: true };
 const PRESETS = [
-  ["house", "하우스 패턴 (일반 볼링장)", 40, 10],
-  ["easy-street", "Kegel 이지 스트리트 7938 · 39피트", 39, 12, 22.4],
-  ["plutonium", "Kegel 플루토늄 2239 (스포츠) · 39피트", 39, 2.26, 26.66],
-  ["jinseung-a", "2026 진승 A 타입 · 45피트", 45, 9, 29.5],
-  ["jinseung-b", "2026 진승 B 타입 · 44피트", 44, 6.36, 29.8],
-  ["jinseung-c", "2026 진승 C 타입 · 43피트", 43, 12.27, 29.9],
-  ["jinseung-4th", "제4회 진승 아마추어 챔피언십 · 43피트", 43, 10.91, 27.5],
-  ["andong-4th", "제4회 안동컵 오픈부 본선 · 43피트", 43, 3.83, 30.55],
-  ["wolf", "PBA 울프 32피트", 32, 3],
-  ["cheetah", "PBA 치타 33피트", 33, 3],
-  ["viper", "PBA 바이퍼 36피트", 36, 3],
-  ["chameleon", "PBA 카멜레온 39피트", 39, 3],
-  ["bear", "PBA 베어 41피트", 41, 3],
-  ["scorpion", "PBA 스콜피온 42피트", 42, 3],
-  ["dragon", "PBA 드래곤 45피트", 45, 3],
-  ["shark", "PBA 샤크 48피트", 48, 3],
-  ["custom", "직접 입력", null, null],
+  { k: "easy-street", name: "Kegel Easy Street V2", kind: "하우스형", level: "쉬움", length: 39, ratio: 12, volume: 22.4, featured: true },
+  { k: "jinseung-c", name: "진승 C 타입", kind: "하우스형에 가까운 롱 패턴", level: "쉬움~중간", length: 43, ratio: 12.27, volume: 29.9, featured: true },
+  { k: "jinseung-a", name: "진승 A 타입", kind: "롱 패턴", level: "중간", length: 45, ratio: 9, volume: 29.5, featured: true },
+  { k: "jinseung-b", name: "진승 B 타입", kind: "롱 패턴", level: "중간~어려움", length: 44, ratio: 6.36, volume: 29.8, featured: true },
+  { k: "plutonium", name: "Kegel Plutonium", kind: "스포츠형", level: "어려움", length: 39, ratio: 2.26, volume: 26.66, featured: true },
+  { k: "syc", name: "SYC Planet Fun Finals", kind: "대회형", level: "중간~어려움", length: 43, ratio: "", volume: "", featured: true },
+  { k: "pwba", name: "PWBA Tour Championship 2026", kind: "프로 대회형", level: "매우 어려움", length: 45, ratio: "", volume: "", featured: true },
+  { k: "house", name: "일반 하우스 패턴 40피트", length: 40, ratio: 10, volume: "" },
+  { k: "jinseung-4th", name: "제4회 진승 아마추어 챔피언십 43피트", length: 43, ratio: 10.91, volume: 27.5 },
+  { k: "andong-4th", name: "제4회 안동컵 오픈부 본선 43피트", length: 43, ratio: 3.83, volume: 30.55 },
+  { k: "wolf", name: "PBA 울프 32피트", length: 32, ratio: 3, volume: "" },
+  { k: "cheetah", name: "PBA 치타 33피트", length: 33, ratio: 3, volume: "" },
+  { k: "viper", name: "PBA 바이퍼 36피트", length: 36, ratio: 3, volume: "" },
+  { k: "chameleon", name: "PBA 카멜레온 39피트", length: 39, ratio: 3, volume: "" },
+  { k: "bear", name: "PBA 베어 41피트", length: 41, ratio: 3, volume: "" },
+  { k: "scorpion", name: "PBA 스콜피온 42피트", length: 42, ratio: 3, volume: "" },
+  { k: "dragon", name: "PBA 드래곤 45피트", length: 45, ratio: 3, volume: "" },
+  { k: "shark", name: "PBA 샤크 48피트", length: 48, ratio: 3, volume: "" },
 ];
 const COVER_BASE = { 솔리드: 6.5, 하이브리드: 6, 펄: 5.2, 기타: 5.5, 우레탄: 3, 폴리에스터: 1 };
 const COVER_GAP = {
@@ -87,7 +88,7 @@ function similarity(a, b) {
 function reason(base, other) {
   const parts = [`RG ${signed(other.rg - base.rg, 3)}`, `디퍼렌셜 ${signed(other.diff - base.diff, 3)}`];
   parts.push(other.cover === base.cover ? `같은 ${other.cover}` : `외피 ${other.cover}`);
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 function prepare(raw) {
@@ -134,19 +135,20 @@ const thumb = (b, cls = "") => b.photo
   ? `<img class="ball ${cls}" src="${esc(b.photo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
   : `<span class="ball none ${cls}" aria-hidden="true"></span>`;
 
-const specLine = (b) => [b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : "스펙 자료 없음"].filter(Boolean).join(" · ");
+const specLine = (b) => [b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : "스펙 자료 없음"].filter(Boolean).join(", ");
 
 function renderList() {
   const rows = filtered();
-  const current = currentId();
   $("#count").textContent = state.tab === "bag" && !state.bag.size
     ? "아직 담은 공이 없습니다. 공을 열어 ‘내 볼링백에 담기’를 누르세요."
     : `${rows.length.toLocaleString("ko-KR")}개`;
   $("#list").innerHTML = rows.slice(0, state.shown).map((b) => `
-    <li><a class="row" href="#b=${b.id}"${b.id === current ? ' aria-current="true"' : ""}>
-      ${thumb(b)}
-      <span class="row-text"><strong>${esc(b.name)}</strong>
-      <span>${esc([b.brand, b.year, b.cover].filter(Boolean).join(" · "))}</span></span>
+    <li><a class="tile" href="#b=${b.id}">
+      ${thumb(b, "lg")}
+      <strong>${esc(b.name)}</strong>
+      <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}</span>
+      <span class="spec">${[b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
+      ${b.status === "판매 중" ? '<em class="sale">판매 중</em>' : ""}
     </a></li>`).join("");
   $("#more").hidden = rows.length <= state.shown;
   $("#bag-count").textContent = state.bag.size;
@@ -159,7 +161,7 @@ function card(b, base, showHook = false) {
     ${thumb(b)}
     <span class="card-text">
       <strong>${esc(b.name)}</strong>
-      <span>${esc([b.brand, b.year, b.status === "판매 중" ? "판매 중" : ""].filter(Boolean).join(" · "))}</span>
+      <span>${esc([b.brand, b.year, b.status === "판매 중" ? "판매 중" : ""].filter(Boolean).join(", "))}</span>
       <span class="why">${esc(base && base.rg !== undefined ? reason(base, b) : specLine(b))}</span>
     </span>
     ${score === null ? "" : `<span class="score" title="스펙이 가까운 정도">${score}<small>%</small></span>`}
@@ -204,11 +206,7 @@ function renderDetail() {
   const b = state.byId.get(currentId());
   document.body.dataset.view = b ? "detail" : "list";
   if (!b) {
-    const picks = state.balls.filter((x) => x.hasSpec && x.status === "판매 중" && x.photo).slice(0, 6);
-    el.innerHTML = `<div class="empty"><h2>공을 고르면 스펙이 가까운 공을 찾아 줍니다</h2>
-      <p>왼쪽에서 공을 검색해 고르세요. 가진 공을 ‘내 볼링백’에 담아 두면 새 공이 가진 공과 겹치는지도 알려 줍니다.</p>
-      <p><a class="ghost" href="#lane">오일 패턴과 투구로 추천받기</a></p>
-      ${grid(picks, null)}</div>`;
+    el.innerHTML = "";
     document.title = "볼링공 찾기";
     return;
   }
@@ -242,7 +240,7 @@ function renderDetail() {
     <header class="hero">
       ${thumb(b, "big")}
       <div class="hero-text">
-        <p class="brand">${esc([b.brand, b.year].filter(Boolean).join(" · "))}</p>
+        <p class="brand">${esc([b.brand, b.year].filter(Boolean).join(", "))}</p>
         <h1>${esc(b.name)}</h1>
         ${b.ko ? `<p class="ko">${esc(b.ko)}</p>` : ""}
         <p class="status" data-status="${esc(b.status)}">${esc(b.status || "판매 상태 미확인")}</p>
@@ -336,10 +334,11 @@ function renderLane() {
   const field = (id, label, hint, attrs) => `<label>${label}<input id="lane-${id}" inputmode="decimal" value="${esc(v[id])}" ${attrs}><small>${hint}</small></label>`;
   el.innerHTML = `
     <a class="back" href="#">목록으로</a>
-    <header class="lane-head"><h1>레인과 투구로 찾기</h1>
-      <p class="lead">오일 패턴 표의 값과 내 구속, 회전수를 넣으면 맞는 강도의 공을 계산합니다.</p></header>
+    <header class="lane-head"><h1>패턴으로 추천</h1>
+      <p class="lead">칠 패턴을 고르고 내 구속과 회전수를 넣으면 맞는 강도의 공을 계산합니다.</p></header>
     <form class="lane-form" id="lane-form">
-      <label class="wide">패턴<select id="lane-preset">${PRESETS.map(([k, name]) => `<option value="${k}"${v.preset === k ? " selected" : ""}>${name}</option>`).join("")}</select><small>패턴을 고르면 길이, 오일량, 비율이 채워집니다. 다른 패턴은 표의 값을 아래에 직접 넣으세요.</small></label>
+      <div class="patterns wide">${PRESETS.filter((p) => p.featured).map((p) => `<button type="button" class="pattern" data-preset="${p.k}" aria-pressed="${v.preset === p.k}"><strong>${esc(p.name)}</strong><span>${esc(p.kind)}</span><span class="pattern-foot"><b>${p.length}피트</b><i>${esc(p.level)}</i></span></button>`).join("")}</div>
+      <label class="wide">다른 패턴<select id="lane-preset"><option value="custom">직접 입력</option>${PRESETS.filter((p) => !p.featured).map((p) => `<option value="${p.k}"${v.preset === p.k ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select><small>패턴을 고르면 길이, 오일량, 비율이 채워집니다. 목록에 없는 패턴은 표의 값을 아래에 직접 넣으세요.</small></label>
       ${field("length", "패턴 길이 (피트)", "패턴 표의 Oil Pattern Distance", 'type="number" min="30" max="52" step="1" required')}
       ${field("volume", "총 오일량 (mL)", "모르면 비워 두세요", 'type="number" min="12" max="35" step="0.1" placeholder="모름"')}
       ${field("ratio", "오일 비율 (안쪽 : 바깥)", "10:1이면 10. 모르면 비워 두세요", 'type="number" min="1" max="15" step="0.1" placeholder="모름"')}
@@ -354,21 +353,26 @@ function renderLane() {
   window.scrollTo(0, 0);
 }
 
+function applyPreset(key) {
+  const preset = PRESETS.find((p) => p.k === key);
+  state.lane.preset = key;
+  if (preset) Object.assign(state.lane, { length: preset.length, ratio: preset.ratio, volume: preset.volume });
+  localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
+  renderLane();
+}
+
 function onLaneInput(e) {
   const id = e.target.id.replace("lane-", "");
   if (!(id in LANE_DEFAULT)) return;
   if (id === "preset") {
-    const [, , length, ratio, volume = ""] = PRESETS.find(([k]) => k === e.target.value);
-    state.lane.preset = e.target.value;
-    if (length !== null) {
-      Object.assign(state.lane, { length, ratio, volume });
-      $("#lane-length").value = length;
-      $("#lane-ratio").value = ratio;
-      $("#lane-volume").value = volume;
-    }
-  } else {
-    state.lane[id] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-    if (id === "length" || id === "ratio" || id === "volume") { state.lane.preset = "custom"; $("#lane-preset").value = "custom"; }
+    applyPreset(e.target.value);
+    return;
+  }
+  state.lane[id] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  if (id === "length" || id === "ratio" || id === "volume") {
+    state.lane.preset = "custom";
+    $("#lane-preset").value = "custom";
+    for (const btn of document.querySelectorAll(".pattern")) btn.setAttribute("aria-pressed", "false");
   }
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
   $("#lane-out").innerHTML = laneResults();
@@ -379,12 +383,19 @@ function currentId() {
 }
 
 function render() {
+  const hash = location.hash;
+  state.tab = hash === "#bag" ? "bag" : "all";
+  for (const [id, on] of [["#nav-all", hash === "" || hash === "#"], ["#nav-lane", hash === "#lane"], ["#nav-bag", hash === "#bag"]]) {
+    if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
+  }
+  document.querySelector(".toggles").hidden = state.tab === "bag";
   renderList();
-  if (location.hash === "#lane") renderLane(); else renderDetail();
+  if (hash === "#lane") renderLane(); else renderDetail();
 }
 
 async function load() {
   const el = $("#detail");
+  document.body.dataset.view = "detail";
   el.innerHTML = '<div class="empty"><p>공 목록을 불러오고 있습니다</p></div>';
   try {
     const res = await fetch("data/balls.json");
@@ -403,22 +414,13 @@ async function load() {
   render();
 }
 
-function setTab(tab) {
-  state.tab = tab;
-  state.shown = PAGE_SIZE;
-  $("#tab-all").setAttribute("aria-selected", tab === "all");
-  $("#tab-bag").setAttribute("aria-selected", tab === "bag");
-  document.querySelector(".toggles").hidden = tab === "bag";
-  renderList();
-}
-
-$("#tab-all").addEventListener("click", () => setTab("all"));
-$("#tab-bag").addEventListener("click", () => setTab("bag"));
 $("#more").addEventListener("click", () => { state.shown += PAGE_SIZE; renderList(); });
 for (const id of ["#q", "#f-brand", "#f-cover", "#f-spec", "#f-sale", "#f-recent"]) {
   $(id).addEventListener("input", () => { state.shown = PAGE_SIZE; renderList(); });
 }
 $("#detail").addEventListener("click", (e) => {
+  const pattern = e.target.closest(".pattern");
+  if (pattern) { applyPreset(pattern.dataset.preset); return; }
   if (e.target.id !== "bag-toggle") return;
   const id = currentId();
   if (state.bag.has(id)) state.bag.delete(id); else state.bag.add(id);
