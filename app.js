@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z44";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z45";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -474,7 +474,7 @@ function renderDetail() {
   state.seen = [b.id, ...state.seen.filter((id) => id !== b.id)].slice(0, SEEN_MAX);
   localStorage.setItem(SEEN_KEY, JSON.stringify(state.seen));
   const inBag = state.bag.has(b.id);
-  const facts = [["커버스톡", b.coverstock], ["출고 마감", b.finish], ["코어", b.core], ["출시일", b.released], ["USBC 승인일", b.usbc], ["등급", b.tier ? `${b.tier}${b.tierGuess ? " (HOOK 점수로 추정)" : ""}` : ""]].filter(([, v]) => v);
+  const facts = [["커버스톡", b.coverstock], ["출고 마감", b.finish], ["코어", b.core], ["출시일", b.released && b.kr ? `${b.released} (한국)` : b.released], ["USBC 승인일", b.usbc], ["등급", b.tier ? `${b.tier}${b.tierGuess ? " (HOOK 점수로 추정)" : ""}` : ""]].filter(([, v]) => v);
   let body = "";
   if (b.hasSpec) {
     const candidates = pool(b);
@@ -1291,7 +1291,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z44");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z45");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
