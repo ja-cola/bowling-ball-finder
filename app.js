@@ -367,7 +367,6 @@ function renderLane() {
     <details class="method"><summary>어떻게 계산하나요</summary>
       <p>목표 꺾임 정도는 기준값 6에서 출발합니다. 패턴이 40피트보다 4피트 길어질 때마다 0.9, 오일량이 24mL보다 4mL 많을 때마다 0.5를 더합니다. 구속 26km/h에 350RPM을 균형으로 보고, 회전이 그보다 많으면 빼고 적으면 더합니다. 오일 비율이 낮으면 디퍼렌셜이 높은 공에 벌점을 줍니다.</p>
       <p>볼링에서 널리 쓰는 경험 법칙을 숫자로 옮긴 것이고, 기준값과 가중치는 이 페이지가 정한 값입니다. 레인 바닥 재질, 축 회전과 틸트, 지공에 따라 실제는 달라집니다. 출발점으로 쓰세요.</p></details>`;
-  window.scrollTo(0, 0);
 }
 
 function applyPreset(key) {
@@ -375,7 +374,9 @@ function applyPreset(key) {
   state.lane.preset = key;
   if (preset) Object.assign(state.lane, { length: preset.length, ratio: preset.ratio, volume: preset.volume });
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
+  const before = oilWidth();
   renderLane();
+  animateLane(before);
 }
 
 function onLaneInput(e) {
@@ -392,7 +393,9 @@ function onLaneInput(e) {
     for (const btn of document.querySelectorAll(".pattern")) btn.setAttribute("aria-pressed", "false");
   }
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
+  const before = oilWidth();
   $("#lane-out").innerHTML = laneResults();
+  animateLane(before);
 }
 
 function currentId() {
@@ -408,7 +411,26 @@ function render() {
   document.querySelector(".toggles").hidden = state.tab === "bag";
   $("#headline").innerHTML = state.tab === "bag" ? "내 볼링백. <span>가진 공을 모아 둡니다.</span>" : "볼링공. <span>고르면 비슷한 공을 찾아 줍니다.</span>";
   renderList();
-  if (hash === "#lane") renderLane(); else renderDetail();
+  if (hash === "#lane") { renderLane(); window.scrollTo(0, 0); } else renderDetail();
+  if (document.body.dataset.view === "list") {
+    const last = state.lastId && document.querySelector(`.tile[href="#b=${state.lastId}"] .ball`);
+    if (last) last.style.viewTransitionName = "ball";
+    window.scrollTo(0, hash === "" || hash === "#" ? state.listScroll || 0 : 0);
+  }
+}
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const oilWidth = () => Number(document.querySelector(".lane-oil")?.getAttribute("width")) || 0;
+
+function animateLane(before) {
+  const oil = document.querySelector(".lane-oil");
+  if (!oil || !before || calm.matches) return;
+  const now = Number(oil.getAttribute("width"));
+  if (now === before) return;
+  const timing = { duration: 450, easing: "cubic-bezier(0.2, 0, 0, 1)" };
+  oil.animate([{ transform: `scaleX(${before / now})` }, { transform: "none" }], timing);
+  for (const el of document.querySelectorAll(".lane-mark, .lane-break")) el.animate([{ transform: `translateX(${before - now}px)` }, { transform: "none" }], timing);
+  document.querySelector(".lane-path").animate([{ opacity: 0 }, { opacity: 1 }], timing);
 }
 
 async function load() {
@@ -463,6 +485,16 @@ document.addEventListener("error", (e) => {
     e.target.replaceWith(blank);
   }
 }, true);
-window.addEventListener("hashchange", render);
+$("#list").addEventListener("click", (e) => {
+  const tile = e.target.closest(".tile");
+  if (!tile) return;
+  state.lastId = tile.getAttribute("href").slice(3);
+  state.listScroll = window.scrollY;
+  for (const el of document.querySelectorAll("#list .ball")) el.style.viewTransitionName = "";
+  tile.querySelector(".ball").style.viewTransitionName = "ball";
+});
+window.addEventListener("hashchange", () => {
+  if (document.startViewTransition && !calm.matches) document.startViewTransition(render); else render();
+});
 
 load();

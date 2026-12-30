@@ -193,6 +193,11 @@ dd { overflow-wrap: anywhere; }
   section { margin-top: 52px; }
   section h2 { font-size: 28px; }
 }
+.ball.big { view-transition-name: ball; }
+::view-transition-group(ball) { animation-duration: 0.38s; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
 @media (prefers-reduced-motion: no-preference) {
-  .tile, .card, .pattern, .primary, .more { transition: background-color 0.2s, filter 0.2s; }
+  .tile, .card, .pattern, .primary, .more { transition: background-color 0.2s, filter 0.2s, transform 0.2s; }
+  .tile .ball, .card .ball { transition: transform 0.3s cubic-bezier(0.2, 0, 0, 1); }
+  .tile:hover .ball, .card:hover .ball { transform: scale(1.04); }
+  .tile:active, .card:active, .primary:active, .more:active { transform: scale(0.98); }
 }
