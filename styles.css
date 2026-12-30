@@ -619,7 +619,7 @@ main section > h2, .lane-view { scroll-margin-top: 78px; }
 #count { scroll-margin-top: 90px; }
 @media (max-width: 640px) { .filter-foot { bottom: 72px; } #count { scroll-margin-top: 16px; } }
 @media (max-width: 900px) {
-  .lane-svg { max-height: calc(100svh - 250px); }
+  .lane-svg { max-height: calc(100svh - 246px); }
   .lane-view { scroll-margin-top: 10px; }
 }
 @media (max-width: 640px) {
@@ -693,3 +693,25 @@ main section > h2, .lane-view { scroll-margin-top: 78px; }
 .gap input { width: 120px; min-height: 52px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); font-size: 20px; font-weight: 600; }
 .gap small { font-size: 15px; font-weight: 400; color: var(--ink-2); }
 @media (max-width: 640px) { .lane-fig { max-width: 343px; } .lane-svg { max-width: 300px; margin-inline: auto; } }
+.setup, .pattern-more { border-radius: 14px; background: var(--surface); }
+.setup summary, .pattern-more summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; padding: 8px 16px; font-size: 16px; font-weight: 600; cursor: pointer; list-style: none; }
+.setup summary::-webkit-details-marker, .pattern-more summary::-webkit-details-marker { display: none; }
+.setup summary b { flex: none; color: var(--link); font-weight: 600; }
+.pattern-more { margin-top: 10px; }
+.pattern-more summary::after { content: "+"; color: var(--link); font-size: 22px; }
+.pattern-more[open] summary::after { content: "−"; }
+.pattern-more > :not(summary) { margin-inline: 14px; }
+.pattern-more > .make-open { width: calc(100% - 28px); }
+.pattern-more > .note { padding-bottom: 14px; }
+.setup-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; padding: 8px 16px 18px; }
+.setup-body .wide, .setup-body .check { grid-column: 1 / -1; }
+.setup-body .hand { background: var(--bg); }
+.jump a { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 12px; background: var(--surface); font-size: 16px; font-weight: 600; color: var(--ink); }
+.lane-svg text.break-no { font-size: 9px; font-weight: 700; fill: #fff; stroke: #1d1d1f; stroke-width: 2.4; paint-order: stroke; }
+#lane-out { margin-top: 12px; }
+@media (max-width: 900px) {
+  .lane-view { scroll-margin-top: 72px; }
+  .line-bar { transition: transform 0.25s, opacity 0.25s; }
+  .lane-seen .line-bar { transform: translateY(24px); opacity: 0; pointer-events: none; }
+}
+@media (max-width: 640px) { .lane-form { margin: 14px 0 0; } .lane-head .lead { font-size: 16px; } }
