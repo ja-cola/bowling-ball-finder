@@ -893,3 +893,4 @@ section:has(> .fold), .fold > summary h2 { scroll-margin-top: 150px; }
   body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
   .line-bar { bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
+.my-card .set-title { display: block; margin: 14px 0 8px; font-size: 14px; font-weight: 600; }

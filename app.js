@@ -1,8 +1,9 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z55";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z56";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
 const HOOK_NOTE = "HOOK은 공이 휘는 세기를 1~10점으로 매긴 거예요. 회사가 발표한 값이 아니라 외피, 표면, RG, Diff로 Ballog가 임의로 만든 점수라 정확하지 않아요. 같은 솔리드라도 커버스톡 제품마다 다른 차이는 못 나눠요.";
+const HOOK_SHORT = "HOOK은 임의로 만든 점수라 정확하지 않아요.";
 const BAG_KEY = "bowling-bag";
 const LANE_KEY = "bowling-lane";
 const PROFILE_KEY = "bowling-profile";
@@ -321,13 +322,13 @@ const rpmMeter = () => `<details class="rpm-meter" data-keep="rpm"${state.open.r
 
 // My Bag 위쪽: 내 투구 정보와 모아 둔 것들의 개수
 function myProfile() {
-  const counts = [["#my-balls", "가진 공", state.bag.size], ["#wish-sec", "찜", ballsOf([...state.wish]).length], ["#my-lines-sec", "내 라인", state.lines.length], ["#my-patterns-sec", "내 패턴", state.patterns.mine.length]];
+  const counts = [["#my-balls", "내 볼링공", state.bag.size], ["#wish-sec", "찜", ballsOf([...state.wish]).length], ["#my-lines-sec", "내 라인", state.lines.length], ["#my-patterns-sec", "내 패턴", state.patterns.mine.length]];
   return `<div class="my-card"><h2>내 투구</h2>
       <div class="profile"><label>구속 (km/h)<input id="me-speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>회전수 (RPM)<input id="me-rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 350"></label></div>
-      ${seg("hand", isLeft() ? "left" : "right", [["right", "오른손"], ["left", "왼손"]], "던지는 손")}${seg("axis", rollAxis(), ROLLS, "공 회전 방향")}
+      ${seg("hand", isLeft() ? "left" : "right", [["right", "오른손"], ["left", "왼손"]], "던지는 손")}<span class="set-title">공 회전 방향</span>${seg("axis", rollAxis(), ROLLS, "공 회전 방향")}
       <p class="note" id="me-note">${profileNote()}</p>${rpmMeter()}</div>
     <div class="my-counts">${counts.map(([to, name, n]) => `<button type="button" data-go="${to}"><b>${n}</b>${name}</button>`).join("")}</div>
-    <h2 class="my-title" id="my-balls">가진 공</h2>`;
+    <h2 class="my-title" id="my-balls">내 볼링공</h2>`;
 }
 
 function myPage() {
@@ -436,9 +437,9 @@ function bagCompare(b) {
   if (!owned.length || !b.hasSpec) return "";
   const ranked = owned.map((o) => ({ o, s: similarity(b, o) })).sort((x, y) => y.s - x.s);
   const top = ranked[0];
-  const verdict = top.s >= 80 ? `가진 공 중 ${esc(top.o.name)}와 스펙이 거의 같아요. 쓰임새가 겹칠 수 있어요.`
-    : top.s >= 40 ? `가진 공 중 ${esc(top.o.name)}와 가장 가깝지만 차이가 있어요.`
-    : "가진 공들과 스펙이 달라서 쓰임새가 안 겹쳐요.";
+  const verdict = top.s >= 80 ? `내 볼링공 중 ${esc(top.o.name)}와 스펙이 거의 같아요. 쓰임새가 겹칠 수 있어요.`
+    : top.s >= 40 ? `내 볼링공 중 ${esc(top.o.name)}와 가장 가깝지만 차이가 있어요.`
+    : "내 볼링공들과 스펙이 달라서 쓰임새가 안 겹쳐요.";
   return section("My Bag과 비교", `<p class="verdict">${verdict}</p>${grid(ranked.slice(0, 4).map((r) => r.o), b)}`);
 }
 
@@ -1103,7 +1104,7 @@ function pickFromBall() {
   const list = distinct(base, step === "same" ? similarTo(base, pool) : stepFrom(base, pool, step === "more" ? 1 : -1), 5);
   const title = step === "same" ? `${esc(base.name)}${josa(base.ko || base.name, "과", "와")} 비슷한 공` : `${esc(base.name)}보다 ${step === "more" ? "센" : "약한"} 공`;
   const note = step === "same" ? "스펙이 가까운 순서예요." : `HOOK이 한 단계쯤 ${step === "more" ? "높고" : "낮고"} 나머지 스펙은 비슷한 공이에요. 숫자는 내 공과의 HOOK 차이예요.`;
-  return section(title, grid(list, base, step !== "same") || '<p class="note">지금 파는 공 중에는 맞는 공이 없어요.</p>', note) + '<p class="note">지금 파는 공만 나와요. HOOK은 임의로 만든 점수라 정확하지 않아요.</p>';
+  return section(title, grid(list, base, step !== "same") || '<p class="note">지금 파는 공 중에는 맞는 공이 없어요.</p>', note) + '<p class="note">지금 파는 공만 나와요. ' + HOOK_SHORT + '</p>';
 }
 
 const COVER_SHAPE = { 우레탄: -1, 솔리드: -0.6, 하이브리드: 0, 펄: 0.7 };
@@ -1159,7 +1160,7 @@ function pickResults() {
       ${spare ? "" : `<dl class="fit">${fits.get(top.id).parts.map(([name, , v]) => `<div><dt>${name}</dt><dd><i style="width:${Math.round(v * 100)}%"></i></dd></div>`).join("")}</dl>`}
       <button type="button" class="ghost" data-pick-lane="${esc(top.label)}">이 공으로 라인 보기</button></section>
     ${section("이 공들도 맞아요", grid(rest, spare ? null : { fits }), spare ? "최근에 나온 순서예요." : "조건에 맞는 정도를 100점으로 매긴 순서예요.")}
-    <p class="note">지금 파는 공 중에서 골랐어요.${owned.length ? " 가방에 있는 공은 뺐어요." : ""}${skipped ? ` 가진 공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_NOTE}`} ${spare ? "" : "점수는 공 세기가 절반, 꺾이는 모양이 4분의 1이고 나머지는 회사 권장 레인, 가방 빈자리, 출시 시기예요. 이 비율은 Ballog가 임의로 정했어요. "}사기 전에 볼링장이나 프로샵에서 한 번 물어보세요.</p>`;
+    <p class="note">지금 파는 공 중에서 골랐어요.${owned.length ? " 가방에 있는 공은 뺐어요." : ""}${skipped ? ` 내 볼링공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_SHORT}`} ${spare ? "" : "점수는 공 세기가 절반, 꺾이는 모양이 4분의 1이고 나머지는 회사 권장 레인, 가방 빈자리, 출시 시기예요. 이 비율은 Ballog가 임의로 정했어요. "}사기 전에 볼링장이나 프로샵에서 한 번 물어보세요.</p>`;
 }
 
 // 받침이 있으면 앞의 조사. 숫자는 읽는 소리(영일이삼…)로 본다
@@ -1258,7 +1259,7 @@ function laneResults() {
     ${fold("rolls", rollCompare(plan, ball, line))}
     ${fold("lines", myLineBox(line, ball))}
     ${fold("oil", oilProfile())}
-    <section id="fit-sec"><h2>이 레인에 맞는 공</h2><p class="note">이 레인에 맞는 HOOK 점수(${plan.target.toFixed(1)})에 가까운 순서예요. 숫자는 그 점수와의 차이예요. ${HOOK_NOTE}</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>
+    <section id="fit-sec"><h2>이 레인에 맞는 공</h2><p class="note">이 레인에 맞는 HOOK 점수(${plan.target.toFixed(1)})에 가까운 순서예요. 숫자는 그 점수와의 차이예요. ${HOOK_SHORT}</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>
     ${section("레인이 마르면 바꿀 공", grid(lighter, { hook: plan.target }, true), "몇 게임 치고 나면 오일이 줄어서 공이 일찍 꺾여요. 그때 꺼낼 한 단계 약한 공이에요.")}
     ${laneMath(plan, line.calc, ball)}
     <button type="button" class="line-bar" data-act="to-line" aria-label="추천 라인 그림으로 가기"><span>스탠스<b>${line.stand}</b></span><span>에임스팟<b>${line.arrow}</b></span><span>브레이크 스팟<b>${line.breakBoard}</b></span>${line.physics && !line.gutter ? `<span>입사각<b>${line.angle.toFixed(1)}°</b></span>` : `<span>공 세기<b>${plan.target.toFixed(1)}</b></span>`}</button>`;
@@ -1321,7 +1322,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z55");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z56");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1494,7 +1495,7 @@ function onPatternInput(el) {
 }
 
 const LANE_JUMPS = [[".lane-view", "레인"], [".stance", "스탠스"], ["#roll-sec", "롤 비교"], [".my-line", "내 라인"], ["#fit-sec", "맞는 공"], ["#oil-sec", "오일량"], [".method", "계산"]];
-const setupText = () => esc([`${state.lane.speed}km/h`, `${state.lane.rpm} RPM`, isLeft() ? "왼손" : "오른손", ROLLS.find(([deg]) => deg === rollAxis())?.[1] ?? "중간", findBall(state.lane.ball)?.name ?? "공 안 고름"].join(", "));
+const setupText = () => esc([`${state.lane.speed}km/h`, `${state.lane.rpm} RPM`, isLeft() ? "왼손" : "오른손", ROLLS.find(([deg]) => deg === rollAxis())?.[1] ?? "중간", findBall(state.lane.ball)?.name].filter(Boolean).join(", "));
 
 // 레인 그림이 보이는 동안에는 같은 숫자가 있는 아래쪽 막대를 숨긴다
 const laneWatch = new IntersectionObserver(([entry]) => document.body.classList.toggle("lane-seen", entry.isIntersecting), { threshold: 0.3 });
@@ -1661,7 +1662,7 @@ function renderCompare(ids) {
   if (b && a.hasSpec && b.hasSpec) {
     const gap = b.hook - a.hook;
     const score = Math.round(similarity(a, b));
-    const hook = Math.abs(gap) < 0.4 ? "꺾이는 정도는 거의 같아요." : `${esc(gap > 0 ? b.name : a.name)}가 ${Math.abs(gap) >= 1.5 ? "꽤 많이" : "조금"} 더 꺾여요(차이 ${Math.abs(gap).toFixed(1)}).`;
+    const hook = Math.abs(gap) < 0.4 ? "휘는 정도는 거의 같아요." : `${esc(gap > 0 ? b.name : a.name)}가 ${Math.abs(gap) >= 1.5 ? "훨씬 크게" : "조금 더"} 휘어요(HOOK 차이 ${Math.abs(gap).toFixed(1)}).`;
     const roll = Math.abs(a.rg - b.rg) < 0.015 ? "구르기 시작하는 시점도 비슷해요." : `${esc(a.rg < b.rg ? a.name : b.name)}가 RG가 낮아서 더 일찍 구르기 시작해요.`;
     const role = score >= 80 ? "둘은 쓰임새가 거의 같아요. 둘 다 살 필요는 없어 보여요." : score >= 40 ? "비슷하지만 조금 달라요." : "꽤 다른 공이라 상황에 따라 나눠 쓰기 좋아요.";
     verdict = `<p class="verdict">${role}</p><p class="note">${hook} ${roll}${score >= 40 ? ` 스펙은 ${score}%쯤 비슷해요.` : ""}</p>`;
