@@ -685,22 +685,38 @@ function flashLogo(btn) {
   img.src = url;
 }
 
+let glideFrame = 0;
+function glide(el, to, ms = 420) {
+  const from = el.scrollLeft;
+  const target = clamp(to, 0, el.scrollWidth - el.clientWidth);
+  const start = performance.now();
+  cancelAnimationFrame(glideFrame);
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / ms);
+    el.scrollLeft = from + (target - from) * (1 - (1 - t) ** 3);
+    if (t < 1) glideFrame = requestAnimationFrame(step);
+  };
+  glideFrame = requestAnimationFrame(step);
+}
+
 const brandEdges = () => {
   const el = $("#brands");
   const [prev, next] = document.querySelectorAll(".brand-nav");
   prev.disabled = el.scrollLeft <= 2;
   next.disabled = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
 };
-for (const btn of document.querySelectorAll(".brand-nav")) btn.addEventListener("click", () => $("#brands").scrollBy({ left: Number(btn.dataset.dir) * $("#brands").clientWidth * 0.7, behavior: "smooth" }));
+for (const btn of document.querySelectorAll(".brand-nav")) btn.addEventListener("click", () => glide($("#brands"), $("#brands").scrollLeft + Number(btn.dataset.dir) * $("#brands").clientWidth * 0.7));
 $("#brands").addEventListener("scroll", brandEdges, { passive: true });
 new ResizeObserver(brandEdges).observe($("#brands"));
 $("#brands").addEventListener("wheel", (e) => {
   if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
   e.preventDefault();
-  $("#brands").scrollBy({ left: e.deltaY });
+  cancelAnimationFrame(glideFrame);
+  $("#brands").scrollLeft += e.deltaY;
 }, { passive: false });
 let brandDrag = null;
 $("#brands").addEventListener("pointerdown", (e) => {
+  cancelAnimationFrame(glideFrame);
   if (e.pointerType === "mouse") brandDrag = { x: e.clientX, left: $("#brands").scrollLeft, moved: false };
 });
 window.addEventListener("pointermove", (e) => {
@@ -719,7 +735,7 @@ $("#brands").addEventListener("click", (e) => {
   $("#f-brand").value = btn.dataset.brand;
   flashLogo(btn);
   for (const el of $("#brands").children) el.setAttribute("aria-pressed", el === btn);
-  $("#brands").scrollTo({ left: btn.offsetLeft - ($("#brands").clientWidth - btn.offsetWidth) / 2, behavior: "smooth" });
+  glide($("#brands"), btn.offsetLeft - ($("#brands").clientWidth - btn.offsetWidth) / 2);
   state.shown = PAGE_SIZE;
   renderList();
 });
