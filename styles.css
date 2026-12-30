@@ -781,3 +781,11 @@ main section > h2, .lane-view { scroll-margin-top: 78px; }
 body:not([data-view="list"]) .hook-note, #count:empty ~ .hook-note { display: none; }
 .top-tools { position: relative; z-index: 1; }
 .walk-note { margin: 10px 0 18px; }
+.pick-form { display: grid; gap: 4px; margin-top: 8px; }
+.pick-form .profile { margin: 16px 0 6px; }
+.pick-form [hidden] { display: none; }
+.pick-form .chip-group > span { font-size: 17px; color: var(--ink); }
+.pick-brand { display: grid; gap: 6px; max-width: 412px; margin-top: 8px; font-size: 15px; font-weight: 600; }
+.pick-brand select { min-height: 52px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--ink); font-size: 17px; }
+.pick-top ul { display: grid; gap: 8px; margin: 16px 0 18px; padding-left: 20px; font-size: 17px; line-height: 1.45; }
+@media (max-width: 640px) { .nav { gap: 6px; } .nav a { flex: 1 1 auto; padding: 0 5px; } }
