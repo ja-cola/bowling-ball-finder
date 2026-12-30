@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z73";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z75";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -11,6 +11,7 @@ const LINES_KEY = "bowling-lines";
 const WISH_KEY = "bowling-wish";
 const INTRO_KEY = "bowling-intro";
 const PICK_KEY = "bowling-pick";
+const VIEW_KEY = "bowling-view";
 const PATTERN_KEY = "bowling-patterns";
 const SEEN_KEY = "bowling-seen";
 const SEEN_MAX = 20;
@@ -377,8 +378,23 @@ function surfaceGuide(b) {
   return section("표면 손보기", `<dl class="traits">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`, "패드 번호가 낮을수록 표면이 거칠어져서 일찍 굴러요. 일반적인 방법이라 공마다 차이가 있어요. 대회에서는 경기 중에 표면을 바꾸는 걸 막는 경우가 있으니 규정을 확인하세요.");
 }
 
+const VIEW_IDS = ["q", "f-brand", "f-cover", "f-power", "f-sort", "f-spec", "f-sale", "f-recent"];
+function keepView() {
+  sessionStorage.setItem(VIEW_KEY, JSON.stringify({ feed: state.feed, set: VIEW_IDS.map((id) => { const el = $(`#${id}`); return el.type === "checkbox" ? el.checked : el.value; }) }));
+}
+// 폰이 탭을 정리했다가 다시 열어도 찾던 목록이 그대로 나온다
+function bringView() {
+  let old;
+  try { old = JSON.parse(sessionStorage.getItem(VIEW_KEY)); } catch { return; }
+  if (!old) return;
+  state.feed = old.feed;
+  VIEW_IDS.forEach((id, i) => { const el = $(`#${id}`); if (el.type === "checkbox") el.checked = old.set[i]; else el.value = old.set[i]; });
+  for (const el of $("#brands").children) el.setAttribute("aria-pressed", el.dataset.brand === $("#f-brand").value);
+}
+
 function renderList() {
   const rows = filtered();
+  if (state.tab !== "bag") keepView();
   const active = ["#f-cover", "#f-power", "#f-sort"].filter((id) => $(id).value).length + (state.tab === "bag" ? 0 : [["#f-sale", false], ["#f-spec", false], ["#f-recent", true]].filter(([id, base]) => $(id).checked !== base).length);
   $("#filter-label").innerHTML = active ? `필터 <b>${active}</b>` : "필터";
   $("#filter-chips").innerHTML = filterChips();
@@ -702,6 +718,18 @@ function drawTune(pressed) {
   if (mark && was.x !== shoeX()) mark.animate([{ transform: `translateX(${was.x - shoeX()}px)` }, { transform: "none" }], { duration: 150, easing: "ease-out" });
 }
 
+// 화면 아래에 잠깐 뜨는 안내. 지운 것은 그동안 되돌릴 수 있다
+let toastTimer = 0;
+function toast(text, undo) {
+  const el = $("#toast");
+  clearTimeout(toastTimer);
+  el.innerHTML = `<span>${esc(text)}</span>${undo ? '<button type="button">되돌리기</button>' : ""}`;
+  el.hidden = false;
+  const close = () => { el.hidden = true; };
+  el.querySelector("button")?.addEventListener("click", () => { undo(); close(); });
+  toastTimer = setTimeout(close, undo ? 7000 : 2600);
+}
+
 const calmMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tuneNumber = (field) => document.querySelector(`[data-tune^="${field},"]`)?.parentElement.querySelector("b");
 // 움직이는 동안에는 새 숫자와 옛 숫자가 함께 있으므로 앞의 새 숫자만 읽는다
@@ -770,13 +798,19 @@ function saveLines(lines) {
 function onMyLine(act) {
   const ball = findBall(state.lane.ball), key = lineKey(), ballId = ball?.id ?? "";
   const rest = state.lines.filter((x) => x.key !== key || x.ball !== ballId);
-  if (act === "line-delete") { saveLines(rest); return; }
+  if (act === "line-delete") {
+    const before = state.lines;
+    saveLines(rest);
+    toast("저장한 라인을 지웠어요", () => saveLines(before));
+    return;
+  }
   const [stand, arrow, breakBoard] = ["stand", "arrow", "breakBoard"].map((id) => Number($(`#my-${id}`).value));
   if (![stand, arrow, breakBoard].every((n) => n >= 1 && n <= 39)) { $("#my-error").textContent = "세 칸 모두 1에서 39 사이 보드 번호로 적어 주세요."; return; }
   const calc = lineFor(lanePlan(state.lane), ball);
   const pattern = allPatterns().find((p) => p.k === state.lane.preset)?.name ?? `직접 넣은 패턴 ${state.lane.length}피트`;
   state.tune = null;
   saveLines([{ key, ball: ballId, ballName: ball?.name ?? "", ballLabel: ball?.label ?? "", pattern, lane: { ...state.lane }, stand, arrow, breakBoard, calc: { stand: calc.stand, arrow: calc.arrow } }, ...rest]);
+  toast("이 라인을 저장했어요. My Bag에도 있어요");
 }
 
 function setLine(line) {
@@ -1418,7 +1452,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z73");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z75");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1524,7 +1558,7 @@ function currentPattern() {
   const v = state.lane;
   const p = allPatterns().find((x) => x.k === v.preset);
   const facts = [`${v.length}피트`, v.volume && `${v.volume}mL`, v.ratio && `${v.ratio}:1`, levelOf(p ?? v)].filter(Boolean);
-  return `<div class="picked" aria-live="polite"><span>지금 고른 패턴</span><strong>${esc(p?.name ?? "직접 넣은 값")}</strong><small>${facts.map(esc).join(" · ")}</small></div>`;
+  return `<button type="button" class="picked" data-act="patterns-open" aria-live="polite"><span>지금 고른 패턴</span><strong>${esc(p?.name ?? "직접 넣은 값")}</strong><small>${facts.map(esc).join(" · ")}</small><b class="picked-go">바꾸기</b></button>`;
 }
 
 function patternBox() {
@@ -1543,10 +1577,10 @@ function patternBox() {
   const group = (list) => `<div class="${detailed && mode !== "delete" ? "patterns" : "pattern-chips"}">${list.map(item).join("")}</div>`;
   const mine = listed.filter((p) => p.mine), rest = listed.filter((p) => !p.mine);
   const chips = !listed.length ? '<p class="note">목록이 비었어요. 추가를 눌러 넣어 주세요.</p>'
-    : mine.length ? `<p class="set-title">내 패턴</p>${group(mine)}${rest.length ? `<p class="set-title">다른 패턴</p>${group(rest)}` : ""}` : group(rest);
-  return `${currentPattern()}<details class="pattern-more" data-keep="patterns"${state.open.patterns ? " open" : ""}><summary>패턴 바꾸기</summary>${chips}
+    : `${mine.length ? `<p class="set-title">내 패턴</p>${group(mine)}` : ""}${rest.length ? `<p class="set-title">다른 패턴</p>${group(rest)}` : ""}`;
+  return `${currentPattern()}<details class="pattern-more" data-keep="patterns"${state.open.patterns ? " open" : ""}><summary>내 패턴, 목록</summary><button type="button" class="make-open" data-act="maker-open">내 패턴 직접 넣기</button>${chips}
     <div class="pattern-tools"><div class="seg" role="group" aria-label="보기 방식"><button type="button" data-pattern-view="simple" aria-pressed="${!detailed}">간단히</button><button type="button" data-pattern-view="detail" aria-pressed="${detailed}">자세히</button></div>${tool("add", "추가")}${tool("delete", "삭제")}</div>
-    <button type="button" class="make-open" data-act="maker-open">내 패턴 직접 넣기</button>${find}
+    ${find}
     <p class="note">${mode === "delete" ? "위 목록에서 누르면 빠져요. 직접 만든 패턴은 완전히 지워져요." : "내 목록은 이 브라우저에만 저장돼요."}</p></details>`;
 }
 
@@ -1576,6 +1610,14 @@ function onPatternClick(t) {
     applyPreset(patternAdd);
     return;
   } else if (patternRemove) {
+    const before = structuredClone(p), preset = state.lane.preset, { name } = allPatterns().find((x) => x.k === patternRemove);
+    toast(`${name} 패턴을 뺐어요`, () => {
+      state.patterns = before;
+      state.lane.preset = preset;
+      savePatterns();
+      localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
+      if ($("#pattern-box")) $("#pattern-box").innerHTML = patternBox();
+    });
     if (p.mine.some((m) => m.k === patternRemove)) p.mine = p.mine.filter((m) => m.k !== patternRemove);
     else p.hidden.push(patternRemove);
     p.added = p.added.filter((k) => k !== patternRemove);
@@ -1925,6 +1967,7 @@ async function load() {
 $("#brands").innerHTML = ["", ...tally("brand").sort((a, b) => brandRank(a) - brandRank(b))].map((v) => `<button type="button" data-brand="${esc(v)}" aria-pressed="${v === ""}"><span>${esc(v || "전체")}</span></button>`).join("");
   for (const v of tally("brand")) new Image().src = brandLogo(v);
   brandEdges();
+  bringView();
   render();
   showIntro();
 }
@@ -1953,6 +1996,7 @@ $("#detail").addEventListener("click", (e) => {
     document.querySelector(".bag-lines").scrollLeft = row;
     return;
   }
+  if (e.target.closest('[data-act="patterns-open"]')) { const list = $(".pattern-more"); list.open = !list.open; return; }
   const way = e.target.closest("[data-way]");
   if (way) { onWay(way.dataset.way); return; }
   const tune = e.target.closest("[data-tune]");
@@ -2014,21 +2058,25 @@ $("#detail").addEventListener("click", (e) => {
   }
   if (e.target.classList.contains("core-img")) { e.target.classList.toggle("zoom"); return; }
   if (e.target.id === "wish-toggle") {
-    const id = currentId(), on = !state.wish.has(id);
+    const id = currentId(), on = !state.wish.has(id), before = [...state.wish];
     if (on) state.wish.add(id); else state.wish.delete(id);
     localStorage.setItem(WISH_KEY, JSON.stringify([...state.wish]));
     e.target.setAttribute("aria-pressed", on);
     e.target.textContent = on ? "찜 빼기" : "찜하기";
-    $("#wish-note").innerHTML = on ? 'My Bag의 ‘찜한 공’에 담았어요. <a href="#bag">보러 가기</a>' : "찜에서 뺐어요.";
+    $("#wish-note").innerHTML = on ? 'My Bag의 ‘찜한 공’에 담았어요. <a href="#bag">보러 가기</a>' : "";
     renderList();
+    if (!on) toast("찜에서 뺐어요", () => { state.wish = new Set(before); localStorage.setItem(WISH_KEY, JSON.stringify(before)); render(); });
     return;
   }
   if (e.target.id !== "bag-toggle") return;
   const id = currentId();
-  if (state.bag.has(id)) state.bag.delete(id); else state.bag.add(id);
-  localStorage.setItem(BAG_KEY, JSON.stringify([...state.bag]));
-  render();
+  const before = [...state.bag], had = state.bag.has(id), { name, ko } = state.byId.get(id);
+  if (had) state.bag.delete(id); else state.bag.add(id);
+  const keep = () => { localStorage.setItem(BAG_KEY, JSON.stringify([...state.bag])); render(); };
+  keep();
   $("#bag-toggle").focus({ preventScroll: true });
+  const what = `${name}${josa(ko || name, "을", "를")}`;
+  if (had) toast(`${what} My Bag에서 뺐어요`, () => { state.bag = new Set(before); keep(); }); else toast(`${what} My Bag에 담았어요`);
 });
 $("#maker").addEventListener("click", onMakerClick);
 $("#photo-alert").addEventListener("click", (e) => {
@@ -2426,6 +2474,14 @@ const brandEdges = () => {
 };
 for (const btn of document.querySelectorAll(".brand-nav")) btn.addEventListener("click", () => glide($("#brands"), $("#brands").scrollLeft + Number(btn.dataset.dir) * $("#brands").clientWidth * 0.7));
 $("#brands").addEventListener("scroll", brandEdges, { passive: true });
+
+// 지금 보고 있는 메뉴를 다시 누르면 맨 위로 간다
+document.querySelector(".nav").addEventListener("click", (e) => {
+  const link = e.target.closest("a");
+  if (!link || link.hash !== location.hash) return;
+  e.preventDefault();
+  window.scrollTo({ top: 0, behavior: calmMotion() ? "auto" : "smooth" });
+});
 
 // −, + 버튼을 꾹 누르면 뗄 때까지 되풀이한다
 const HOLD = '[data-tune]:not([data-tune="reset"]), [data-step], [data-rv]:not([data-rv="start"]):not([data-rv="end"])';
