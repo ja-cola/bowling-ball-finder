@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z25";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z26";
 
 const PAGE_SIZE = 60;
 const BAG_KEY = "bowling-bag";
@@ -6,6 +6,7 @@ const LANE_KEY = "bowling-lane";
 const PROFILE_KEY = "bowling-profile";
 const LINES_KEY = "bowling-lines";
 const WISH_KEY = "bowling-wish";
+const INTRO_KEY = "bowling-intro";
 const PATTERN_KEY = "bowling-patterns";
 const SEEN_KEY = "bowling-seen";
 const SEEN_MAX = 20;
@@ -248,9 +249,32 @@ function filterChips() {
 
 const ROLES = [["하이", "오일이 많은 레인에서 쓰는 강한 공"], ["미드", "제일 자주 쓰는 중간 강도 공"], ["엔트리", "레인이 말랐을 때 꺼내는 약한 공"], ["스페어", "핀이 남았을 때 곧게 치는 공"]];
 
-function wishSection() {
-  const list = LISTS.wish().map((id) => state.byId.get(id)).filter(Boolean);
-  return `<section id="wish-sec"><h2>찜한 공${list.length ? ` ${list.length}개` : ""}</h2>${grid(list, null) || '<p class="note">사고 싶은 공을 열어 ‘찜하기’를 누르면 여기에 모여요.</p>'}</section>`;
+const ballsOf = (ids) => ids.map((id) => state.byId.get(id)).filter(Boolean);
+const myPart = (id, title, body, empty) => `<section class="my-part" id="${id}"><h2>${title}</h2>${body || `<p class="note">${empty}</p>`}</section>`;
+const seg = (name, now, options, label) => `<div class="hand" role="group" aria-label="${label}" style="grid-template-columns:repeat(${options.length},1fr)">${options.map(([value, text]) => `<button type="button" data-me="${name}" data-value="${value}" aria-pressed="${now === value}">${text}</button>`).join("")}</div>`;
+
+// My Bowling Bag 위쪽: 내 투구 정보와 모아 둔 것들의 개수
+function myProfile() {
+  const counts = [["#my-balls", "가진 공", state.bag.size], ["#wish-sec", "찜", ballsOf([...state.wish]).length], ["#my-lines-sec", "내 라인", state.lines.length], ["#my-patterns-sec", "내 패턴", state.patterns.mine.length]];
+  return `<div class="my-card"><h2>내 투구</h2>
+      <div class="profile"><label>구속 (km/h)<input id="me-speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>회전수 (RPM)<input id="me-rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 350"></label></div>
+      ${seg("hand", isLeft() ? "left" : "right", [["right", "오른손"], ["left", "왼손"]], "던지는 손")}${seg("axis", rollAxis(), ROLLS, "공 회전 방향")}
+      <p class="note" id="me-note">${profileNote()}</p></div>
+    <div class="my-counts">${counts.map(([to, name, n]) => `<button type="button" data-go="${to}"><b>${n}</b>${name}</button>`).join("")}</div>
+    <h2 class="my-title" id="my-balls">가진 공</h2>`;
+}
+
+function myPage() {
+  const lines = state.lines.map((x, i) => `<li><button type="button" data-open-line="${i}"><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "공 안 고름", `서는 곳 ${x.stand}`, `겨냥 ${x.arrow}`].join(", "))}</span></button></li>`).join("");
+  const patterns = state.patterns.mine.map((p) => `<li><button type="button" data-open-pattern="${esc(p.k)}"><strong>${esc(p.name)}</strong><span>${esc([`${p.length}피트`, p.volume && `${p.volume}mL`, p.ratio && `${p.ratio}:1`].filter(Boolean).join(", "))}</span></button></li>`).join("");
+  const wish = ballsOf(LISTS.wish()), seen = ballsOf(state.seen).slice(0, 4);
+  return myPart("wish-sec", "찜한 공", grid(wish, null), "사고 싶은 공을 열어 ‘찜하기’를 누르면 여기에 모여요.")
+    + myPart("my-lines-sec", "내 라인", lines && `<ul class="my-lines">${lines}</ul>`, "오일 패턴 화면에서 맞았던 라인을 저장하면 여기에 모여요.")
+    + myPart("my-patterns-sec", "내 패턴", patterns && `<ul class="my-lines">${patterns}</ul>`, "오일 패턴 화면의 ‘내 패턴 직접 넣기’로 만든 패턴이 여기에 모여요.")
+    + (seen.length ? myPart("my-seen", "최근 본 공", grid(seen, null)) : "")
+    + bagGaps()
+    + `<section class="my-part"><h2>백업하고 보내기</h2><p class="note">기록은 이 브라우저에만 저장돼요. 백업 링크를 만들어 두면 지워지거나 폰을 바꿔도 되살릴 수 있어요.</p>
+      <div class="my-actions"><button type="button" class="primary" data-act="backup">내 기록 백업</button>${state.bag.size ? '<button type="button" class="ghost" data-act="share">볼링백만 보내기</button>' : ""}<button type="button" class="ghost" data-act="intro">사용법 다시 보기</button></div><output id="share-out"></output></section>`;
 }
 
 function bagGaps() {
@@ -284,7 +308,7 @@ function renderList() {
   $("#filter-toggle").classList.toggle("on", active > 0);
   $("#bagbar").innerHTML = state.tab !== "bag" ? ""
     : state.shared ? `<button type="button" class="primary" data-act="import">My Bowling Bag에 담기</button><a class="ghost" href="#bag">My Bowling Bag 보기</a>`
-    : `<div class="profile"><label>내 구속 (km/h)<input id="me-speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>내 회전수 (RPM)<input id="me-rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 350"></label><p class="note" id="me-note">${profileNote()}</p></div>${state.bag.size ? `<button type="button" class="ghost" data-act="share">볼링백만 보내기</button>` : ""}<button type="button" class="ghost" data-act="backup">내 기록 백업</button><output id="share-out"></output>`;
+    : myProfile();
   $("#count").textContent = state.tab === "bag" && !state.shared && !state.bag.size
     ? "아직 담은 공이 없어요. 공을 열어 ‘My Bowling Bag에 담기’를 누르세요."
     : `${rows.length.toLocaleString("ko-KR")}개${state.guess ? ". 똑같은 이름은 없어서 비슷한 이름을 보여 드려요." : ""}`;
@@ -300,9 +324,10 @@ function renderList() {
   $("#feeds").hidden = state.tab === "bag";
   for (const btn of $("#feeds").children) btn.setAttribute("aria-pressed", btn.dataset.feed === state.feed);
   if (state.tab !== "bag" && !rows.length) $("#count").textContent = state.feed === "seen" && !state.seen.length ? "아직 본 공이 없어요. 공을 열어 보면 여기에 모여요." : state.feed === "wish" && !state.wish.size ? "아직 찜한 공이 없어요. 사고 싶은 공을 열어 ‘찜하기’를 누르세요." : (active && $("#q").value.trim() ? "필터에 걸려서 안 보일 수 있어요. 필터를 지우고 다시 찾아 보세요." : "조건에 맞는 공이 없어요.");
-  $("#bag-gaps").innerHTML = state.tab === "bag" && !state.shared ? wishSection() + bagGaps() : "";
+  $("#bag-gaps").innerHTML = state.tab === "bag" && !state.shared ? myPage() : "";
   $("#more").hidden = rows.length <= state.shown;
   $("#bag-count").textContent = state.bag.size;
+  $("#wish-count").textContent = state.wish.size;
 }
 
 function card(b, base, showHook = false) {
@@ -605,11 +630,15 @@ function onMyLine(act) {
   saveLines([{ key, ball: ballId, ballName: ball?.name ?? "", ballLabel: ball?.label ?? "", pattern, lane: { ...state.lane }, stand, arrow, breakBoard, calc: { stand: calc.stand, arrow: calc.arrow } }, ...rest]);
 }
 
-function openLine(line) {
+function setLine(line) {
   Object.assign(state.lane, line.lane, { ball: line.ballLabel });
   state.profile.hand = line.key[0] === "L" ? "left" : "right";
   localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
+}
+
+function openLine(line) {
+  setLine(line);
   renderLane();
   $(".lane-view").scrollIntoView({ block: "start" });
 }
@@ -1041,7 +1070,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z25");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z26");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1256,11 +1285,15 @@ function renderLane() {
   watchLane();
 }
 
-function applyPreset(key) {
+function setPattern(key) {
   const preset = allPatterns().find((p) => p.k === key);
   state.lane.preset = key;
   if (preset) Object.assign(state.lane, { length: preset.length, ratio: preset.ratio, volume: preset.volume });
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
+}
+
+function applyPreset(key) {
+  setPattern(key);
   const before = laneKey();
   renderLane();
   animateLane(before);
@@ -1404,7 +1437,7 @@ function render() {
   for (const el of document.querySelectorAll(".brandbar, .filters")) el.hidden = state.tab === "bag";
   if (state.tab === "bag") $("#filter-panel").hidden = true;
   $("#filter-toggle").setAttribute("aria-expanded", String(!$("#filter-panel").hidden));
-  $("#headline").innerHTML = state.shared ? `받은 볼링백. <span>공 ${state.shared.size}개예요. 담으면 My Bowling Bag에 더해져요.</span>` : state.tab === "bag" ? "My Bowling Bag. <span>가진 공을 담아 두세요. 다른 공을 볼 때 가진 공과 비슷한지 알려 드려요.</span>" : "Lookin' for?";
+  $("#headline").innerHTML = state.shared ? `받은 볼링백. <span>공 ${state.shared.size}개예요. 담으면 My Bowling Bag에 더해져요.</span>` : state.tab === "bag" ? "My Bowling Bag." : "Lookin' for?";
   renderList();
   if (hash === "#lane") { renderLane(); window.scrollTo(0, 0); } else if (hash === "#spare") { renderSpare(); window.scrollTo(0, 0); } else if (params.has("save")) { renderRestore(params.get("save")); window.scrollTo(0, 0); } else if (params.has("vs")) { renderCompare(params.get("vs").split(",")); window.scrollTo(0, 0); } else renderDetail();
   if (document.body.dataset.view === "list") {
@@ -1526,6 +1559,7 @@ $("#brands").innerHTML = ["", ...tally("brand").sort((a, b) => brandRank(a) - br
   for (const url of Object.values(BRAND_LOGO)) new Image().src = url;
   brandEdges();
   render();
+  showIntro();
 }
 
 $("#more").addEventListener("click", () => { state.shown += PAGE_SIZE; renderList(); });
@@ -1763,7 +1797,48 @@ async function showLink(url, done) {
   $("#share-out").innerHTML = `${copied ? done : "아래 링크를 길게 눌러 복사하세요."}<input type="text" readonly value="${esc(url)}" aria-label="복사할 링크">`;
 }
 
-$("#bagbar").addEventListener("click", async (e) => {
+document.querySelector(".top-tools").addEventListener("click", (e) => {
+  const act = e.target.closest("[data-top]")?.dataset.top;
+  if (act === "help") $("#intro").showModal();
+  else if (act === "wish") {
+    const show = () => glideTo($("#wish-sec"));
+    if (location.hash === "#bag") show();
+    else { location.hash = "bag"; setTimeout(show, 350); }
+  } else if (act === "search") {
+    location.hash = "";
+    setTimeout(() => { window.scrollTo(0, 0); $("#q").focus(); }, 350);
+  }
+});
+
+// 들어올 때 한 번 사용법을 띄운다. 받은 링크로 들어왔을 때는 그 내용을 먼저 보여 준다
+function showIntro() {
+  if (/^#(save|bag)=/.test(location.hash) || sessionStorage.getItem(INTRO_KEY) || localStorage.getItem(INTRO_KEY) === dayText(0)) return;
+  sessionStorage.setItem(INTRO_KEY, "1");
+  $("#intro").showModal();
+}
+$("#intro").addEventListener("click", (e) => {
+  const act = e.target === e.currentTarget ? "close" : e.target.dataset.intro;
+  if (act === "today") localStorage.setItem(INTRO_KEY, dayText(0));
+  if (act) $("#intro").close();
+});
+
+async function onMyPage(e) {
+  if (e.target.closest('[data-act="intro"]')) { $("#intro").showModal(); return; }
+  const go = e.target.closest("[data-go]"), me = e.target.closest("[data-me]");
+  if (go) { glideTo($(go.dataset.go)); return; }
+  if (me) {
+    state.profile[me.dataset.me] = me.dataset.me === "axis" ? Number(me.dataset.value) : me.dataset.value;
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
+    for (const btn of me.parentElement.children) btn.setAttribute("aria-pressed", btn === me);
+    return;
+  }
+  const line = e.target.closest("[data-open-line]"), pattern = e.target.closest("[data-open-pattern]");
+  if (line || pattern) {
+    if (line) setLine(state.lines[Number(line.dataset.openLine)]);
+    else setPattern(pattern.dataset.openPattern);
+    location.hash = "lane";
+    return;
+  }
   const act = e.target.closest("[data-act]")?.dataset.act;
   if (act === "import") {
     for (const id of state.shared) state.bag.add(id);
@@ -1774,7 +1849,9 @@ $("#bagbar").addEventListener("click", async (e) => {
   } else if (act === "backup") {
     await showLink(`${location.origin}${location.pathname}#save=${await packRecords()}`, "백업 링크를 복사했어요. 카톡 나에게 보내기나 메모에 붙여 넣어 두세요. 그 링크를 열면 기록이 돌아와요.");
   }
-});
+}
+$("#bagbar").addEventListener("click", onMyPage);
+$("#bag-gaps").addEventListener("click", onMyPage);
 function flashLogo(btn) {
   const url = BRAND_LOGO[btn.dataset.brand];
   if (!url || btn.querySelector(".brand-flash")) return;
