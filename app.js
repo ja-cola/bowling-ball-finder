@@ -149,7 +149,7 @@ function renderList() {
     : state.shared ? `<button type="button" class="primary" data-act="import">내 볼링백에 담기</button><a class="ghost" href="#bag">내 볼링백 보기</a>`
     : state.bag.size ? `<button type="button" class="ghost" data-act="share">링크로 내보내기</button><output id="share-out"></output>` : "";
   $("#count").textContent = state.tab === "bag" && !state.shared && !state.bag.size
-    ? "아직 담은 공이 없습니다. 공을 열어 ‘내 볼링백에 담기’를 누르세요."
+    ? "아직 담은 공이 없어요. 공을 열어 ‘내 볼링백에 담기’를 누르세요."
     : `${rows.length.toLocaleString("ko-KR")}개`;
   $("#list").innerHTML = rows.slice(0, state.shown).map((b) => `
     <li><a class="tile" href="#b=${b.id}">
@@ -186,11 +186,11 @@ function traits(b) {
   const lane = { 솔리드: "오일이 많은 레인에서 일찍 레인을 잡는 커버", 펄: "앞에서 미끄러지고 뒤에서 반응하는 커버. 오일이 중간이거나 적은 레인", 하이브리드: "솔리드와 펄의 중간 성격", 우레탄: "일찍 구르고 완만하게 움직이는 커버. 짧은 패턴이나 컨트롤용", 폴리에스터: "거의 꺾이지 않는 커버. 스페어용" }[b.cover];
   if (lane) out.push(["외피", `${b.cover}. ${lane}`]);
   if (b.hasSpec) {
-    out.push(["RG", `${b.rg.toFixed(3)}. ${b.rg < 2.5 ? "낮은 편이라 일찍 구르기 시작합니다" : b.rg <= 2.55 ? "중간 정도입니다" : "높은 편이라 길게 가다가 늦게 구릅니다"}`]);
-    out.push(["디퍼렌셜", `${b.diff.toFixed(3)}. ${b.diff < 0.035 ? "낮아서 움직임이 완만하고 예측하기 쉽습니다" : b.diff <= 0.05 ? "중간 정도입니다" : "높아서 꺾이는 폭이 큽니다"}`]);
+    out.push(["RG", `${b.rg.toFixed(3)}. ${b.rg < 2.5 ? "낮은 편이라 일찍 구르기 시작해요" : b.rg <= 2.55 ? "중간 정도예요" : "높은 편이라 길게 가다가 늦게 굴러요"}`]);
+    out.push(["디퍼렌셜", `${b.diff.toFixed(3)}. ${b.diff < 0.035 ? "낮아서 움직임이 완만하고 예측하기 쉬워요" : b.diff <= 0.05 ? "중간 정도예요" : "높아서 꺾이는 폭이 커요"}`]);
   }
-  if (b.coreType === "비대칭") out.push(["코어", `비대칭${b.mb !== null ? ` (매스바이어스 ${b.mb.toFixed(3)})` : ""}. 꺾이는 지점이 더 뚜렷한 편입니다`]);
-  else if (b.coreType === "대칭") out.push(["코어", "대칭. 움직임이 고르고 다루기 쉬운 편입니다"]);
+  if (b.coreType === "비대칭") out.push(["코어", `비대칭${b.mb !== null ? ` (매스바이어스 ${b.mb.toFixed(3)})` : ""}. 꺾이는 지점이 더 뚜렷한 편이에요`]);
+  else if (b.coreType === "대칭") out.push(["코어", "대칭. 움직임이 고르고 다루기 쉬운 편이에요"]);
   if (b.lane) out.push(["제조사 권장 레인", b.lane]);
   return out;
 }
@@ -200,9 +200,9 @@ function bagCompare(b) {
   if (!owned.length || !b.hasSpec) return "";
   const ranked = owned.map((o) => ({ o, s: similarity(b, o) })).sort((x, y) => y.s - x.s);
   const top = ranked[0];
-  const verdict = top.s >= 80 ? `가진 공 중 ${esc(top.o.name)}와 스펙이 거의 같습니다. 역할이 겹칠 수 있습니다.`
-    : top.s >= 40 ? `가진 공 중 ${esc(top.o.name)}와 가장 가깝지만 차이가 있습니다.`
-    : "가진 공들과 스펙이 달라 다른 역할을 맡을 수 있습니다.";
+  const verdict = top.s >= 80 ? `가진 공 중 ${esc(top.o.name)}와 스펙이 거의 같아요. 역할이 겹칠 수 있어요.`
+    : top.s >= 40 ? `가진 공 중 ${esc(top.o.name)}와 가장 가깝지만 차이가 있어요.`
+    : "가진 공들과 스펙이 달라 다른 역할을 맡을 수 있어요.";
   return section("내 볼링백과 비교", `<p class="verdict">${verdict}</p>${grid(ranked.slice(0, 4).map((r) => r.o), b)}`);
 }
 
@@ -232,17 +232,17 @@ function renderDetail() {
       <label><input type="checkbox" id="sim-sale"${state.simSale ? " checked" : ""}> 판매 중만</label>
       <label><input type="checkbox" id="sim-other"${state.simOther ? " checked" : ""}> 다른 브랜드만</label></div>`;
     body += bagCompare(b);
-    body += `<section><h2>비슷한 공</h2><p class="note">스펙이 가까운 순서예요. 숫자는 얼마나 가까운지이고, 구질까지 같다는 뜻은 아니에요.</p>${chips}${grid(similar, b) || '<p class="note">조건에 맞는 공이 없습니다.</p>'}</section>`;
+    body += `<section><h2>비슷한 공</h2><p class="note">스펙이 가까운 순서예요. 숫자는 얼마나 가까운지이고, 구질까지 같다는 뜻은 아니에요.</p>${chips}${grid(similar, b) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>`;
     body += section("조금 덜 꺾이는 공", grid(shifted(-1), b, true), "한 단계쯤 덜 꺾이면서 나머지는 비슷한 공이에요.");
     body += section("조금 더 꺾이는 공", grid(shifted(1), b, true), "한 단계쯤 더 꺾이면서 나머지는 비슷한 공이에요.");
   } else {
-    body += `<section><h2>비슷한 공</h2><p class="note">이 공은 RG와 디퍼렌셜 자료가 없어 비슷한 공을 계산할 수 없습니다.</p></section>`;
+    body += `<section><h2>비슷한 공</h2><p class="note">이 공은 RG와 디퍼렌셜 자료가 없어 비슷한 공을 계산할 수 없어요.</p></section>`;
   }
   const brandBalls = state.balls.filter((o) => o.brand === b.brand && o.id !== b.id);
   const line = brandBalls.filter((o) => (o.line === b.line || o.name.toLowerCase().startsWith(b.line + " ")) && b.line.length > 2).slice(0, 8);
   const lineIds = new Set(line.map((o) => o.id));
   body += section(`같은 계열 (${esc(b.lineName)})`, grid(line, null));
-  body += section(`${esc(b.brand)}의 다른 공`, grid(brandBalls.filter((o) => !lineIds.has(o.id)).slice(0, 8), null), "최근에 나온 순서입니다.");
+  body += section(`${esc(b.brand)}의 다른 공`, grid(brandBalls.filter((o) => !lineIds.has(o.id)).slice(0, 8), null), "최근에 나온 순서예요.");
 
   el.innerHTML = `
     <a class="back" href="#">목록으로</a>
@@ -274,10 +274,10 @@ function renderDetail() {
     </section>
     ${body}
     <section><h2>스펙</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
-      <p class="note">RG와 디퍼렌셜은 15파운드 기준입니다. 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있습니다.</p></section>
+      <p class="note">RG와 디퍼렌셜은 15파운드 기준이에요. 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.</p></section>
     <details class="method"><summary>어떻게 계산하나요</summary>
-      <p>두 공의 RG 차이(0.03을 한 단위로), 디퍼렌셜 차이(0.008), 매스바이어스 차이(0.008), 외피 종류, 코어의 대칭 여부, 표면 마감의 거칠기를 하나의 거리로 합칩니다. 거리가 0이면 100%이고 멀어질수록 낮아집니다. 사람이 고른 추천이 아니라 같은 공식으로 계산한 결과입니다.</p>
-      <p>자료는 볼링공 도감(${esc(state.exported)} 기준, ${state.balls.length.toLocaleString("ko-KR")}개)에서 가져왔습니다. 스펙이 없는 공은 계산에서 빠집니다.</p></details>`;
+      <p>두 공의 RG 차이(0.03을 한 단위로), 디퍼렌셜 차이(0.008), 매스바이어스 차이(0.008), 외피 종류, 코어의 대칭 여부, 표면 마감의 거칠기를 하나의 거리로 합쳐요. 거리가 0이면 100%이고 멀어질수록 낮아져요. 사람이 고른 추천이 아니라 같은 공식으로 계산한 결과예요.</p>
+      <p>자료는 볼링공 도감(${esc(state.exported)} 기준, ${state.balls.length.toLocaleString("ko-KR")}개)에서 가져왔어요. 스펙이 없는 공은 계산에서 빠져요.</p></details>`;
   el.scrollTop = 0;
   window.scrollTo(0, 0);
 }
@@ -368,7 +368,7 @@ function laneDiagram(plan, line) {
     <path class="lane-path" d="${path}"/>
     <circle class="lane-break" cx="${xOf(line.breakBoard)}" cy="${yOf(plan.length)}" r="3.5"/>
   </svg>
-  <figcaption>${known ? "패턴 표의 구간별 로드 값으로 그렸습니다." : "이 패턴은 표가 없어 길이와 비율로 추정한 모양입니다."} 진할수록 오일이 많고, 숫자는 파울 라인부터의 거리(피트)입니다. 흰 선은 추천 라인, 점은 공이 꺾이는 곳입니다.</figcaption></figure>`;
+  <figcaption>${known ? "패턴 표의 구간별 로드 값으로 그렸어요." : "이 패턴은 표가 없어 길이와 비율로 추정한 모양이에요."} 진할수록 오일이 많고, 숫자는 파울 라인부터의 거리(피트)예요. 흰 선은 추천 라인, 점은 공이 꺾이는 곳이에요.</figcaption></figure>`;
 }
 
 function laneResults() {
@@ -391,19 +391,19 @@ function laneResults() {
   const used = new Set();
   const main = pick(plan.target, 8, used);
   const lighter = pick(Math.max(1.5, plan.target - 1.4), 4, used);
-  const style = plan.balance > 1.2 ? "구속에 비해 회전이 많은 편입니다. 공이 일찍 꺾이기 쉬워 한 단계 약한 공, RG가 높은 공을 우선했습니다."
-    : plan.balance < 0.85 ? "회전에 비해 구속이 빠른 편입니다. 공이 밀리기 쉬워 한 단계 강한 공, RG가 낮은 공을 우선했습니다."
-    : "구속과 회전이 균형에 가까워 투구 성향으로 더하거나 뺀 것이 거의 없습니다.";
-  const lane = plan.length <= 36 ? "짧은 패턴이라 공이 일찍 꺾입니다. 약한 공이 맞습니다."
-    : plan.length >= 42 ? "긴 패턴이라 공이 늦게 꺾입니다. 오일에서 일찍 구르는 강한 공이 맞습니다."
-    : "중간 길이 패턴입니다.";
-  const flat = plan.control === 1 ? " 오일 비율이 낮은 스포츠 패턴이라 디퍼렌셜이 낮아 움직임이 완만한 공을 우선했습니다." : plan.control === 0.5 ? " 오일 비율이 중간이라 디퍼렌셜이 아주 높은 공은 조금 뒤로 미뤘습니다." : "";
+  const style = plan.balance > 1.2 ? "구속에 비해 회전이 많은 편이에요. 공이 일찍 꺾이기 쉬워 한 단계 약한 공, RG가 높은 공을 우선했어요."
+    : plan.balance < 0.85 ? "회전에 비해 구속이 빠른 편이에요. 공이 밀리기 쉬워 한 단계 강한 공, RG가 낮은 공을 우선했어요."
+    : "구속과 회전이 균형에 가까워 투구 성향으로 더하거나 뺀 것이 거의 없어요.";
+  const lane = plan.length <= 36 ? "짧은 패턴이라 공이 일찍 꺾여요. 약한 공이 맞아요."
+    : plan.length >= 42 ? "긴 패턴이라 공이 늦게 꺾여요. 오일에서 일찍 구르는 강한 공이 맞아요."
+    : "중간 길이 패턴이에요.";
+  const flat = plan.control === 1 ? " 오일 비율이 낮은 스포츠 패턴이라 디퍼렌셜이 낮아 움직임이 완만한 공을 우선했어요." : plan.control === 0.5 ? " 오일 비율이 중간이라 디퍼렌셜이 아주 높은 공은 조금 뒤로 미뤘어요." : "";
   const ball = findBall(state.lane.ball);
   const unknown = !ball && state.lane.ball.trim() !== "";
   const line = lineFor(plan, ball);
-  const fit = !ball ? "" : line.delta > 0.8 ? `이 레인에는 강한 공입니다(목표보다 꺾임 ${signed(line.delta, 1)}). 안쪽으로 들어가서 오일을 더 쓰는 라인을 잡았습니다.`
-    : line.delta < -0.8 ? `이 레인에는 약한 공입니다(목표보다 꺾임 ${signed(line.delta, 1)}). 바깥쪽에서 곧게 치는 라인을 잡았습니다.`
-    : `이 레인에 잘 맞는 강도입니다(목표와 차이 ${signed(line.delta, 1)}).`;
+  const fit = !ball ? "" : line.delta > 0.8 ? `이 레인에는 강한 공이에요(목표보다 꺾임 ${signed(line.delta, 1)}). 안쪽으로 들어가서 오일을 더 쓰는 라인을 잡았어요.`
+    : line.delta < -0.8 ? `이 레인에는 약한 공이에요(목표보다 꺾임 ${signed(line.delta, 1)}). 바깥쪽에서 곧게 치는 라인을 잡았어요.`
+    : `이 레인에 잘 맞는 강도예요(목표와 차이 ${signed(line.delta, 1)}).`;
   return `
     <div class="lane-view">${laneDiagram(plan, line)}<div class="lane-side">
     <h2>${ball ? esc(ball.name) + "로 칠 때" : "이 패턴의 기본 라인"}</h2>
@@ -413,10 +413,10 @@ function laneResults() {
     <p class="note">오른손 기준이에요. 보드는 오른쪽 거터부터 세고, 왼손이면 왼쪽부터 같은 번호예요. 계산으로 잡은 출발점이니 두세 번 던져 보고 옮기세요.</p>
     <div class="meter" role="img" aria-label="목표 꺾임 정도 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
     <dl class="traits">
-      <div><dt>레인</dt><dd>${lane}${flat} 공이 오일을 벗어나는 지점은 ${plan.board}번 보드 근처입니다(31의 법칙).</dd></div>
+      <div><dt>레인</dt><dd>${lane}${flat} 공이 오일을 벗어나는 지점은 ${plan.board}번 보드 근처예요(31의 법칙).</dd></div>
       <div><dt>투구</dt><dd>${style}</dd></div>
     </dl></div></div>
-    <section><h2>이 레인에 맞는 공</h2><p class="note">이 레인에 맞는 강도에 가까운 순서예요. 숫자는 그 강도와의 차이예요.</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없습니다.</p>'}</section>
+    <section><h2>이 레인에 맞는 공</h2><p class="note">이 레인에 맞는 강도에 가까운 순서예요. 숫자는 그 강도와의 차이예요.</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>
     ${section("레인이 마르면 바꿀 공", grid(lighter, { hook: plan.target }, true), "몇 게임 치고 나면 오일이 줄어서 공이 일찍 꺾여요. 그때 꺼낼 한 단계 약한 공이에요.")}`;
 }
 
@@ -432,20 +432,20 @@ function renderLane() {
       <p class="lead">칠 패턴이랑 공을 고르고 구속, 회전수를 넣어 보세요. 어디 서서 어디를 보고 칠지 알려 드려요.</p></header>
     <form class="lane-form" id="lane-form">
       <div class="patterns wide">${PRESETS.filter((p) => p.featured).map((p) => `<button type="button" class="pattern" data-preset="${p.k}" aria-pressed="${v.preset === p.k}"><strong>${esc(p.name)}</strong><span>${esc(p.kind)}</span><span class="pattern-foot"><b>${p.length}피트</b><i>${esc(p.level)}</i></span></button>`).join("")}</div>
-      <label class="wide">다른 패턴<select id="lane-preset"><option value="custom">직접 입력</option>${PRESETS.filter((p) => !p.featured).map((p) => `<option value="${p.k}"${v.preset === p.k ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select><small>패턴을 고르면 길이, 오일량, 비율이 채워집니다. 목록에 없는 패턴은 표의 값을 아래에 직접 넣으세요.</small></label>
+      <label class="wide">다른 패턴<select id="lane-preset"><option value="custom">직접 입력</option>${PRESETS.filter((p) => !p.featured).map((p) => `<option value="${p.k}"${v.preset === p.k ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select><small>패턴을 고르면 길이, 오일량, 비율이 채워져요. 목록에 없는 패턴은 표의 값을 아래에 직접 넣으세요.</small></label>
       ${field("length", "패턴 길이 (피트)", "패턴 표의 Oil Pattern Distance", 'type="number" min="30" max="52" step="1" required')}
       ${field("volume", "총 오일량 (mL)", "모르면 비워 두세요", 'type="number" min="12" max="35" step="0.1" placeholder="모름"')}
       ${field("ratio", "오일 비율 (안쪽 : 바깥)", "10:1이면 10. 모르면 비워 두세요", 'type="number" min="1" max="15" step="0.1" placeholder="모름"')}
       ${field("speed", "구속 (km/h)", "볼링장 전광판에 나오는 값", 'type="number" min="15" max="36" step="0.5" required')}
       ${field("rpm", "회전수 (RPM)", "모르면 스트로커 250, 트위너 350, 크랭커 450, 투핸드 500", 'type="number" min="100" max="650" step="10" required')}
-      <label class="wide">칠 공<input id="lane-ball" type="search" list="ball-names" value="${esc(v.ball)}" placeholder="공 이름을 입력해 고르세요" autocomplete="off"><small>고르면 그 공에 맞춰 서는 곳과 겨냥할 곳을 계산합니다. 비워 두면 기본 라인만 보여 줍니다.</small></label>
+      <label class="wide">칠 공<input id="lane-ball" type="search" list="ball-names" value="${esc(v.ball)}" placeholder="공 이름을 입력해 고르세요" autocomplete="off"><small>고르면 그 공에 맞춰 서는 곳과 겨냥할 곳을 계산해요. 비워 두면 기본 라인만 보여 줘요.</small></label>
       ${state.bag.size ? `<div class="bagpick wide"><span>내 볼링백에서</span>${[...state.bag].map((id) => state.byId.get(id)).filter((b) => b && b.hasSpec).map((b) => `<button type="button" class="ghost" data-ball="${esc(b.label)}">${esc(b.name)}</button>`).join("")}</div>` : ""}
       <label class="check"><input type="checkbox" id="lane-sale"${v.sale ? " checked" : ""}> 판매 중인 공만</label>
     </form>
     <div id="lane-out">${laneResults()}</div>
     <details class="method"><summary>어떻게 계산하나요</summary>
-      <p>목표 꺾임 정도는 기준값 6에서 출발합니다. 패턴이 40피트보다 4피트 길어질 때마다 0.9, 오일량이 24mL보다 4mL 많을 때마다 0.5를 더합니다. 구속 26km/h에 350RPM을 균형으로 보고, 회전이 그보다 많으면 빼고 적으면 더합니다. 오일 비율이 낮으면 디퍼렌셜이 높은 공에 벌점을 줍니다.</p>
-      <p>볼링에서 널리 쓰는 경험 법칙을 숫자로 옮긴 것이고, 기준값과 가중치는 이 페이지가 정한 값입니다. 레인 바닥 재질, 축 회전과 틸트, 지공에 따라 실제는 달라집니다. 출발점으로 쓰세요.</p></details>`;
+      <p>목표 꺾임 정도는 기준값 6에서 출발해요. 패턴이 40피트보다 4피트 길어질 때마다 0.9, 오일량이 24mL보다 4mL 많을 때마다 0.5를 더해요. 구속 26km/h에 350RPM을 균형으로 보고, 회전이 그보다 많으면 빼고 적으면 더해요. 오일 비율이 낮으면 디퍼렌셜이 높은 공에 벌점을 줘요.</p>
+      <p>볼링에서 널리 쓰는 경험 법칙을 숫자로 옮긴 것이고, 기준값과 가중치는 이 페이지가 정한 값이에요. 레인 바닥 재질, 축 회전과 틸트, 지공에 따라 실제는 달라져요. 출발점으로 쓰세요.</p></details>`;
 }
 
 function applyPreset(key) {
@@ -543,7 +543,7 @@ function animateLane(before) {
 async function load() {
   const el = $("#detail");
   document.body.dataset.view = "detail";
-  el.innerHTML = '<div class="empty"><p>공 목록을 불러오고 있습니다</p></div>';
+  el.innerHTML = '<div class="empty"><p>공 목록을 불러오고 있어요</p></div>';
   try {
     const res = await fetch("data/balls.json");
     if (!res.ok) throw new Error(String(res.status));
@@ -552,7 +552,7 @@ async function load() {
     const cores = await fetch("data/cores.json").then((r) => (r.ok ? r.json() : {}), () => ({}));
     prepare(data.balls, cores);
   } catch {
-    el.innerHTML = '<div class="empty"><h2>공 목록을 불러오지 못했습니다</h2><p>연결을 확인한 뒤 다시 시도하세요.</p><button type="button" class="primary" id="retry">다시 시도</button></div>';
+    el.innerHTML = '<div class="empty"><h2>공 목록을 불러오지 못했어요</h2><p>연결을 확인한 뒤 다시 시도하세요.</p><button type="button" class="primary" id="retry">다시 시도</button></div>';
     $("#retry").addEventListener("click", load);
     return;
   }
