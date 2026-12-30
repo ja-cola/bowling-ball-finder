@@ -91,7 +91,8 @@ function reason(base, other) {
   return parts.join(", ");
 }
 
-function prepare(raw) {
+function prepare(all) {
+  const raw = all.filter((b) => b.group !== "기타 브랜드" || b.brand === "Lord Field");
   for (const b of raw) {
     b.year = (b.released || b.usbc || "").slice(0, 4);
     b.recent = Number(b.year) >= 2020;
@@ -347,11 +348,11 @@ function renderLane() {
   const el = $("#detail");
   const v = state.lane;
   document.body.dataset.view = "detail";
-  document.title = "레인으로 찾기 · 볼링공 찾기";
+  document.title = "오일 패턴, 볼링공 찾기";
   const field = (id, label, hint, attrs) => `<label>${label}<input id="lane-${id}" inputmode="decimal" value="${esc(v[id])}" ${attrs}><small>${hint}</small></label>`;
   el.innerHTML = `
     <a class="back" href="#">목록으로</a>
-    <header class="lane-head"><h1>패턴으로 추천</h1>
+    <header class="lane-head"><h1>오일 패턴</h1>
       <p class="lead">칠 패턴을 고르고 내 구속과 회전수를 넣으면 맞는 강도의 공을 계산합니다.</p></header>
     <form class="lane-form" id="lane-form">
       <div class="patterns wide">${PRESETS.filter((p) => p.featured).map((p) => `<button type="button" class="pattern" data-preset="${p.k}" aria-pressed="${v.preset === p.k}"><strong>${esc(p.name)}</strong><span>${esc(p.kind)}</span><span class="pattern-foot"><b>${p.length}피트</b><i>${esc(p.level)}</i></span></button>`).join("")}</div>
@@ -419,12 +420,11 @@ function render() {
   }
 }
 
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const oilWidth = () => Number(document.querySelector(".lane-oil")?.getAttribute("width")) || 0;
 
 function animateLane(before) {
   const oil = document.querySelector(".lane-oil");
-  if (!oil || !before || calm.matches) return;
+  if (!oil || !before) return;
   const now = Number(oil.getAttribute("width"));
   if (now === before) return;
   const timing = { duration: 450, easing: "cubic-bezier(0.2, 0, 0, 1)" };
@@ -494,7 +494,7 @@ $("#list").addEventListener("click", (e) => {
   tile.querySelector(".ball").style.viewTransitionName = "ball";
 });
 window.addEventListener("hashchange", () => {
-  if (document.startViewTransition && !calm.matches) document.startViewTransition(render); else render();
+  if (document.startViewTransition) document.startViewTransition(render); else render();
 });
 
 load();
