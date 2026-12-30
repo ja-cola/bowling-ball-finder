@@ -583,3 +583,14 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
 .oil-profile .rev { fill: #0071e3; background: #0071e3; }
 .oil-profile figcaption { font-size: 16px; color: var(--ink-2); }
 .oil-profile .key { display: inline-block; width: 14px; height: 14px; margin: 0 4px 0 8px; border-radius: 4px; vertical-align: -2px; }
+.ball.cut { position: relative; display: inline-block; overflow: hidden; background: none; }
+.ball.cut img { position: absolute; max-width: none; height: auto; }
+.lane-pin { fill: #fff; stroke: #1d1d1f; stroke-width: 0.8; }
+.method h3 { margin: 22px 0 6px; font-size: 18px; }
+.sum { margin: 0; max-width: 620px; }
+.sum div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sum dt { font-size: 17px; color: var(--ink-2); }
+.sum dd { margin: 0; font-size: 18px; font-weight: 600; white-space: nowrap; }
+.sum .total { border-bottom: 0; }
+.sum .total dt, .sum .total dd { color: var(--ink); font-weight: 700; }
+.sum .total dd { font-size: 22px; }

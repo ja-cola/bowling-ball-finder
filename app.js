@@ -30,7 +30,7 @@ const state = {
   bag: new Set(JSON.parse(localStorage.getItem(BAG_KEY) || "[]")),
   simSale: false, simOther: false,
   patterns: { hidden: [], added: [], mine: [], detail: false, ...JSON.parse(localStorage.getItem(PATTERN_KEY) || "{}") },
-  presets: [], patternMode: "", patternQuery: "", draft: null,
+  circles: {}, presets: [], patternMode: "", patternQuery: "", draft: null,
   feed: "",
   seen: JSON.parse(localStorage.getItem(SEEN_KEY) || "[]"),
   profile: JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}"),
@@ -46,15 +46,41 @@ function surface(finish) {
   return clamp((4000 - grits[grits.length - 1]) / 3500, 0, 1);
 }
 
+function hookParts(b) {
+  return [
+    [`외피 ${b.cover || "미확인"}`, COVER_BASE[b.cover] ?? 5.5],
+    [`디퍼렌셜 ${b.diff.toFixed(3)}`, (b.diff - 0.04) * 60],
+    [`RG ${b.rg.toFixed(3)}`, (2.52 - b.rg) * 8],
+    ...((b.mb ?? 0) >= 0.012 ? [[`매스바이어스 ${b.mb.toFixed(3)}`, 0.3]] : []),
+    ...(b.rough !== null ? [["표면 마감", (b.rough - 0.4) * 1.2]] : []),
+  ];
+}
+
 function hookIndex(b) {
   if (b.rg === null || b.diff === null) return null;
-  let h = COVER_BASE[b.cover] ?? 5.5;
-  h += (b.diff - 0.04) * 60;
-  h += (2.52 - b.rg) * 8;
-  if ((b.mb ?? 0) >= 0.012) h += 0.3;
-  if (b.rough !== null) h += (b.rough - 0.4) * 1.2;
   const cap = b.cover === "폴리에스터" ? 2 : b.cover === "우레탄" ? 5.5 : 10;
-  return clamp(h, 1, cap);
+  return clamp(hookParts(b).reduce((s, [, v]) => s + v, 0), 1, cap);
+}
+
+// 더하기 과정을 한 줄씩 보여 준다. 첫 줄은 출발값이라 부호를 붙이지 않는다.
+function sumTable(parts, label, result) {
+  const raw = parts.reduce((s, [, v]) => s + v, 0);
+  const limited = Math.abs(raw - result) > 0.05 ? `<div><dt>범위를 넘어 조정</dt><dd>${signed(result - raw, 1)}</dd></div>` : "";
+  return `<dl class="sum">${parts.map(([k, v], i) => `<div><dt>${esc(k)}</dt><dd>${i ? signed(v, 1) : v.toFixed(1)}</dd></div>`).join("")}${limited}<div class="total"><dt>${label}</dt><dd>${result.toFixed(1)}</dd></div></dl>`;
+}
+
+function laneMath(plan, line, ball) {
+  const parts = [["기준값", 6], [`패턴 길이 ${plan.length}피트`, 0.9 * (plan.length - 40) / 4], ...(plan.volume === null ? [] : [[`오일량 ${plan.volume}mL`, 0.5 * (plan.volume - 24) / 4]]), [`내 투구 ${plan.speed}km/h, ${plan.rpm}RPM`, plan.bowlerNeed]];
+  const moved = Math.abs(line.breakBoard - clamp(plan.board, 3, 18)) > 0.2;
+  const aim = line.arrow - line.breakBoard - 5;
+  return `<section class="method"><h2>어떻게 계산했나요</h2>
+    <h3>이 레인에 맞는 공의 세기</h3>${sumTable(parts, "맞는 꺾임 정도", plan.target)}
+    <h3>추천 라인</h3><dl class="sum">
+      <div><dt>꺾이는 곳: 길이 ${plan.length} − 31</dt><dd>${plan.board}번</dd></div>
+      ${moved ? `<div><dt>오일 경계 ${line.wall}번 쪽으로 옮김</dt><dd>${line.breakBoard}번</dd></div>` : ""}
+      <div><dt>겨냥할 곳: 꺾이는 곳 + 5, ${ball ? "공의 세기" : "내 투구"}로 ${signed(aim, 1)}</dt><dd>${line.arrow}번</dd></div>
+      <div class="total"><dt>서는 곳: 파울 라인의 공 위치 ${line.lay} + 7</dt><dd>${line.stand}번</dd></div></dl>
+    <p class="note">볼링에서 널리 쓰는 경험 법칙을 숫자로 옮긴 것이고, 기준값과 더하는 정도는 이 페이지가 정했어요. 레인 재질, 축 회전, 지공에 따라 실제는 달라지니 출발점으로 쓰세요.</p></section>`;
 }
 
 function coverGap(a, b) {
@@ -145,7 +171,13 @@ function filtered() {
   return rows.sort((x, y) => (sort === "old" ? (date(x) || "9").localeCompare(date(y) || "9") : date(y).localeCompare(date(x))));
 }
 
-const thumb = (b, cls = "") => b.photo
+// 배경이 보이는 사진은 공의 원만 확대해 보여 준다. circle은 사진 너비를 1로 본 [x, y, r]이다.
+const cutout = (b, cls, [x, y, r]) => {
+  const inner = r * 0.985;
+  const pct = (v) => `${(v / (inner * 2) * 100).toFixed(2)}%`;
+  return `<span class="ball cut ${cls}"><img src="${esc(b.photo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="width:${pct(1)};left:${pct(inner - x)};top:${pct(inner - y)}"></span>`;
+};
+const thumb = (b, cls = "") => b.photo && state.circles[b.id] ? cutout(b, cls, state.circles[b.id]) : b.photo
   ? `<img class="ball ${cls}" src="${esc(b.photo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
   : `<span class="ball none ${cls}" aria-hidden="true"></span>`;
 
@@ -335,9 +367,10 @@ function renderDetail() {
     ${body}
     <section><h2>스펙</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       <p class="note">RG와 디퍼렌셜은 15파운드 기준이에요. 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.</p></section>
-    <details class="method"><summary>어떻게 계산하나요</summary>
+    <section class="method"><h2>어떻게 계산했나요</h2>
+      ${b.hook === null ? "" : `<h3>이 공의 꺾임 정도</h3>${sumTable(hookParts(b), "꺾임 정도", b.hook)}<h3>비슷한 공</h3>`}
       <p>두 공의 RG 차이(0.03을 한 단위로), 디퍼렌셜 차이(0.008), 매스바이어스 차이(0.008), 외피 종류, 코어의 대칭 여부, 표면 마감의 거칠기를 하나의 거리로 합쳐요. 거리가 0이면 100%이고 멀어질수록 낮아져요. 사람이 고른 추천이 아니라 같은 공식으로 계산한 결과예요.</p>
-      <p>자료는 볼링공 도감(${esc(state.exported)} 기준, ${state.balls.length.toLocaleString("ko-KR")}개)에서 가져왔어요. 스펙이 없는 공은 계산에서 빠져요.</p></details>`;
+      <p>자료는 볼링공 도감(${esc(state.exported)} 기준, ${state.balls.length.toLocaleString("ko-KR")}개)에서 가져왔어요. 스펙이 없는 공은 계산에서 빠져요.</p></section>`;
   el.scrollTop = 0;
   if (state.shownId !== b.id) window.scrollTo(0, 0);
   state.shownId = b.id;
@@ -546,6 +579,9 @@ function oilCells(rows) {
   return cells;
 }
 
+// 핀 사이 간격 12인치의 절반을 보드 수로 바꾼 값
+const PIN_HALF = 5.64;
+
 function laneDiagram(plan, line) {
   const W = 4, H = 6, top = 22;
   const { rows, known, pattern } = oilRows();
@@ -555,14 +591,14 @@ function laneDiagram(plan, line) {
   const point = (ft, board) => `${xOf(board).toFixed(1)} ${yOf(ft).toFixed(1)}`;
   const path = `M${point(0, line.lay)} L${point(15, line.arrow)} L${point(plan.length, line.breakBoard)} Q${point(plan.length + 6, line.breakBoard - 0.5)} ${point(60, 17.5)}`;
   return `<figure class="lane-fig"><svg class="lane-svg" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 0 180 ${top + 360 + 14}" role="img" aria-label="레인을 위에서 본 오일 그림. 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
-    <rect class="lane-wood" x="0" y="${top}" width="156" height="360"/>
+    <rect class="lane-wood" x="0" y="1" width="156" height="${top + 359}"/>
     ${known ? `<rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>` : ""}
     <g class="lane-oil">${cells}</g>
-    ${Array.from({ length: 38 }, (_, i) => i + 1).map((n) => `<line class="lane-board${n % 5 === 0 ? " five" : ""}" x1="${156 - n * W}" x2="${156 - n * W}" y1="${top}" y2="${top + 360}"/>`).join("")}
+    ${Array.from({ length: 38 }, (_, i) => i + 1).map((n) => `<line class="lane-board${n % 5 === 0 ? " five" : ""}" x1="${156 - n * W}" x2="${156 - n * W}" y1="1" y2="${top + 360}"/>`).join("")}
     ${[5, 10, 15, 20, 25, 30, 35].map((n) => `<text class="board-no" x="${xOf(n)}" y="${top + 369}" text-anchor="middle">${n}</text>`).join("")}
     ${Array.from({ length: 60 }, (_, i) => i + 1).map((ft) => { const major = ft % 5 === 0; return `${ft % 10 === 0 ? `<line class="lane-tick" x1="0" x2="156" y1="${yOf(ft)}" y2="${yOf(ft)}"/>` : ""}<line class="lane-rule" x1="156" x2="${major ? 162 : 159}" y1="${yOf(ft)}" y2="${yOf(ft)}"/>${major ? `<text x="165" y="${yOf(ft) + 3}">${ft}</text>` : ""}`; }).join("")}
     ${[5, 10, 15, 20, 25, 30, 35].map((board) => `<path class="lane-arrow" d="M${xOf(board) - 2.5} ${yOf(15 - Math.abs(20 - board) * 0.12) + 4} l2.5 -7 l2.5 7z"/>`).join("")}
-    ${[0, 1, 2, 3].flatMap((row) => Array.from({ length: row + 1 }, (_, i) => `<circle class="lane-pin" cx="${78 - row * 9 + i * 18}" cy="${top - 2 - row * 5}" r="3"/>`)).join("")}
+    ${[0, 1, 2, 3].flatMap((row) => Array.from({ length: row + 1 }, (_, i) => `<circle class="lane-pin" cx="${(78 + (i * 2 - row) * PIN_HALF * W).toFixed(1)}" cy="${(top - row * 5.2).toFixed(1)}" r="4"/>`)).join("")}
     <path class="lane-path" d="${path}"/>
     <circle class="lane-break" cx="${xOf(line.breakBoard)}" cy="${yOf(plan.length)}" r="3.5"/>
   </svg>
@@ -617,7 +653,8 @@ function laneResults() {
     </dl></div></div>
     ${oilProfile()}
     <section><h2>이 레인에 맞는 공</h2><p class="note">이 레인에 맞는 강도에 가까운 순서예요. 숫자는 그 강도와의 차이예요.</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>
-    ${section("레인이 마르면 바꿀 공", grid(lighter, { hook: plan.target }, true), "몇 게임 치고 나면 오일이 줄어서 공이 일찍 꺾여요. 그때 꺼낼 한 단계 약한 공이에요.")}`;
+    ${section("레인이 마르면 바꿀 공", grid(lighter, { hook: plan.target }, true), "몇 게임 치고 나면 오일이 줄어서 공이 일찍 꺾여요. 그때 꺼낼 한 단계 약한 공이에요.")}
+    ${laneMath(plan, line, ball)}`;
 }
 
 const allPatterns = () => [...state.presets, ...state.patterns.mine];
@@ -677,7 +714,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z6");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z7");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -869,10 +906,7 @@ function renderLane() {
       <small>고르면 그 공에 맞춰 서는 곳과 겨냥할 곳을 계산해요. 비워 두면 기본 라인만 보여 줘요.</small></div>
       <label class="check"><input type="checkbox" id="lane-sale"${v.sale ? " checked" : ""}> 판매 중인 공만</label>
     </form>
-    <div id="lane-out">${laneResults()}</div>
-    <details class="method"><summary>어떻게 계산하나요</summary>
-      <p>목표 꺾임 정도는 기준값 6에서 출발해요. 패턴이 40피트보다 4피트 길어질 때마다 0.9, 오일량이 24mL보다 4mL 많을 때마다 0.5를 더해요. 구속 26km/h에 350RPM을 균형으로 보고, 회전이 그보다 많으면 빼고 적으면 더해요. 오일 비율이 낮으면 디퍼렌셜이 높은 공에 벌점을 줘요.</p>
-      <p>볼링에서 널리 쓰는 경험 법칙을 숫자로 옮긴 것이고, 기준값과 가중치는 이 페이지가 정한 값이에요. 레인 바닥 재질, 축 회전과 틸트, 지공에 따라 실제는 달라져요. 출발점으로 쓰세요.</p></details>`;
+    <div id="lane-out">${laneResults()}</div>`;
 }
 
 function applyPreset(key) {
@@ -976,7 +1010,8 @@ async function load() {
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     state.exported = data.exported;
-    const [cores, presets] = await Promise.all(["data/cores.json", "data/patterns.json"].map((url) => fetch(url).then((r) => (r.ok ? r.json() : null), () => null)));
+    const [cores, presets, circles] = await Promise.all(["data/cores.json", "data/patterns.json", "data/photos.json"].map((url) => fetch(url).then((r) => (r.ok ? r.json() : null), () => null)));
+    state.circles = circles ?? {};
     prepare(data.balls, cores ?? {});
     preparePatterns(presets ?? []);
   } catch {
