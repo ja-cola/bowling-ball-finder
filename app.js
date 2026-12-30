@@ -483,7 +483,7 @@ function render() {
     if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
   }
   document.querySelector(".toggles").hidden = state.tab === "bag";
-  $("#headline").innerHTML = state.tab === "bag" ? "내 볼링백. <span>담아 두면 새 공이랑 겹치는지 봐 드려요.</span>" : "What you throwin'?";
+  $("#headline").innerHTML = state.tab === "bag" ? "내 볼링백. <span>담아 두면 새 공이랑 겹치는지 봐 드려요.</span>" : "Lookin' for?";
   renderList();
   if (hash === "#lane") { renderLane(); window.scrollTo(0, 0); } else renderDetail();
   if (document.body.dataset.view === "list") {
