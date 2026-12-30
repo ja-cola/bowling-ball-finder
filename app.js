@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z64";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeOdds } from "./physics.js?v=20261231z65";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -112,7 +112,7 @@ const PAPERS = [
 function physicsMath(line, plan) {
   const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
   const launch = Math.atan2((line.lay - line.arrow) * 0.02703, 4.572) * 180 / Math.PI;
-  return `<h3>추천 라인</h3><p class="note">오일 양으로 보드마다 마찰을 정하고, 공이 미끄러지다 구르는 움직임을 계산해요. 에임스팟이 1보드쯤 빗나가도 스트라이크가 잘 나오는 라인을 골라요.</p>
+  return `<h3>추천 라인</h3><p class="note">오일 양으로 보드마다 마찰을 정하고, 공이 미끄러지다 구르는 움직임을 계산해요. 에임스팟이 1보드쯤 빗나가도 스트라이크가 잘 나오는 라인을 골라요. 스트라이크 확률은 그렇게 빗나가는 것까지 넣고 USBC 핀 실험으로 낸 어림값이에요.</p>
     <dl class="sum">${row("파울 라인에서 공 놓는 곳", `${line.lay}번`)}${row(`15피트에서 에임스팟(출발각 ${launch.toFixed(1)}도)`, `${line.arrow}번`)}${row(`오일을 벗어나는 곳(31의 법칙으로는 ${plan.board}번)`, `${line.exit.toFixed(1)}번`)}${row(`가장 바깥으로 가는 곳, ${Math.round(line.breakFt)}피트`, `${line.breakBoard}번`)}${row("곧게 갔을 때보다 꺾인 양", `${line.hook.toFixed(1)}보드`)}${row(`핀에 맞는 곳(입사각 ${line.angle.toFixed(1)}도)`, `${line.hit.toFixed(1)}번`)}
       <div class="total"><dt>스탠스: 공 놓는 곳 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 드리프트 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
     <p class="note">로봇 실험과 비교하면 꺾인 양은 12.2보드(실제 11.5), 입사각은 4.26도(실제 4.11)예요. 평평한 패턴에서는 2.6보드쯤 차이 났어요. 레인 재질과 지공은 넣지 못했으니 쳐 보면서 맞추세요.</p>
@@ -302,7 +302,7 @@ function filterChips() {
 const ROLES = [["하이", "오일이 많은 레인에서 쓰는 강한 공"], ["미드", "제일 자주 쓰는 중간 세기 공"], ["엔트리", "레인이 말랐을 때 꺼내는 약한 공"], ["스페어", "핀이 남았을 때 곧게 치는 공"]];
 
 const ballsOf = (ids) => ids.map((id) => state.byId.get(id)).filter(Boolean);
-const myPart = (id, title, body, empty) => `<section class="my-part" id="${id}"><h2>${title}</h2>${body || `<p class="note">${empty}</p>`}</section>`;
+const myPart = (id, title, body) => `<section class="my-part" id="${id}"><h2>${title}</h2>${body}</section>`;
 const seg = (name, now, options, label) => `<div class="hand" role="group" aria-label="${label}" style="grid-template-columns:repeat(${options.length},1fr)">${options.map(([value, text]) => `<button type="button" data-me="${name}" data-value="${value}" aria-pressed="${now === value}">${text}</button>`).join("")}</div>`;
 
 // 영상에서 센 바퀴 수와 걸린 시간으로 회전수를 구한다. 느린 영상이면 그만큼 시간을 줄인다
@@ -324,11 +324,12 @@ const rpmMeter = () => `<details class="rpm-meter" data-keep="rpm"${state.open.r
 // My Bag 위쪽: 내 투구 정보와 모아 둔 것들의 개수
 function myProfile() {
   const counts = [["#my-balls", "내 볼링공", state.bag.size], ["#wish-sec", "찜", ballsOf([...state.wish]).length], ["#my-lines-sec", "내 라인", state.lines.length], ["#my-patterns-sec", "내 패턴", state.patterns.mine.length]];
-  return `<div class="my-card"><h2>내 투구</h2>
+  const open = !hasProfile() || state.open.me;
+  return `<details class="my-card" data-keep="me"${open ? " open" : ""}><summary><h2>내 투구</h2><span>${hasProfile() ? esc([`${state.profile.speed}km/h`, `${state.profile.rpm} RPM`, isLeft() ? "왼손" : "오른손"].join(", ")) : ""}</span></summary>
       <div class="profile"><label>구속 (km/h)<input id="me-speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>회전수 (RPM)<input id="me-rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 350"></label></div>
       ${seg("hand", isLeft() ? "left" : "right", [["right", "오른손"], ["left", "왼손"]], "던지는 손")}<span class="set-title">공 회전 방향</span>${seg("axis", rollAxis(), ROLLS, "공 회전 방향")}
-      <p class="note" id="me-note">${profileNote()}</p>${rpmMeter()}</div>
-    <div class="my-counts">${counts.map(([to, name, n]) => `<button type="button" data-go="${to}"><b>${n}</b>${name}</button>`).join("")}</div>
+      <p class="note" id="me-note">${profileNote()}</p>${rpmMeter()}</details>
+    <div class="my-counts">${counts.map(([to, name, n]) => `<button type="button" data-go="${to}"${n || to === "#my-balls" ? "" : " disabled"}><b>${n}</b>${name}</button>`).join("")}</div>
     <h2 class="my-title" id="my-balls">내 볼링공</h2>`;
 }
 
@@ -336,9 +337,11 @@ function myPage() {
   const lines = state.lines.map((x, i) => `<li><button type="button" data-open-line="${i}"><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "공 안 고름", `스탠스 ${x.stand}`, `에임스팟 ${x.arrow}`].join(", "))}</span></button></li>`).join("");
   const patterns = state.patterns.mine.map((p) => `<li><button type="button" data-open-pattern="${esc(p.k)}"><strong>${esc(p.name)}</strong><span>${esc([`${p.length}피트`, p.volume && `${p.volume}mL`, p.ratio && `${p.ratio}:1`].filter(Boolean).join(", "))}</span></button></li>`).join("");
   const wish = ballsOf(LISTS.wish()), seen = ballsOf(state.seen).slice(0, 4);
-  return myPart("wish-sec", "찜한 공", grid(wish, null), "사고 싶은 공을 열어 ‘찜하기’를 누르면 여기에 모여요.")
-    + myPart("my-lines-sec", "내 라인", lines && `<ul class="my-lines">${lines}</ul>`, "오일 패턴 화면에서 맞았던 라인을 저장하면 여기에 모여요.")
-    + myPart("my-patterns-sec", "내 패턴", patterns && `<ul class="my-lines">${patterns}</ul>`, "오일 패턴 화면의 ‘내 패턴 직접 넣기’로 만든 패턴이 여기에 모여요.")
+  const empty = [["찜한 공", wish.length], ["맞았던 라인", lines], ["직접 만든 패턴", patterns]].filter(([, has]) => !has).map(([name]) => name);
+  return (wish.length ? myPart("wish-sec", "찜한 공", grid(wish, null)) : "")
+    + (lines ? myPart("my-lines-sec", "내 라인", `<ul class="my-lines">${lines}</ul>`) : "")
+    + (patterns ? myPart("my-patterns-sec", "내 패턴", `<ul class="my-lines">${patterns}</ul>`) : "")
+    + (empty.length ? `<p class="note my-empty">${empty.join(", ")}은 저장하면 여기에 모여요.</p>` : "")
     + (seen.length ? myPart("my-seen", "최근 본 공", grid(seen, null)) : "")
     + bagGaps()
     + `<section class="my-part"><h2>백업하고 보내기</h2><p class="note">기록은 이 브라우저에만 있어요. 백업 링크가 있으면 폰을 바꿔도 되살릴 수 있어요.</p>
@@ -581,7 +584,7 @@ function tuneLine(line, plan, ball) {
   return { ...line, stand: line.stand + stand, lay: line.lay + lay, arrow: line.arrow + arrow, breakBoard: Math.round((line.breakBoard + off) * 2) / 2, off, perBoard: -reach / (1 + walkDrift()), tuned: Boolean(stand || arrow) };
 }
 
-function tuneBar(line) {
+function tuneBar(line, plan, ball) {
   const step = (field, label, value, by) => `<div class="tune-step"><button type="button" data-tune="${field},-${by}" aria-label="${label} ${by}보드 줄이기">−</button><span>${label}<b>${value}</b></span><button type="button" data-tune="${field},${by}" aria-label="${label} ${by}보드 늘리기">+</button></div>`;
   const inner = isLeft() ? "오른쪽" : "왼쪽", { off } = line;
   const text = line.noPocket ? "이 구속과 회전수로는 포켓 라인을 못 찾았어요."
@@ -589,7 +592,8 @@ function tuneBar(line) {
     : Math.abs(off) <= 1 ? "포켓에 맞아요."
     : `포켓보다 ${Math.abs(off).toFixed(1)}보드 ${off > 0 ? `${inner}, 두꺼워요.` : `${handSide()}, 얇아요.`}`;
   const angle = line.physics && !line.gutter ? ` 입사각 ${line.angle.toFixed(1)}도.` : "";
-  return `<div class="tune">${step("stand", "스탠스", line.stand, 0.5)}${step("arrow", "에임스팟", line.arrow, 0.5)}<p aria-live="polite" class="${Math.abs(off) <= 1 && !line.noPocket ? "" : "miss"}">${text}${angle}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button>' : ""}</p></div>`;
+  const odds = line.physics ? `<span class="odds">스트라이크 확률 <b>${Math.round(oddsAt(plan, ball, line.lay, line.arrow) * 100)}%</b>쯤</span>` : "";
+  return `<div class="tune">${step("stand", "스탠스", line.stand, 0.5)}${step("arrow", "에임스팟", line.arrow, 0.5)}<p aria-live="polite" class="${Math.abs(off) <= 1 && !line.noPocket ? "" : "miss"}">${text}${angle}${odds}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button>' : ""}</p></div>`;
 }
 
 const ROLL_NOTES = {
@@ -948,6 +952,8 @@ function simulate(plan, ball, lay, arrow, axis = rollAxis()) {
   return { physics: true, path, gutter: Boolean(r.gutter), hit: r.board, angle: r.angle, exit: r.exit, breakBoard: r.gutter ? 0 : Math.round(r.low), breakFt: r.lowFt, hook: r.gutter ? null : r.board - (lay - (lay - arrow) * 4) };
 }
 
+const oddsAt = (plan, ball, lay, arrow) => strikeOdds(laneFriction(oilRows().pattern, plan.length), { ...shotOf(plan, ball, rollAxis()), lay, arrow });
+
 const lineCache = new Map();
 function physicsLine(plan, ball, axis = rollAxis()) {
   const { pattern, known } = oilRows();
@@ -1057,12 +1063,12 @@ const ROLL_PARTS = `<g class="roll-ball" hidden><circle class="roll-skin" r="${B
 
 const pathOf = (points) => `M${points.map(([ft, board]) => `${xOf(board).toFixed(1)} ${yOf(ft).toFixed(1)}`).join(" L")}`;
 
-function laneDiagram(plan, line) {
+function laneDiagram(plan, line, ball) {
   const { rows, known, pattern } = oilRows();
   const cells = oilCells(rows);
   const point = (ft, board) => `${xOf(board).toFixed(1)} ${yOf(ft).toFixed(1)}`;
   const path = line.physics ? pathOf(line.path) : `M${point(0, line.lay)} L${point(15, line.arrow)} L${point(plan.length, line.breakBoard)} Q${point(plan.length + 6, line.breakBoard - 0.5)} ${point(60, POCKET + line.off)}`;
-  return `<figure class="lane-fig">${tuneBar(line)}<svg class="lane-svg" data-miss="${line.breakBoard < 1 ? 99 : Math.abs(line.off)}" data-speed="${plan.speed}" data-rpm="${plan.rpm}" data-axis="${rollAxis()}" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="${-GUTTER} ${top - DECK} ${180 + GUTTER * 2} ${LANE_LEN + 48 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 스탠스 ${line.stand}번 보드, 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
+  return `<figure class="lane-fig">${tuneBar(line, plan, ball)}<svg class="lane-svg" data-miss="${line.breakBoard < 1 ? 99 : Math.abs(line.off)}" data-speed="${plan.speed}" data-rpm="${plan.rpm}" data-axis="${rollAxis()}" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="${-GUTTER} ${top - DECK} ${180 + GUTTER * 2} ${LANE_LEN + 48 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 스탠스 ${line.stand}번 보드, 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
     ${laneGutters()}
     <rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/>
     ${known ? `<rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>` : ""}
@@ -1265,7 +1271,7 @@ function laneResults() {
     : `이 레인에 잘 맞는 세기예요(맞는 점수와 차이 ${signed(line.delta, 1)}).`;
   return `
     ${bagLines(plan, ball)}
-    <div class="lane-view">${laneDiagram(plan, line)}<div class="lane-side">
+    <div class="lane-view">${laneDiagram(plan, line, ball)}<div class="lane-side">
     <h2>${ball ? esc(ball.name) + "로 칠 때" : "이 패턴의 기본 라인"}</h2>
     ${ball ? "" : `<p class="note">공을 안 골라서, 이 레인에 맞는 세기의 공으로 계산했어요.</p>`}
     ${fit ? `<p class="verdict">${fit}</p><p class="note">HOOK ${ball.hook.toFixed(1)}, 이 레인에 맞는 점수는 ${plan.target.toFixed(1)}이에요.</p>` : `<p class="note">${unknown ? `"${esc(state.lane.ball)}"라는 공을 못 찾았어요. 이름을 다시 확인해 주세요. 지금은 기본 라인이에요.` : "위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요."}</p>`}
@@ -1277,6 +1283,7 @@ function laneResults() {
       ${line.wall === null ? "" : `<div><dt>오일 경계</dt><dd>${line.wall > 3 ? `${handSide()} ${line.wall}번 보드예요. 그 바깥은 오일이 적어요.` : "뚜렷한 경계가 없어요. 바깥까지 오일이 고르게 깔려 있어요."}</dd></div>`}
       <div><dt>투구</dt><dd>${style}</dd></div>
     </dl></div></div>
+    <nav class="jump" aria-label="이 화면에서 바로 가기">${LANE_JUMPS.map(([to, name]) => `<button type="button" data-go="${to}">${name}</button>`).join("")}<a href="#spare">스페어</a></nav>
     ${fold("stance", stanceNote(line))}
     ${fold("rolls", rollCompare(plan, ball, line))}
     ${fold("lines", myLineBox(line, ball))}
@@ -1344,7 +1351,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z64");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z65");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1449,8 +1456,8 @@ function onMakerInput({ target: el }) {
 function currentPattern() {
   const v = state.lane;
   const p = allPatterns().find((x) => x.k === v.preset);
-  const facts = [["길이", `${v.length}피트`], ["오일량", v.volume ? `${v.volume}mL` : "모름"], ["비율", v.ratio ? `${v.ratio}:1` : "모름"], ["난이도", levelOf(p ?? v) || "모름"]];
-  return `<div class="picked" aria-live="polite"><span>지금 고른 패턴</span><strong>${esc(p?.name ?? "직접 넣은 값")}</strong><dl>${facts.map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join("")}</dl></div>`;
+  const facts = [`${v.length}피트`, v.volume && `${v.volume}mL`, v.ratio && `${v.ratio}:1`, levelOf(p ?? v)].filter(Boolean);
+  return `<div class="picked" aria-live="polite"><span>지금 고른 패턴</span><strong>${esc(p?.name ?? "직접 넣은 값")}</strong><small>${facts.map(esc).join(" · ")}</small></div>`;
 }
 
 function patternBox() {
@@ -1522,6 +1529,7 @@ const setupText = () => esc([`${state.lane.speed}km/h`, `${state.lane.rpm} RPM`,
 // 레인 그림이 보이는 동안에는 같은 숫자가 있는 아래쪽 막대를 숨긴다
 const laneWatch = new IntersectionObserver(([entry]) => document.body.classList.toggle("lane-seen", entry.isIntersecting), { threshold: 0.3 });
 function watchLane() {
+  for (const btn of document.querySelectorAll(".jump [data-go]")) if (!document.querySelector(btn.dataset.go)) btn.remove();
   laneWatch.disconnect();
   const svg = $("#lane-out .lane-svg");
   if (svg) laneWatch.observe(svg);
@@ -1555,9 +1563,7 @@ function renderLane() {
       <small>고르면 그 공에 맞춰 계산해요.</small></div>
       <label class="check"><input type="checkbox" id="lane-sale"${v.sale ? " checked" : ""}> 판매 중인 공만</label></div></details>
     </form>
-    <nav class="jump" aria-label="이 화면에서 바로 가기">${LANE_JUMPS.map(([to, name]) => `<button type="button" data-go="${to}">${name}</button>`).join("")}<a href="#spare">스페어</a></nav>
     <div id="lane-out">${laneResults()}</div>`;
-  for (const btn of el.querySelectorAll("[data-go]")) if (!el.querySelector(btn.dataset.go)) btn.remove();
   watchLane();
 }
 

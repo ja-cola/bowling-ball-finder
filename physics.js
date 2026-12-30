@@ -60,6 +60,17 @@ export function rollBall(mu, { lay, arrow, speed, rpm, axis, rg, diff, grip, len
   return { gutter: true, low, lowFt, ft: y / FT };
 }
 
+// 정한 자리에서 던질 때 스트라이크가 나올 확률. 겨냥이 miss보드쯤 빗나가는 것까지 평균한다
+export function strikeOdds(mu, shot, miss = 0.9) {
+  let sum = 0, total = 0;
+  for (let off = -2.5; off <= 2.5; off += 0.25) {
+    const r = rollBall(mu, { ...shot, arrow: shot.arrow + off }), weight = Math.exp(-((off / miss) ** 2) / 2);
+    total += weight;
+    if (!r.gutter) sum += weight * strikeChance(r.board, r.angle);
+  }
+  return sum / total;
+}
+
 // 겨냥이 조금씩 빗나가는 것까지 넣어 스트라이크가 가장 잘 나오는 라인을 찾는다
 export function bestLine(mu, shot, miss = 0.9) {
   // 점수가 비슷한 라인이 많아서, 실전 경험칙인 31의 법칙(오일을 벗어나는 보드 = 길이 - 31)에 가까운 쪽을 고른다
