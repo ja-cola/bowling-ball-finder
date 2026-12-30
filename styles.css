@@ -227,14 +227,13 @@ dd { overflow-wrap: anywhere; }
 .brands button[aria-pressed="true"] { color: var(--ink); }
 .filters { grid-template-columns: minmax(220px, 1.4fr) minmax(130px, 0.6fr) auto; }
 .tiles { gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
-.tile { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 18px 18px 16px; text-align: left; background: var(--tint); border-radius: 14px; color: #fff; overflow: hidden; }
-.tile:hover { background: var(--tint); filter: brightness(1.12); }
+.tile { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 18px 18px 16px; text-align: left; background: var(--surface); border-radius: 14px; overflow: hidden; }
+.tile:hover { background: var(--surface-2); }
 .tile strong { order: 1; margin: 0; font-size: 22px; line-height: 1.15; min-height: 2.3em; padding-right: 3.4em; }
-.tile .ball { order: 2; align-self: center; margin: 6px 0 14px; width: min(86%, 240px); background: rgba(0, 0, 0, 0.18); }
-.tile .meta { order: 3; color: #fff; font-weight: 600; }
-.tile .meta i { color: rgba(255, 255, 255, 0.78); }
-.tile .spec { order: 4; justify-content: flex-start; color: rgba(255, 255, 255, 0.86); }
-.tile .sale { top: 18px; left: auto; right: 16px; color: #fff; background: rgba(0, 0, 0, 0.28); padding: 2px 8px; border-radius: 6px; }
+.tile .ball { order: 2; align-self: center; margin: 6px 0 14px; width: min(86%, 240px); }
+.tile .meta { order: 3; font-weight: 600; }
+.tile .spec { order: 4; justify-content: flex-start; }
+.tile .sale { top: 18px; left: auto; right: 16px; }
 .tile:hover .ball, .card:hover .ball { transform: none; }
 .hero { display: grid; grid-template-columns: minmax(240px, 400px) minmax(0, 1fr); gap: 20px 56px; align-items: center; text-align: left; padding-bottom: 28px; }
 .hero-text { display: block; }
