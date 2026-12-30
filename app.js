@@ -703,6 +703,7 @@ $("#brands").addEventListener("click", (e) => {
   if (!btn) return;
   $("#f-brand").value = btn.dataset.brand;
   for (const el of $("#brands").children) el.setAttribute("aria-pressed", el === btn);
+  $("#brands").scrollTo({ left: btn.offsetLeft - ($("#brands").clientWidth - btn.offsetWidth) / 2, behavior: "smooth" });
   state.shown = PAGE_SIZE;
   renderList();
 });
