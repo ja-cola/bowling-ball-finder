@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z32";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z33";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -107,7 +107,7 @@ function physicsMath(line, plan) {
   const launch = Math.atan2((line.lay - line.arrow) * 0.02703, 4.572) * 180 / Math.PI;
   return `<h3>추천 라인</h3><p class="note">패턴의 로드 표로 보드마다 마찰을 정하고, 공이 미끄러지다 구르는 움직임을 0.004초마다 계산했어요. 서는 자리와 겨냥을 바꿔 가며 굴려 보고, 겨냥이 1보드쯤 빗나가도 스트라이크가 가장 잘 나오는 라인을 골랐어요. 비슷하게 좋은 라인이 여럿이면 31의 법칙에 가까운 쪽을 골라요.</p>
     <dl class="sum">${row("파울 라인에서 공 놓는 곳", `${line.lay}번`)}${row(`15피트에서 겨냥(출발각 ${launch.toFixed(1)}도)`, `${line.arrow}번`)}${row(`오일을 벗어나는 곳(31의 법칙으로는 ${plan.board}번)`, `${line.exit.toFixed(1)}번`)}${row(`가장 바깥으로 가는 곳, ${Math.round(line.breakFt)}피트`, `${line.breakBoard}번`)}${row("곧게 갔을 때보다 꺾인 양", `${line.hook.toFixed(1)}보드`)}${row(`핀에 맞는 곳(입사각 ${line.angle.toFixed(1)}도)`, `${line.hit.toFixed(1)}번`)}
-      <div class="total"><dt>서는 곳: 공 놓는 곳 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 비스듬히 걷는 만큼 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
+      <div class="total"><dt>서는 곳: 공 놓는 곳 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 드리프트 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
     <p class="note">USBC 로봇이 하우스 패턴에서 던진 결과와 비교하면 꺾인 양은 12.2보드에 11.5보드, 입사각은 4.26도에 4.11도로 나와요. 평평한 패턴 17가지에서는 평균 2.6보드 차이가 났어요. 레인 재질, 앞사람이 지나간 자리, 지공은 넣지 못했으니 출발점으로 쓰세요.</p>
     <ul class="papers">${PAPERS.map(([name, url]) => `<li><a href="${url}" target="_blank" rel="noopener">${name}</a></li>`).join("")}</ul>`;
 }
@@ -122,7 +122,7 @@ function laneMath(plan, line, ball) {
       <div><dt>꺾이는 곳: 길이 ${plan.length} − 31</dt><dd>${plan.board}번</dd></div>
       ${moved ? `<div><dt>오일 경계 ${line.wall}번 쪽으로 옮김</dt><dd>${line.breakBoard}번</dd></div>` : ""}
       <div><dt>겨냥할 곳: 꺾이는 곳 + 5, ${ball ? "공의 세기" : "내 투구"}로 ${signed(aim, 1)}</dt><dd>${line.arrow}번</dd></div>
-      <div class="total"><dt>서는 곳: 파울 라인의 공 위치 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 비스듬히 걷는 만큼 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
+      <div class="total"><dt>서는 곳: 파울 라인의 공 위치 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 드리프트 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
     <p class="note">로드 표가 없는 패턴이라 31의 법칙과 경험 법칙으로만 잡았어요. 실제는 달라질 수 있으니 출발점으로 쓰세요.</p>`}</section>`;
 }
 
@@ -570,8 +570,9 @@ function rollCompare(plan, ball, line) {
 }
 
 const stanceNote = (line) => `<section class="stance"><h2>스탠스 조절</h2><p class="note">레인 그림 위의 −, +로 서는 곳과 겨냥을 옮겨 보세요. 서는 곳은 출발할 때 ${isLeft() ? "오른발" : "왼발"} 안쪽을 두는 보드 번호예요. 이 패턴에서는 겨냥을 그대로 두고 1보드 안쪽으로 옮겨 서면 ${line.perBoard === null ? "공이 거터로 갈 수 있어요" : Math.abs(line.perBoard) < 0.3 ? "핀 쪽에서는 거의 같은 곳으로 와요. 오일이 받쳐 주는 자리예요" : `핀 쪽에서 ${Math.abs(line.perBoard).toFixed(1)}보드쯤 ${line.perBoard < 0 ? "바깥" : "안"}쪽으로 가요`}. 실제로 쳤을 때 두껍게 맞으면 ${isLeft() ? "오른쪽" : "왼쪽"}으로, 얇게 맞으면 ${handSide()}으로 옮겨 서면 돼요.</p>
-  <div class="hand walk" role="group" aria-label="걸어 들어가는 방향">${[["angle", "겨냥 쪽으로 걷기"], ["straight", "똑바로 걷기"]].map(([k, t]) => `<button type="button" data-walk="${k}" aria-pressed="${(k === "straight") === !walkDrift()}">${t}</button>`).join("")}</div>
-  <label class="gap">퍼스널 넘버<input id="me-gap" type="number" inputmode="decimal" min="2" max="14" step="0.5" value="${footGap()}"><small>공 놓을 때 발에서 공까지의 보드 칸 수예요. 이만큼 더해서 서는 곳을 알려 드려요. 공 놓는 자세로 멈춰서 ${isLeft() ? "오른발" : "왼발"} 안쪽부터 공 든 손까지 보드가 몇 칸인지 세 보세요. 보통 남자 7~8, 여자 5~6이고, 모르면 7로 두세요.</small></label></section>`;
+  <div class="hand walk" role="group" aria-label="걸어 들어가는 방향">${[["angle", "드리프트 스텝"], ["straight", "똑바로 걷기"]].map(([k, t]) => `<button type="button" data-walk="${k}" aria-pressed="${(k === "straight") === !walkDrift()}">${t}</button>`).join("")}</div>
+    <p class="note walk-note">드리프트 스텝은 겨냥 쪽으로 비스듬히 걸어서 발이 옆으로 옮겨지는 거예요. 출발한 보드와 멈춘 보드가 거의 같으면 똑바로 걷기를 고르세요.</p>
+  <label class="gap">퍼스널 넘버<input id="me-gap" type="number" inputmode="decimal" min="2" max="14" step="0.5" value="${footGap()}"><small>공 놓을 때 발에서 공까지의 보드 칸 수예요. 이만큼 더해서 서는 곳을 알려 드려요. 공 놓는 자세로 멈춰서 ${isLeft() ? "오른발" : "왼발"} 안쪽부터 공 든 손까지 보드가 몇 칸인지 세 보세요. 보통 남자 7~8, 여자 5~6이고, 모르면 7로 두세요. 드리프트로 옮겨지는 칸은 따로 계산하니 빼고 적으세요.</small></label></section>`;
 
 function onTune(value) {
   if (value === "reset") state.tune = null;
@@ -1089,7 +1090,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z32");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z33");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1947,6 +1948,12 @@ logo.addEventListener("pointerenter", (e) => {
   logoTimer = setTimeout(strike, 1000);
 });
 logo.addEventListener("pointerleave", () => clearTimeout(logoTimer));
+// 마우스가 없는 폰에서는 30초마다 한 번 굴린다. 로고가 안 보이거나 창이 떠 있으면 건너뛴다
+if (matchMedia("(hover: none), (max-width: 640px)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  setInterval(() => {
+    if (document.visibilityState === "visible" && logo.getBoundingClientRect().bottom > 0 && !document.querySelector("dialog[open]")) strike();
+  }, 30000);
+}
 
 let pageFrame = 0;
 // 화면을 el이 맨 위에 오는 곳까지 부드럽게 내린다. 가는 동안 사진이 떠서 길이가 바뀌어도 맞게 도착한다
