@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeOdds } from "./physics.js?v=20261231z69";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z70";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -114,7 +114,7 @@ const PAPERS = [
 function physicsMath(line, plan) {
   const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
   const launch = Math.atan2((line.lay - line.arrow) * 0.02703, 4.572) * 180 / Math.PI;
-  return `<h3>추천 라인</h3><p class="note">오일 양으로 보드마다 마찰을 정하고, 공이 미끄러지다 구르는 움직임을 계산해요. 에임스팟이 1보드쯤 빗나가도 스트라이크가 잘 나오는 라인을 골라요. 스트라이크 확률은 그렇게 빗나가는 것까지 넣고 USBC 핀 실험으로 낸 어림값이에요.</p>
+  return `<h3>추천 라인</h3><p class="note">오일 양으로 보드마다 마찰을 정하고, 공이 미끄러지다 구르는 움직임을 계산해요. 에임스팟이 1보드쯤 빗나가도 스트라이크가 잘 나오는 라인을 골라요. 스트라이크 확률은 공이 핀에 닿는 자리와 각도로 USBC 핀 실험에서 찾은 값이에요.</p>
     <dl class="sum">${row("파울 라인에서 공 놓는 곳", `${line.lay}번`)}${row(`15피트에서 에임스팟(출발각 ${launch.toFixed(1)}도)`, `${line.arrow}번`)}${row(`오일을 벗어나는 곳(31의 법칙으로는 ${plan.board}번)`, `${line.exit.toFixed(1)}번`)}${row(`가장 바깥으로 가는 곳, ${Math.round(line.breakFt)}피트`, `${line.breakBoard}번`)}${row("곧게 갔을 때보다 꺾인 양", `${line.hook.toFixed(1)}보드`)}${row(`핀에 맞는 곳(입사각 ${line.angle.toFixed(1)}도)`, `${line.hit.toFixed(1)}번`)}
       <div class="total"><dt>스탠스: 공 놓는 곳 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 드리프트 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
     <p class="note">로봇 실험과 비교하면 꺾인 양은 12.2보드(실제 11.5), 입사각은 4.26도(실제 4.11)예요. 평평한 패턴에서는 2.6보드쯤 차이 났어요. 레인 재질과 지공은 넣지 못했으니 쳐 보면서 맞추세요.</p>
@@ -598,9 +598,10 @@ function tuneBar(line, plan, ball) {
     : Math.abs(off) <= 1 ? "포켓에 맞아요."
     : `포켓보다 ${Math.abs(off).toFixed(1)}보드 ${off > 0 ? `${inner}, 두꺼워요.` : `${handSide()}, 얇아요.`}`;
   const angle = line.physics && !line.gutter ? ` 입사각 ${line.angle.toFixed(1)}도.` : "";
-  const chance = line.physics ? Math.round(oddsAt(plan, ball, line.lay, line.arrow) * 100) : null;
-  // 추천 라인 240가지(패턴 60개, 투구 4가지)의 가운데가 34%, 위에서 4분의 1이 37% 이상이었다
-  const odds = chance === null ? "" : `<span class="odds">스트라이크 확률 <b>${chance}%</b>쯤, ${chance >= 37 ? "높은 편" : chance >= 31 ? "보통" : "낮은 편"}<small>이 계산에서는 34%가 보통, 37%부터 높은 편</small></span>`;
+  const percent = (v) => Math.round(v * 100), now = line.physics ? simulate(plan, ball, line.lay, line.arrow) : null;
+  const usual = now && percent(oddsAt(plan, ball, line.lay, line.arrow));
+  // 추천 라인 240가지(패턴 60개, 투구 4가지)에서 4분의 1은 47%보다 낮고 4분의 1은 53%보다 높았다
+  const odds = now ? `<span class="odds">이대로 들어가면 스트라이크 <b>${now.gutter ? 0 : percent(strikeChance(now.hit, now.angle))}%</b><small>조금씩 빗나가는 것까지 넣으면 ${usual}%쯤, ${usual >= 53 ? "높은 편" : usual >= 47 ? "보통" : "낮은 편"}</small></span>` : "";
   return `<div class="tune">${step("stand", "스탠스", line.stand, 0.5)}${step("arrow", "에임스팟", line.arrow, 0.5)}<p aria-live="polite" class="${Math.abs(off) <= 1 && !line.noPocket ? "" : "miss"}">${text}${angle}${odds}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button>' : ""}</p></div>`;
 }
 
@@ -960,7 +961,9 @@ function simulate(plan, ball, lay, arrow, axis = rollAxis()) {
   return { physics: true, path, gutter: Boolean(r.gutter), hit: r.board, angle: r.angle, exit: r.exit, breakBoard: r.gutter ? 0 : Math.round(r.low), breakFt: r.lowFt, hook: r.gutter ? null : r.board - (lay - (lay - arrow) * 4) };
 }
 
-const oddsAt = (plan, ball, lay, arrow) => strikeOdds(laneFriction(oilRows().pattern, plan.length), { ...shotOf(plan, ball, rollAxis()), lay, arrow });
+// 에임이 0.55보드쯤 빗나간다고 보면 추천 라인 240가지의 가운데가 50%로, 평균 200점 볼러의 실제 스트라이크 비율(49.7%)과 맞는다
+const AIM_MISS = 0.55;
+const oddsAt = (plan, ball, lay, arrow) => strikeOdds(laneFriction(oilRows().pattern, plan.length), { ...shotOf(plan, ball, rollAxis()), lay, arrow }, AIM_MISS);
 
 const lineCache = new Map();
 function physicsLine(plan, ball, axis = rollAxis()) {
@@ -1091,7 +1094,7 @@ function laneDiagram(plan, line, ball) {
     ${ROLL_PARTS}
   </svg>
   <button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>
-  <figcaption>${known ? `진할수록 오일이 많아요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""}` : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b>"} 아래는 보드 번호, 오른쪽은 거리(피트), 점은 브레이크 스팟이에요. 확률은 에임이 1보드쯤 빗나가는 사람 기준이라 실제 기록보다 낮게 나와요. 실제로는 평균 200점 볼러가 50%, PBA 선수가 58%쯤이에요.</figcaption></figure>`;
+  <figcaption>${known ? `진할수록 오일이 많아요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""}` : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b>"} 아래는 보드 번호, 오른쪽은 거리(피트), 점은 브레이크 스팟이에요. 확률은 USBC 핀 실험으로 낸 어림값이에요. 빗나가는 것까지 넣은 값은 평균 200점 볼러의 실제 기록(50%)에 맞췄어요. PBA 선수는 58%쯤이에요.</figcaption></figure>`;
 }
 
 const sameBall = (b) => `${b.brand}|${b.rg}|${b.diff}|${b.cover}|${b.coverstock}`;
@@ -1364,7 +1367,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z69");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z70");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
