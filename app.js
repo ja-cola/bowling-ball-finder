@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z42";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z43";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -249,8 +249,9 @@ document.addEventListener("error", (e) => {
 // 날짜가 1일이면 몇 월인지만 알려진 공이다
 const saleText = (b) => {
   if (b.status !== "출시 예정") return b.status === "판매 중" ? "판매 중" : "";
+  // 한국 출시일은 자료가 따로 없어서 어느 나라 날짜인지 함께 적는다
   const [, month, day] = b.released.split("-").map(Number);
-  return `${month}월${day > 1 ? ` ${day}일` : ""} 출시 예정`;
+  return `${/일본 총판/.test(b.memo) ? "일본" : "미국"} ${month}월${day > 1 ? ` ${day}일` : ""} 출시`;
 };
 // 도감의 자료 메모를 읽는 사람 말로 바꾼다
 const MEMO_WORDS = [
@@ -270,7 +271,7 @@ const MEMO_WORDS = [
   [/^국내 판매 공\(스톰 국내 수입사 진승 스토어, [^)]*\)\. 커버·코어·마감은 진승 제품 페이지\. RG·디퍼렌셜은 같은 계열 "([^"]+)" 값\..*/, "진승 스토어에서 파는 공이에요. RG와 디퍼렌셜은 같은 계열인 $1 값을 적었고, 출시일은 정확하지 않을 수 있어요."],
   [/^국내 출시 공\(브런스윅 코리아, 수입사 라운드에이치\)\..*/, "브런스윅 코리아가 한국에 내놓은 공이에요. 출시일과 스펙은 수입사 공지에 적힌 15파운드 값이에요."],
   [/^해외 한정/, "해외에서만 파는 공이에요."],
-  [/^(\d{4})년 (\d+)월 출시 예정.*/, "$1년 $2월에 나올 예정이에요."],
+  [/^(\d{4})년 (\d+)월 출시 예정.*/, "미국에서는 $1년 $2월에 나와요. 한국에는 먼저 들어왔을 수도 있어요."],
   [/커버스톡 자료 없음/, "커버스톡은 아직 몰라요."],
   [/스펙 자료 없음\.?/, "스펙 자료가 없어요."],
 ];
@@ -300,7 +301,7 @@ const ballsOf = (ids) => ids.map((id) => state.byId.get(id)).filter(Boolean);
 const myPart = (id, title, body, empty) => `<section class="my-part" id="${id}"><h2>${title}</h2>${body || `<p class="note">${empty}</p>`}</section>`;
 const seg = (name, now, options, label) => `<div class="hand" role="group" aria-label="${label}" style="grid-template-columns:repeat(${options.length},1fr)">${options.map(([value, text]) => `<button type="button" data-me="${name}" data-value="${value}" aria-pressed="${now === value}">${text}</button>`).join("")}</div>`;
 
-// My Bowling Bag 위쪽: 내 투구 정보와 모아 둔 것들의 개수
+// My Bag 위쪽: 내 투구 정보와 모아 둔 것들의 개수
 function myProfile() {
   const counts = [["#my-balls", "가진 공", state.bag.size], ["#wish-sec", "찜", ballsOf([...state.wish]).length], ["#my-lines-sec", "내 라인", state.lines.length], ["#my-patterns-sec", "내 패턴", state.patterns.mine.length]];
   return `<div class="my-card"><h2>내 투구</h2>
@@ -354,10 +355,10 @@ function renderList() {
   $("#filter-chips").innerHTML = filterChips();
   $("#filter-toggle").classList.toggle("on", active > 0);
   $("#bagbar").innerHTML = state.tab !== "bag" ? ""
-    : state.shared ? `<button type="button" class="primary" data-act="import">My Bowling Bag에 담기</button><a class="ghost" href="#bag">My Bowling Bag 보기</a>`
+    : state.shared ? `<button type="button" class="primary" data-act="import">My Bag에 담기</button><a class="ghost" href="#bag">My Bag 보기</a>`
     : myProfile();
   $("#count").textContent = state.tab === "bag" && !state.shared && !state.bag.size
-    ? "아직 담은 공이 없어요. 공을 열어 ‘My Bowling Bag에 담기’를 누르세요."
+    ? "아직 담은 공이 없어요. 공을 열어 ‘My Bag에 담기’를 누르세요."
     : `${rows.length.toLocaleString("ko-KR")}개${state.guess ? ". 똑같은 이름은 없어서 비슷한 이름을 보여 드려요." : ""}`;
   $("#filter-done").textContent = `${rows.length.toLocaleString("ko-KR")}개 보기`;
   $("#list").innerHTML = rows.slice(0, state.shown).map((b) => `
@@ -419,7 +420,7 @@ function bagCompare(b) {
   const verdict = top.s >= 80 ? `가진 공 중 ${esc(top.o.name)}와 스펙이 거의 같아요. 쓰임새가 겹칠 수 있어요.`
     : top.s >= 40 ? `가진 공 중 ${esc(top.o.name)}와 가장 가깝지만 차이가 있어요.`
     : "가진 공들과 스펙이 달라서 쓰임새가 안 겹쳐요.";
-  return section("My Bowling Bag과 비교", `<p class="verdict">${verdict}</p>${grid(ranked.slice(0, 4).map((r) => r.o), b)}`);
+  return section("My Bag과 비교", `<p class="verdict">${verdict}</p>${grid(ranked.slice(0, 4).map((r) => r.o), b)}`);
 }
 
 function pool(b) {
@@ -500,7 +501,7 @@ function renderDetail() {
         </ol>
         ${b.hasSpec ? `<dl class="specs">${[["RG", b.rg.toFixed(3)], ["디퍼렌셜", b.diff.toFixed(3)], ["매스바이어스", b.mb !== null ? b.mb.toFixed(3) : ""]].filter(([, v]) => v).map(([k, v]) => `<div><dd>${v}</dd><dt>${k}</dt></div>`).join("")}</dl>` : ""}
         <div class="actions">
-          <button type="button" class="primary" id="bag-toggle" aria-pressed="${inBag}">${inBag ? "My Bowling Bag에서 빼기" : "My Bowling Bag에 담기"}</button>
+          <button type="button" class="primary" id="bag-toggle" aria-pressed="${inBag}">${inBag ? "My Bag에서 빼기" : "My Bag에 담기"}</button>
           <button type="button" class="ghost" id="wish-toggle" aria-pressed="${state.wish.has(b.id)}">${state.wish.has(b.id) ? "찜 빼기" : "찜하기"}</button>
           ${b.hasSpec ? `<a class="ghost" href="#vs=${b.id}">다른 공과 비교</a>` : ""}
           <a class="ghost" href="https://search.shopping.naver.com/search/all?query=${encodeURIComponent(`${b.ko || b.name} 볼링공`)}" target="_blank" rel="noopener">네이버 쇼핑에서 찾기</a>
@@ -1057,7 +1058,7 @@ const pickBase = () => state.byId.get(state.pick.base) ?? bagBalls()[0] ?? null;
 
 function pickFromBall() {
   const base = pickBase(), { step } = state.pick;
-  if (!base) return '<p class="note">기준으로 삼을 공을 위에서 찾아 고르세요. My Bowling Bag에 담아 두면 여기에 바로 떠요.</p>';
+  if (!base) return '<p class="note">기준으로 삼을 공을 위에서 찾아 고르세요. My Bag에 담아 두면 여기에 바로 떠요.</p>';
   const pool = state.balls.filter((b) => b.status === "판매 중" && b.hasSpec && b.id !== base.id && !state.bag.has(b.id) && (b.cover === "폴리에스터") === (base.cover === "폴리에스터"));
   const list = distinct(base, step === "same" ? similarTo(base, pool) : stepFrom(base, pool, step === "more" ? 1 : -1), 5);
   const title = step === "same" ? `${esc(base.name)}${josa(base.ko || base.name, "과", "와")} 비슷한 공` : `${esc(base.name)}보다 ${step === "more" ? "센" : "약한"} 공`;
@@ -1280,7 +1281,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z42");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z43");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1483,9 +1484,9 @@ function renderLane() {
       ${field("rpm", "회전수 (RPM)", "모르면 스트로커 250, 트위너 350, 크랭커 450, 투핸드 500", 'type="number" min="100" max="650" step="10" required')}
       <div class="wide hand" role="group" aria-label="던지는 손">${[["right", "오른손"], ["left", "왼손"]].map(([k, t]) => `<button type="button" data-hand="${k}" aria-pressed="${isLeft() === (k === "left")}">${t}</button>`).join("")}</div>
       <div class="wide"><span class="set-title">공 회전 방향</span><div class="hand rolls" role="group" aria-label="공 회전 방향">${ROLLS.map(([deg, name]) => `<button type="button" data-roll="${deg}" aria-pressed="${rollAxis() === deg}">${name}</button>`).join("")}</div><small>놓을 때 손이 공 뒤에 있으면 전진 롤, 공 옆을 감싸 돌리면 사이드 롤이에요. 모르면 중간으로 두세요.</small></div>
-      ${hasProfile() ? (Number(v.speed) === Number(state.profile.speed) && Number(v.rpm) === Number(state.profile.rpm) ? '<p class="note wide">구속과 회전수는 My Bowling Bag에 적어 둔 값이에요. 여기서 바꿔 봐도 돼요.</p>' : `<button type="button" class="ghost wide" data-act="use-profile">My Bowling Bag에 적어 둔 값으로 되돌리기 (구속 ${esc(state.profile.speed)}, 회전수 ${esc(state.profile.rpm)})</button>`) : '<p class="note wide">구속과 회전수를 My Bowling Bag에 적어 두면 여기에 자동으로 들어와요.</p>'}
+      ${hasProfile() ? (Number(v.speed) === Number(state.profile.speed) && Number(v.rpm) === Number(state.profile.rpm) ? '<p class="note wide">구속과 회전수는 My Bag에 적어 둔 값이에요. 여기서 바꿔 봐도 돼요.</p>' : `<button type="button" class="ghost wide" data-act="use-profile">My Bag에 적어 둔 값으로 되돌리기 (구속 ${esc(state.profile.speed)}, 회전수 ${esc(state.profile.rpm)})</button>`) : '<p class="note wide">구속과 회전수를 My Bag에 적어 두면 여기에 자동으로 들어와요.</p>'}
       <div class="wide myball"><span class="myball-title">My Ball</span>
-      ${bagBalls().length ? `<div class="bagpick">${bagBalls().map((b) => `<button type="button" data-ball="${esc(b.label)}" aria-pressed="${v.ball === b.label}">${esc(b.name)}</button>`).join("")}</div>` : '<p class="note">My Bowling Bag에 공을 담아 두면 여기에 먼저 떠요.</p>'}
+      ${bagBalls().length ? `<div class="bagpick">${bagBalls().map((b) => `<button type="button" data-ball="${esc(b.label)}" aria-pressed="${v.ball === b.label}">${esc(b.name)}</button>`).join("")}</div>` : '<p class="note">My Bag에 공을 담아 두면 여기에 먼저 떠요.</p>'}
       <input id="lane-ball" type="search" value="${esc(v.ball)}" placeholder="다른 공은 이름으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false" aria-label="My Ball 이름으로 찾기">
       <div class="suggest" id="ball-suggest"></div>
       <small>고르면 그 공에 맞춰 서는 곳과 겨냥할 곳을 계산해요. 비워 두면 기본 라인만 보여 줘요.</small></div>
@@ -1630,7 +1631,7 @@ function renderCompare(ids) {
     <header class="lane-head"><h1>공 비교</h1></header>
     <div class="vs-pick"><label for="vs-pick">비교할 공</label><input id="vs-pick" type="search" value="${b ? esc(b.label) : ""}" placeholder="공 이름으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false">
       <div class="suggest" id="vs-suggest">${b ? "" : suggestions("", "vs", a.id)}</div>
-      <small>${!b && bagBalls().some((o) => o.id !== a.id) ? "My Bowling Bag의 공을 먼저 보여 드려요. " : ""}후보를 누르면 바로 비교해요. RG와 디퍼렌셜 자료가 있는 공만 나와요.</small></div>
+      <small>${!b && bagBalls().some((o) => o.id !== a.id) ? "My Bag의 공을 먼저 보여 드려요. " : ""}후보를 누르면 바로 비교해요. RG와 디퍼렌셜 자료가 있는 공만 나와요.</small></div>
     ${b ? `${verdict}<div class="vs-wrap"><table class="vs"><thead><tr><td></td>${head(a)}${head(b)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">서로 다른 칸은 밝게 표시했어요. RG와 디퍼렌셜은 15파운드 기준이에요.</p>` : ""}`;
 }
 
@@ -1651,7 +1652,7 @@ function render() {
   for (const el of document.querySelectorAll(".brandbar, .filters")) el.hidden = state.tab === "bag";
   if (state.tab === "bag") $("#filter-panel").hidden = true;
   $("#filter-toggle").setAttribute("aria-expanded", String(!$("#filter-panel").hidden));
-  $("#headline").innerHTML = state.shared ? `받은 볼링백. <span>공 ${state.shared.size}개예요. 담으면 My Bowling Bag에 더해져요.</span>` : state.tab === "bag" ? "My Bowling Bag." : "Lookin' for?";
+  $("#headline").innerHTML = state.shared ? `받은 볼링백. <span>공 ${state.shared.size}개예요. 담으면 My Bag에 더해져요.</span>` : state.tab === "bag" ? "My Bag." : "Lookin' for?";
   renderList();
   if (hash === "#lane") { renderLane(); window.scrollTo(0, 0); } else if (hash === "#pick") { renderPick(); window.scrollTo(0, 0); } else if (hash === "#spare") { renderSpare(); window.scrollTo(0, 0); } else if (params.has("save")) { renderRestore(params.get("save")); window.scrollTo(0, 0); } else if (params.has("vs")) { renderCompare(params.get("vs").split(",")); window.scrollTo(0, 0); } else renderDetail();
   if (document.body.dataset.view === "list") {
@@ -1861,7 +1862,7 @@ $("#detail").addEventListener("click", (e) => {
     localStorage.setItem(WISH_KEY, JSON.stringify([...state.wish]));
     e.target.setAttribute("aria-pressed", on);
     e.target.textContent = on ? "찜 빼기" : "찜하기";
-    $("#wish-note").innerHTML = on ? 'My Bowling Bag의 ‘찜한 공’에 담았어요. <a href="#bag">보러 가기</a>' : "찜에서 뺐어요.";
+    $("#wish-note").innerHTML = on ? 'My Bag의 ‘찜한 공’에 담았어요. <a href="#bag">보러 가기</a>' : "찜에서 뺐어요.";
     renderList();
     return;
   }
@@ -1997,7 +1998,7 @@ async function renderRestore(code) {
   const el = $("#detail");
   const got = await unpackRecords(code).catch(() => null);
   if (!got) {
-    el.innerHTML = '<header class="lane-head"><h1>기록 불러오기</h1><p class="lead">링크가 잘렸거나 잘못됐어요. 백업한 링크를 끝까지 복사했는지 확인해 주세요.</p></header><a class="ghost" href="#bag">My Bowling Bag으로</a>';
+    el.innerHTML = '<header class="lane-head"><h1>기록 불러오기</h1><p class="lead">링크가 잘렸거나 잘못됐어요. 백업한 링크를 끝까지 복사했는지 확인해 주세요.</p></header><a class="ghost" href="#bag">My Bag으로</a>';
     return;
   }
   const facts = [["볼링백", `${got.bag.length}개`], ["찜", `${got.wish.length}개`], ["내 라인", `${got.lines.length}개`], ["직접 만든 패턴", `${got.patterns.mine.length}개`], ["구속, 회전수", got.profile.speed && got.profile.rpm ? `${got.profile.speed}km/h, ${got.profile.rpm} RPM` : "없음"]];
