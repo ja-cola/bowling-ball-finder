@@ -10,9 +10,9 @@ const PRESETS = [
   { k: "plutonium", name: "Kegel Plutonium", kind: "스포츠형", level: "어려움", length: 39, ratio: 2.26, volume: 26.66, featured: true },
   { k: "syc", name: "SYC Planet Fun Finals", kind: "대회형", level: "중간~어려움", length: 43, ratio: 3.75, volume: 26.65, featured: true },
   { k: "pwba", name: "PWBA Tour Championship 2026", kind: "프로 대회형", level: "매우 어려움", length: 45, ratio: 2.09, volume: 30.43, featured: true },
+  { k: "andong-4th", name: "안동컵 오픈부 본선 (제4회)", kind: "대회형", level: "어려움", length: 43, ratio: 3.83, volume: 30.55, featured: true },
   { k: "house", name: "일반 하우스 패턴 40피트", length: 40, ratio: 10, volume: "" },
   { k: "jinseung-4th", name: "제4회 진승 아마추어 챔피언십 43피트", length: 43, ratio: 10.91, volume: 27.5 },
-  { k: "andong-4th", name: "제4회 안동컵 오픈부 본선 43피트", length: 43, ratio: 3.83, volume: 30.55 },
   { k: "wolf", name: "PBA 울프 32피트", length: 32, ratio: 3, volume: "" },
   { k: "cheetah", name: "PBA 치타 33피트", length: 33, ratio: 3, volume: "" },
   { k: "viper", name: "PBA 바이퍼 36피트", length: 36, ratio: 3, volume: "" },
@@ -315,14 +315,22 @@ function oilRows(plan) {
   return { rows, known: !!known };
 }
 
-function findBall(text) {
+const bagBalls = () => [...state.bag].map((id) => state.byId.get(id)).filter((b) => b && b.hasSpec);
+
+function matchBalls(text, limit) {
   const query = text.trim().toLowerCase();
-  if (!query) return null;
-  const exact = state.byLabel.get(text);
-  if (exact) return exact;
-  const labels = [...state.byLabel.keys()];
-  const hit = labels.find((l) => l.toLowerCase().startsWith(query)) ?? labels.find((l) => l.toLowerCase().includes(query));
-  return hit ? state.byLabel.get(hit) : null;
+  if (!query) return [];
+  const rank = (b) => (b.name.toLowerCase().startsWith(query) || b.ko.startsWith(query) ? 0 : 1);
+  return state.balls.filter((b) => b.hasSpec && b.key.includes(query)).sort((x, y) => rank(x) - rank(y)).slice(0, limit);
+}
+
+function findBall(text) {
+  return state.byLabel.get(text) ?? matchBalls(text, 1)[0] ?? null;
+}
+
+function suggestions(text) {
+  if (state.byLabel.has(text)) return "";
+  return matchBalls(text, 6).map((b) => `<button type="button" data-ball="${esc(b.label)}"><strong>${esc(b.name)}</strong><span>${esc([b.ko, b.brand].filter(Boolean).join(", "))}</span></button>`).join("");
 }
 
 function lineFor(plan, ball) {
@@ -438,8 +446,11 @@ function renderLane() {
       ${field("ratio", "오일 비율 (안쪽 : 바깥)", "10:1이면 10. 모르면 비워 두세요", 'type="number" min="1" max="15" step="0.1" placeholder="모름"')}
       ${field("speed", "구속 (km/h)", "볼링장 전광판에 나오는 값", 'type="number" min="15" max="36" step="0.5" required')}
       ${field("rpm", "회전수 (RPM)", "모르면 스트로커 250, 트위너 350, 크랭커 450, 투핸드 500", 'type="number" min="100" max="650" step="10" required')}
-      <label class="wide">칠 공<input id="lane-ball" type="search" list="ball-names" value="${esc(v.ball)}" placeholder="공 이름을 입력해 고르세요" autocomplete="off"><small>고르면 그 공에 맞춰 서는 곳과 겨냥할 곳을 계산해요. 비워 두면 기본 라인만 보여 줘요.</small></label>
-      ${state.bag.size ? `<div class="bagpick wide"><span>내 볼링백에서</span>${[...state.bag].map((id) => state.byId.get(id)).filter((b) => b && b.hasSpec).map((b) => `<button type="button" class="ghost" data-ball="${esc(b.label)}">${esc(b.name)}</button>`).join("")}</div>` : ""}
+      <div class="wide myball"><span class="myball-title">My Ball</span>
+      ${bagBalls().length ? `<div class="bagpick">${bagBalls().map((b) => `<button type="button" data-ball="${esc(b.label)}" aria-pressed="${v.ball === b.label}">${esc(b.name)}</button>`).join("")}</div>` : '<p class="note">내 볼링백에 공을 담아 두면 여기에 먼저 떠요.</p>'}
+      <input id="lane-ball" type="search" value="${esc(v.ball)}" placeholder="다른 공은 이름으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false" aria-label="My Ball 이름으로 찾기">
+      <div class="suggest" id="ball-suggest"></div>
+      <small>고르면 그 공에 맞춰 서는 곳과 겨냥할 곳을 계산해요. 비워 두면 기본 라인만 보여 줘요.</small></div>
       <label class="check"><input type="checkbox" id="lane-sale"${v.sale ? " checked" : ""}> 판매 중인 공만</label>
     </form>
     <div id="lane-out">${laneResults()}</div>
@@ -475,6 +486,10 @@ function onLaneInput(e) {
   const before = laneKey();
   $("#lane-out").innerHTML = laneResults();
   animateLane(before);
+  if (id === "ball") {
+    $("#ball-suggest").innerHTML = suggestions(state.lane.ball);
+    for (const btn of document.querySelectorAll(".bagpick button")) btn.setAttribute("aria-pressed", btn.dataset.ball === state.lane.ball);
+  }
 }
 
 function renderCompare(ids) {
@@ -574,8 +589,7 @@ $("#detail").addEventListener("click", (e) => {
   if (picked) {
     state.lane.ball = picked.dataset.ball;
     localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
-    $("#lane-ball").value = state.lane.ball;
-    $("#lane-out").innerHTML = laneResults();
+    renderLane();
     return;
   }
   if (e.target.id !== "bag-toggle") return;

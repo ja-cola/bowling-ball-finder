@@ -311,3 +311,19 @@ dd { overflow-wrap: anywhere; }
   .vs tbody th, .vs tbody td { font-size: 14px; padding: 11px 6px 11px 0; }
 }
 .toggles[hidden] { display: none; }
+.myball { display: grid; gap: 10px; }
+.myball-title { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.myball .note { margin: 0; }
+.myball .bagpick { display: flex; flex-wrap: wrap; gap: 8px; }
+.bagpick button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 980px; background: var(--surface); font-size: 16px; cursor: pointer; }
+.bagpick button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+.suggest { display: grid; border-radius: 12px; overflow: hidden; background: var(--surface); }
+.suggest:empty { display: none; }
+.suggest button { display: grid; gap: 2px; text-align: left; min-height: 52px; padding: 8px 16px; border: 0; border-bottom: 1px solid var(--line); background: none; cursor: pointer; }
+.suggest button:last-child { border-bottom: 0; }
+.suggest button:hover { background: var(--surface-2); }
+.suggest strong { font-size: 17px; font-weight: 600; }
+.suggest span { font-size: 14px; color: var(--ink-3); }
+@media (max-width: 640px) {
+  body:has(input:not([type="checkbox"]):focus) .nav { display: none; }
+}

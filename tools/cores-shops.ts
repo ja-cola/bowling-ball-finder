@@ -48,17 +48,22 @@ const dataDir = new URL("../data/", import.meta.url);
 const { balls } = (await Bun.file(new URL("balls.json", dataDir)).json()) as { balls: Ball[] };
 const outFile = Bun.file(new URL("cores.json", dataDir));
 const found: Record<string, string> = await outFile.json();
+const triedFile = Bun.file(new URL("../_코어_매장_조회기록.json", import.meta.url));
+const tried = new Set<string>((await triedFile.exists()) ? await triedFile.json() : []);
 const since = process.argv[2] ?? "2020";
 const has = (b: Ball) => Boolean(found[`#${b.id}`] || (b.core && found[`${b.brand}|${b.core}`]));
 const todo = balls
   .filter((b) => (b.group !== "기타 브랜드" || b.brand === "Lord Field") && (b.released || b.usbc || "") >= since)
   .sort((a, b) => (b.released || b.usbc).localeCompare(a.released || a.usbc));
+if (process.argv.includes("--oldest")) todo.reverse();
 
 let asked = 0, added = 0;
 const bySite: Record<string, number> = {};
 for (const ball of todo) {
-  if (has(ball)) continue;
+  if (has(ball) || tried.has(ball.id)) continue;
   asked++;
+  tried.add(ball.id);
+  if (asked % 10 === 0) await Bun.write(triedFile, JSON.stringify([...tried]));
   let url: string | null = null;
   for (const site of WOO) { url = await fromWoo(site, ball).catch(() => null); if (url) { bySite[site] = (bySite[site] ?? 0) + 1; break; } }
   if (!url) for (const site of GAMBIO) { url = await fromGambio(site, ball).catch(() => null); if (url) { bySite[site] = (bySite[site] ?? 0) + 1; break; } }
@@ -69,4 +74,5 @@ for (const ball of todo) {
   if (added % 10 === 0) await Bun.write(outFile, JSON.stringify(found));
 }
 await Bun.write(outFile, JSON.stringify(found));
+await Bun.write(triedFile, JSON.stringify([...tried]));
 console.log(`매장 조회 ${asked}개 공, 코어 그림 추가 ${added}개 ${JSON.stringify(bySite)}`);
