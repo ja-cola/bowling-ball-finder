@@ -290,6 +290,21 @@ function laneCost(b, plan, target) {
   return cost;
 }
 
+function laneDiagram(plan) {
+  const oilEnd = plan.length * 10;
+  const board = clamp(plan.board, 1, 19);
+  const y = 88 - board * 2;
+  return `<svg class="lane-svg" viewBox="0 0 600 98" role="img" aria-label="레인 그림. 오일은 파울 라인에서 ${plan.length}피트까지, 공이 꺾이는 곳은 ${plan.board}번 보드 근처">
+    <rect class="lane-wood" x="0" y="10" width="600" height="78"/>
+    <rect class="lane-oil" x="0" y="10" width="${oilEnd}" height="78"/>
+    <line class="lane-mark" x1="${oilEnd}" y1="4" x2="${oilEnd}" y2="94"/>
+    <path class="lane-path" d="M0 ${88 - 17 * 2} Q ${oilEnd * 0.6} ${y + 4} ${oilEnd} ${y} T 600 ${88 - 17.5 * 2}"/>
+    <circle class="lane-break" cx="${oilEnd}" cy="${y}" r="5"/>
+    ${[0, 1, 2, 3].flatMap((row) => Array.from({ length: row + 1 }, (_, i) => `<circle class="lane-pin" cx="${572 + row * 8}" cy="${49 - row * 6 + i * 12}" r="2.6"/>`)).join("")}
+  </svg>
+  <p class="lane-cap"><span>파울 라인</span><span>오일 끝 ${plan.length}피트, 꺾이는 곳 ${plan.board}번 보드</span><span>핀</span></p>`;
+}
+
 function laneResults() {
   const plan = lanePlan(state.lane);
   const candidates = state.balls.filter((b) => b.hasSpec && b.cover !== "폴리에스터" && (!state.lane.sale || b.status === "판매 중"));
@@ -318,6 +333,7 @@ function laneResults() {
     : "중간 길이 패턴입니다.";
   const flat = plan.control === 1 ? " 오일 비율이 낮은 스포츠 패턴이라 디퍼렌셜이 낮아 움직임이 완만한 공을 우선했습니다." : plan.control === 0.5 ? " 오일 비율이 중간이라 디퍼렌셜이 아주 높은 공은 조금 뒤로 미뤘습니다." : "";
   return `
+    ${laneDiagram(plan)}
     <div class="meter" role="img" aria-label="목표 꺾임 정도 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
     <dl class="traits">
       <div><dt>레인</dt><dd>${lane}${flat} 공이 오일을 벗어나는 지점은 ${plan.board}번 보드 근처입니다(31의 법칙).</dd></div>
