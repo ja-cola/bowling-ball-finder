@@ -250,6 +250,7 @@ function renderDetail() {
         </div>
       </div>
     </header>
+    ${b.hasSpec ? `<dl class="specs">${[["RG", b.rg.toFixed(3)], ["디퍼렌셜", b.diff.toFixed(3)], ["매스바이어스", b.mb !== null ? b.mb.toFixed(3) : ""], ["외피", b.cover], ["코어", b.coreType === "제조사 미표기" ? "" : b.coreType]].filter(([, v]) => v).map(([k, v]) => `<div><dd>${esc(v)}</dd><dt>${esc(k)}</dt></div>`).join("")}</dl>` : ""}
     ${b.note ? `<p class="lead">${esc(b.note)}</p>` : ""}
     <section><h2>이 공의 성격</h2>
       ${b.hook === null ? "" : `<div class="meter" role="img" aria-label="꺾임 정도 10 중 ${b.hook.toFixed(1)}"><span>덜 꺾임</span><div class="track"><i style="inset-inline-start:${((b.hook - 1) / 9 * 100).toFixed(1)}%"></i></div><span>많이 꺾임</span></div><p class="note">꺾임 정도는 외피, 디퍼렌셜, RG, 마감으로 추정한 값입니다. 구속과 회전수, 지공에 따라 달라집니다.</p>`}
