@@ -827,3 +827,11 @@ section:has(> .fold), .fold > summary h2 { scroll-margin-top: 150px; }
 @media (min-width: 821px) { .hero { align-items: start; } .anno { position: sticky; top: 100px; } }
 .sale.soon { color: #ffd60a; }
 .status[data-status="출시 예정"] { color: #ffd60a; }
+.rpm-meter { margin-top: 14px; border-top: 1px solid var(--line); }
+.rpm-meter summary { display: flex; align-items: center; min-height: 48px; font-size: 16px; font-weight: 600; color: var(--link); cursor: pointer; list-style: none; }
+.rpm-meter summary::-webkit-details-marker { display: none; }
+.rpm-meter ol { display: grid; gap: 6px; margin: 0 0 14px; padding-left: 20px; font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.rm-slow { display: grid; gap: 6px; margin-top: 12px; font-size: 15px; font-weight: 600; }
+.rm-slow select { min-height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--ink); font-size: 16px; }
+.rpm-meter #rm-out b { font-size: 22px; color: var(--ink); }
+.rpm-meter .primary { width: 100%; margin-top: 10px; }

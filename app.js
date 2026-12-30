@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z43";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261230z44";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -206,8 +206,8 @@ function filtered() {
   const inPower = (b) => !power || b.tier === power;
   state.guess = false;
   if (inBag) return state.balls.filter((b) => (state.shared || state.bag).has(b.id));
-  const from = dayText(-NEW_DAYS), today = dayText(0);
-  const inFeed = (b) => state.feed !== "new" || (b.released >= from && b.released <= today);
+  const from = dayText(-NEW_DAYS);
+  const inFeed = (b) => state.feed !== "new" || b.released >= from;
   const source = LISTS[state.feed] ? LISTS[state.feed]().map((id) => state.byId.get(id)).filter(Boolean) : state.balls;
   const found = searchBalls(source, text);
   state.guess = found.guess;
@@ -221,7 +221,9 @@ function filtered() {
     const sign = dir === "asc" ? 1 : -1;
     return rows.sort((x, y) => (x[field] === null) - (y[field] === null) || (x[field] - y[field]) * sign || date(y).localeCompare(date(x)));
   }
-  return rows.sort((x, y) => (sort === "old" ? (date(x) || "9").localeCompare(date(y) || "9") : date(y).localeCompare(date(x))));
+  // 한국에 아직 없을 수 있는 공은 '새로 나온'에서만 앞에 둔다
+  const later = (b) => !sort && !text && state.feed !== "new" && b.status === "출시 예정";
+  return rows.sort((x, y) => later(x) - later(y) || (sort === "old" ? (date(x) || "9").localeCompare(date(y) || "9") : date(y).localeCompare(date(x))));
 }
 
 // 배경이 보이는 사진은 공의 원만 확대해 보여 준다. circle은 사진 너비를 1로 본 [x, y, r]이다.
@@ -301,13 +303,21 @@ const ballsOf = (ids) => ids.map((id) => state.byId.get(id)).filter(Boolean);
 const myPart = (id, title, body, empty) => `<section class="my-part" id="${id}"><h2>${title}</h2>${body || `<p class="note">${empty}</p>`}</section>`;
 const seg = (name, now, options, label) => `<div class="hand" role="group" aria-label="${label}" style="grid-template-columns:repeat(${options.length},1fr)">${options.map(([value, text]) => `<button type="button" data-me="${name}" data-value="${value}" aria-pressed="${now === value}">${text}</button>`).join("")}</div>`;
 
+// 영상에서 센 바퀴 수와 걸린 시간으로 회전수를 구한다. 느린 영상이면 그만큼 시간을 줄인다
+const rpmFrom = (turns, seconds, slow) => (turns > 0 && seconds > 0 ? Math.round(turns / (seconds / slow) * 60 / 10) * 10 : 0);
+const rpmMeter = () => `<details class="rpm-meter" data-keep="rpm"${state.open.rpm ? " open" : ""}><summary>회전수를 모르면 영상으로 재 보세요</summary>
+      <ol><li>공 놓는 모습을 뒤에서 폰으로 찍어요. 느린 영상(슬로모션)이면 세기 쉬워요.</li><li>공을 놓은 뒤 구멍이나 로고가 같은 자리로 돌아오면 한 바퀴예요. 두세 바퀴쯤 세세요.</li><li>그동안 걸린 시간을 영상 시간 표시로 보고 적어요.</li></ol>
+      <div class="profile"><label>바퀴 수<input id="rm-turns" type="number" inputmode="decimal" min="0.5" max="20" step="0.5" placeholder="예: 3"></label><label>걸린 시간 (초)<input id="rm-seconds" type="number" inputmode="decimal" min="0.1" max="30" step="0.1" placeholder="예: 0.5"></label></div>
+      <label class="rm-slow">영상 빠르기<select id="rm-slow"><option value="1">보통 영상</option><option value="4">4배 느린 영상 (120fps)</option><option value="8">8배 느린 영상 (240fps)</option></select></label>
+      <p class="note" id="rm-out" aria-live="polite">바퀴 수와 시간을 적으면 회전수가 나와요.</p><button type="button" class="primary" id="rm-use" hidden>이 회전수로 쓰기</button></details>`;
+
 // My Bag 위쪽: 내 투구 정보와 모아 둔 것들의 개수
 function myProfile() {
   const counts = [["#my-balls", "가진 공", state.bag.size], ["#wish-sec", "찜", ballsOf([...state.wish]).length], ["#my-lines-sec", "내 라인", state.lines.length], ["#my-patterns-sec", "내 패턴", state.patterns.mine.length]];
   return `<div class="my-card"><h2>내 투구</h2>
       <div class="profile"><label>구속 (km/h)<input id="me-speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>회전수 (RPM)<input id="me-rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 350"></label></div>
       ${seg("hand", isLeft() ? "left" : "right", [["right", "오른손"], ["left", "왼손"]], "던지는 손")}${seg("axis", rollAxis(), ROLLS, "공 회전 방향")}
-      <p class="note" id="me-note">${profileNote()}</p></div>
+      <p class="note" id="me-note">${profileNote()}</p>${rpmMeter()}</div>
     <div class="my-counts">${counts.map(([to, name, n]) => `<button type="button" data-go="${to}"><b>${n}</b>${name}</button>`).join("")}</div>
     <h2 class="my-title" id="my-balls">가진 공</h2>`;
 }
@@ -1281,7 +1291,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z43");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z44");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1481,7 +1491,7 @@ function renderLane() {
       <div class="wide" id="pattern-box">${patternBox()}</div>
       <details class="wide setup" data-keep="setup"${state.open.setup ? " open" : ""}><summary><span id="setup-text">${setupText()}</span><b>바꾸기</b></summary><div class="setup-body">
       ${field("speed", "구속 (km/h)", "볼링장 전광판에 나오는 값", 'type="number" min="15" max="36" step="0.5" required')}
-      ${field("rpm", "회전수 (RPM)", "모르면 스트로커 250, 트위너 350, 크랭커 450, 투핸드 500", 'type="number" min="100" max="650" step="10" required')}
+      ${field("rpm", "회전수 (RPM)", "모르면 스트로커 250, 트위너 350, 크랭커 450, 투핸드 500. My Bag에서 영상으로 잴 수도 있어요", 'type="number" min="100" max="650" step="10" required')}
       <div class="wide hand" role="group" aria-label="던지는 손">${[["right", "오른손"], ["left", "왼손"]].map(([k, t]) => `<button type="button" data-hand="${k}" aria-pressed="${isLeft() === (k === "left")}">${t}</button>`).join("")}</div>
       <div class="wide"><span class="set-title">공 회전 방향</span><div class="hand rolls" role="group" aria-label="공 회전 방향">${ROLLS.map(([deg, name]) => `<button type="button" data-roll="${deg}" aria-pressed="${rollAxis() === deg}">${name}</button>`).join("")}</div><small>놓을 때 손이 공 뒤에 있으면 전진 롤, 공 옆을 감싸 돌리면 사이드 롤이에요. 모르면 중간으로 두세요.</small></div>
       ${hasProfile() ? (Number(v.speed) === Number(state.profile.speed) && Number(v.rpm) === Number(state.profile.rpm) ? '<p class="note wide">구속과 회전수는 My Bag에 적어 둔 값이에요. 여기서 바꿔 봐도 돼요.</p>' : `<button type="button" class="ghost wide" data-act="use-profile">My Bag에 적어 둔 값으로 되돌리기 (구속 ${esc(state.profile.speed)}, 회전수 ${esc(state.profile.rpm)})</button>`) : '<p class="note wide">구속과 회전수를 My Bag에 적어 두면 여기에 자동으로 들어와요.</p>'}
@@ -2053,7 +2063,25 @@ $("#intro").addEventListener("click", (e) => {
   if (act) $("#intro").close();
 });
 
+function readRpm() {
+  const value = (id) => Number($(id).value);
+  return rpmFrom(value("#rm-turns"), value("#rm-seconds"), value("#rm-slow"));
+}
+$("#bagbar").addEventListener("input", (e) => {
+  if (!e.target.closest(".rpm-meter")) return;
+  const rpm = readRpm(), fits = rpm >= 100 && rpm <= 650;
+  $("#rm-out").innerHTML = !rpm ? "바퀴 수와 시간을 적으면 회전수가 나와요." : fits ? `<b>${rpm} RPM</b>쯤이에요. 서너 번 재서 비슷하게 나오는 값을 쓰세요.` : `${rpm} RPM이 나왔어요. 보통 100~650 사이라 바퀴 수, 시간, 영상 빠르기를 다시 봐 주세요.`;
+  $("#rm-use").hidden = !fits;
+});
+
 async function onMyPage(e) {
+  if (e.target.id === "rm-use") {
+    $("#me-rpm").value = readRpm();
+    $("#me-rpm").dispatchEvent(new Event("input", { bubbles: true }));
+    $("#rm-out").textContent = "내 회전수에 넣었어요.";
+    e.target.hidden = true;
+    return;
+  }
   if (e.target.closest('[data-act="intro"]')) { $("#intro").showModal(); return; }
   const go = e.target.closest("[data-go]"), me = e.target.closest("[data-me]");
   if (go) { glideTo($(go.dataset.go)); return; }
