@@ -213,10 +213,10 @@ function renderDetail() {
   document.body.dataset.view = b ? "detail" : "list";
   if (!b) {
     el.innerHTML = "";
-    document.title = "볼링공 찾기";
+    document.title = "Breakpoint";
     return;
   }
-  document.title = `${b.name} · 볼링공 찾기`;
+  document.title = `${b.name}, Breakpoint`;
   const inBag = state.bag.has(b.id);
   const facts = [["커버스톡", b.coverstock], ["출고 마감", b.finish], ["코어", b.core], ["출시일", b.released], ["USBC 승인일", b.usbc], ["등급", b.grade]].filter(([, v]) => v);
   let body = "";
@@ -406,7 +406,7 @@ function renderLane() {
   const el = $("#detail");
   const v = state.lane;
   document.body.dataset.view = "detail";
-  document.title = "오일 패턴, 볼링공 찾기";
+  document.title = "오일 패턴, Breakpoint";
   const field = (id, label, hint, attrs) => `<label>${label}<input id="lane-${id}" inputmode="decimal" value="${esc(v[id])}" ${attrs}><small>${hint}</small></label>`;
   el.innerHTML = `
     <a class="back" href="#">목록으로</a>
