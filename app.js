@@ -1,5 +1,19 @@
 const PAGE_SIZE = 60;
 const BAG_KEY = "bowling-bag";
+const LANE_KEY = "bowling-lane";
+const LANE_DEFAULT = { preset: "house", length: 40, volume: "", ratio: "", speed: 26, rpm: 300, sale: true };
+const PRESETS = [
+  ["house", "하우스 패턴 (일반 볼링장)", 40, 10],
+  ["wolf", "PBA 울프 32피트", 32, 3],
+  ["cheetah", "PBA 치타 33피트", 33, 3],
+  ["viper", "PBA 바이퍼 36피트", 36, 3],
+  ["chameleon", "PBA 카멜레온 39피트", 39, 3],
+  ["bear", "PBA 베어 41피트", 41, 3],
+  ["scorpion", "PBA 스콜피온 42피트", 42, 3],
+  ["dragon", "PBA 드래곤 45피트", 45, 3],
+  ["shark", "PBA 샤크 48피트", 48, 3],
+  ["custom", "직접 입력", null, null],
+];
 const COVER_BASE = { 솔리드: 6.5, 하이브리드: 6, 펄: 5.2, 기타: 5.5, 우레탄: 3, 폴리에스터: 1 };
 const COVER_GAP = {
   "솔리드|하이브리드": 0.6, "하이브리드|펄": 0.6, "솔리드|펄": 1.1,
@@ -11,12 +25,16 @@ const COVER_GAP = {
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
-const signed = (n, digits) => (n > 0 ? "+" : n < 0 ? "−" : "±") + Math.abs(n).toFixed(digits);
+const signed = (n, digits) => {
+  const r = Number(n.toFixed(digits));
+  return (r > 0 ? "+" : r < 0 ? "−" : "±") + Math.abs(r).toFixed(digits);
+};
 
 const state = {
   balls: [], byId: new Map(), tab: "all", shown: PAGE_SIZE,
   bag: new Set(JSON.parse(localStorage.getItem(BAG_KEY) || "[]")),
   simSale: false, simOther: false,
+  lane: { ...LANE_DEFAULT, ...JSON.parse(localStorage.getItem(LANE_KEY) || "{}") },
 };
 
 function surface(finish) {
@@ -135,7 +153,7 @@ function card(b, base, showHook = false) {
     <span class="card-text">
       <strong>${esc(b.name)}</strong>
       <span>${esc([b.brand, b.year, b.status === "판매 중" ? "판매 중" : ""].filter(Boolean).join(" · "))}</span>
-      <span class="why">${esc(base ? reason(base, b) : specLine(b))}</span>
+      <span class="why">${esc(base && base.rg !== undefined ? reason(base, b) : specLine(b))}</span>
     </span>
     ${score === null ? "" : `<span class="score" title="스펙이 가까운 정도">${score}<small>%</small></span>`}
     ${shift === null ? "" : `<span class="score" title="꺾임 정도 차이 (10단계 기준)"><small>꺾임</small> ${signed(shift, 1)}</span>`}
@@ -182,6 +200,7 @@ function renderDetail() {
     const picks = state.balls.filter((x) => x.hasSpec && x.status === "판매 중" && x.photo).slice(0, 6);
     el.innerHTML = `<div class="empty"><h2>공을 고르면 스펙이 가까운 공을 찾아 줍니다</h2>
       <p>왼쪽에서 공을 검색해 고르세요. 가진 공을 ‘내 볼링백’에 담아 두면 새 공이 가진 공과 겹치는지도 알려 줍니다.</p>
+      <p><a class="ghost" href="#lane">오일 패턴과 투구로 추천받기</a></p>
       ${grid(picks, null)}</div>`;
     document.title = "볼링공 찾기";
     return;
@@ -242,13 +261,119 @@ function renderDetail() {
   window.scrollTo(0, 0);
 }
 
+function lanePlan(input) {
+  const length = clamp(Number(input.length) || 40, 30, 52);
+  const volume = input.volume === "" ? null : clamp(Number(input.volume), 12, 35);
+  const ratio = input.ratio === "" ? null : clamp(Number(input.ratio), 1, 15);
+  const speed = clamp(Number(input.speed) || 26, 15, 36);
+  const rpm = clamp(Number(input.rpm) || 300, 100, 650);
+  const balance = (rpm / 350) / (speed / 26);
+  const laneNeed = 0.9 * (length - 40) / 4 + (volume === null ? 0 : 0.5 * (volume - 24) / 4);
+  const bowlerNeed = clamp(-3 * Math.log2(balance), -2.5, 2.5);
+  const target = clamp(6 + laneNeed + bowlerNeed, 1.5, 9.5);
+  const control = ratio === null ? 0 : ratio <= 4 ? 1 : ratio <= 8 ? 0.5 : 0;
+  return { length, volume, ratio, speed, rpm, balance, laneNeed, bowlerNeed, target, control, board: Math.round(length - 31) };
+}
+
+function laneCost(b, plan, target) {
+  let cost = Math.abs(b.hook - target);
+  cost += plan.control * 0.5 * Math.max(0, (b.diff - 0.045) / 0.01);
+  if (plan.balance < 0.85) cost += 0.4 * Math.max(0, (b.rg - 2.5) / 0.03);
+  if (plan.balance > 1.2) cost += 0.4 * Math.max(0, (2.5 - b.rg) / 0.03);
+  if (plan.length <= 35 && b.cover === "우레탄") cost -= 0.4;
+  return cost;
+}
+
+function laneResults() {
+  const plan = lanePlan(state.lane);
+  const candidates = state.balls.filter((b) => b.hasSpec && b.cover !== "폴리에스터" && (!state.lane.sale || b.status === "판매 중"));
+  const sameBall = (b) => `${b.brand}|${b.rg}|${b.diff}|${b.cover}|${b.coverstock}`;
+  const pick = (target, n, skip = new Set()) => {
+    const ranked = candidates
+      .map((b) => ({ b, step: Math.round(laneCost(b, plan, target) * 5), date: b.released || b.usbc || "" }))
+      .sort((x, y) => x.step - y.step || y.date.localeCompare(x.date));
+    const out = [];
+    for (const { b } of ranked) {
+      if (skip.has(sameBall(b))) continue;
+      skip.add(sameBall(b));
+      out.push(b);
+      if (out.length === n) break;
+    }
+    return out;
+  };
+  const used = new Set();
+  const main = pick(plan.target, 8, used);
+  const lighter = pick(Math.max(1.5, plan.target - 1.4), 4, used);
+  const style = plan.balance > 1.2 ? "구속에 비해 회전이 많은 편입니다. 공이 일찍 꺾이기 쉬워 한 단계 약한 공, RG가 높은 공을 우선했습니다."
+    : plan.balance < 0.85 ? "회전에 비해 구속이 빠른 편입니다. 공이 밀리기 쉬워 한 단계 강한 공, RG가 낮은 공을 우선했습니다."
+    : "구속과 회전이 균형에 가까워 투구 성향으로 더하거나 뺀 것이 거의 없습니다.";
+  const lane = plan.length <= 36 ? "짧은 패턴이라 공이 일찍 꺾입니다. 약한 공이 맞습니다."
+    : plan.length >= 42 ? "긴 패턴이라 공이 늦게 꺾입니다. 오일에서 일찍 구르는 강한 공이 맞습니다."
+    : "중간 길이 패턴입니다.";
+  const flat = plan.control === 1 ? " 오일 비율이 낮은 스포츠 패턴이라 디퍼렌셜이 낮아 움직임이 완만한 공을 우선했습니다." : plan.control === 0.5 ? " 오일 비율이 중간이라 디퍼렌셜이 아주 높은 공은 조금 뒤로 미뤘습니다." : "";
+  return `
+    <div class="meter" role="img" aria-label="목표 꺾임 정도 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
+    <dl class="traits">
+      <div><dt>레인</dt><dd>${lane}${flat} 공이 오일을 벗어나는 지점은 ${plan.board}번 보드 근처입니다(31의 법칙).</dd></div>
+      <div><dt>투구</dt><dd>${style}</dd></div>
+    </dl>
+    <section><h2>이 레인에 맞는 공</h2><p class="note">목표 꺾임 정도에 가까운 순서입니다. 숫자는 목표와의 차이입니다.</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없습니다.</p>'}</section>
+    ${section("레인이 마르면 바꿀 공", grid(lighter, { hook: plan.target }, true), "게임이 진행되어 오일이 줄면 공이 일찍 꺾입니다. 한 단계 약한 공입니다.")}`;
+}
+
+function renderLane() {
+  const el = $("#detail");
+  const v = state.lane;
+  document.body.dataset.view = "detail";
+  document.title = "레인으로 찾기 · 볼링공 찾기";
+  const field = (id, label, hint, attrs) => `<label>${label}<input id="lane-${id}" inputmode="decimal" value="${esc(v[id])}" ${attrs}><small>${hint}</small></label>`;
+  el.innerHTML = `
+    <a class="back" href="#">목록으로</a>
+    <header class="lane-head"><h1>레인과 투구로 찾기</h1>
+      <p class="lead">오일 패턴 표의 값과 내 구속, 회전수를 넣으면 맞는 강도의 공을 계산합니다.</p></header>
+    <form class="lane-form" id="lane-form">
+      <label class="wide">패턴<select id="lane-preset">${PRESETS.map(([k, name]) => `<option value="${k}"${v.preset === k ? " selected" : ""}>${name}</option>`).join("")}</select><small>패턴을 고르면 길이와 비율이 채워집니다. 표가 있으면 아래 값을 직접 고치세요.</small></label>
+      ${field("length", "패턴 길이 (피트)", "패턴 표의 Oil Pattern Distance", 'type="number" min="30" max="52" step="1" required')}
+      ${field("volume", "총 오일량 (mL)", "모르면 비워 두세요", 'type="number" min="12" max="35" step="0.1" placeholder="모름"')}
+      ${field("ratio", "오일 비율 (안쪽 : 바깥)", "10:1이면 10. 모르면 비워 두세요", 'type="number" min="1" max="15" step="0.1" placeholder="모름"')}
+      ${field("speed", "구속 (km/h)", "볼링장 전광판에 나오는 값", 'type="number" min="15" max="36" step="0.5" required')}
+      ${field("rpm", "회전수 (RPM)", "모르면 스트로커 250, 트위너 350, 크랭커 450, 투핸드 500", 'type="number" min="100" max="650" step="10" required')}
+      <label class="check"><input type="checkbox" id="lane-sale"${v.sale ? " checked" : ""}> 판매 중인 공만</label>
+    </form>
+    <div id="lane-out">${laneResults()}</div>
+    <details class="method"><summary>어떻게 계산하나요</summary>
+      <p>목표 꺾임 정도는 기준값 6에서 출발합니다. 패턴이 40피트보다 4피트 길어질 때마다 0.9, 오일량이 24mL보다 4mL 많을 때마다 0.5를 더합니다. 구속 26km/h에 350RPM을 균형으로 보고, 회전이 그보다 많으면 빼고 적으면 더합니다. 오일 비율이 낮으면 디퍼렌셜이 높은 공에 벌점을 줍니다.</p>
+      <p>볼링에서 널리 쓰는 경험 법칙을 숫자로 옮긴 것이고, 기준값과 가중치는 이 페이지가 정한 값입니다. 레인 바닥 재질, 축 회전과 틸트, 지공에 따라 실제는 달라집니다. 출발점으로 쓰세요.</p></details>`;
+  window.scrollTo(0, 0);
+}
+
+function onLaneInput(e) {
+  const id = e.target.id.replace("lane-", "");
+  if (!(id in LANE_DEFAULT)) return;
+  if (id === "preset") {
+    const [, , length, ratio] = PRESETS.find(([k]) => k === e.target.value);
+    state.lane.preset = e.target.value;
+    if (length !== null) {
+      state.lane.length = length;
+      state.lane.ratio = ratio;
+      $("#lane-length").value = length;
+      $("#lane-ratio").value = ratio;
+    }
+  } else {
+    state.lane[id] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    if (id === "length" || id === "ratio") { state.lane.preset = "custom"; $("#lane-preset").value = "custom"; }
+  }
+  localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
+  $("#lane-out").innerHTML = laneResults();
+}
+
 function currentId() {
   return new URLSearchParams(location.hash.slice(1)).get("b") || "";
 }
 
 function render() {
   renderList();
-  renderDetail();
+  if (location.hash === "#lane") renderLane(); else renderDetail();
 }
 
 async function load() {
@@ -293,6 +418,10 @@ $("#detail").addEventListener("click", (e) => {
   localStorage.setItem(BAG_KEY, JSON.stringify([...state.bag]));
   render();
 });
+$("#detail").addEventListener("input", (e) => {
+  if (e.target.id.startsWith("lane-")) onLaneInput(e);
+});
+$("#detail").addEventListener("submit", (e) => e.preventDefault());
 $("#detail").addEventListener("change", (e) => {
   if (e.target.id === "sim-sale") state.simSale = e.target.checked;
   else if (e.target.id === "sim-other") state.simOther = e.target.checked;
