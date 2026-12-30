@@ -267,3 +267,5 @@ dd { overflow-wrap: anywhere; }
 .callouts li:has(.core-img) strong { align-self: end; }
 .callouts li:has(.core-img) span { align-self: start; }
 .core-img { grid-column: 4; grid-row: 1 / span 2; width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 12px; padding: 6px; }
+.core-link { grid-column: 3; font-size: 15px; color: var(--link); min-height: 44px; display: inline-flex; align-items: center; }
+.core-link:hover { text-decoration: underline; }

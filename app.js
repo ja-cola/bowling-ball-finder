@@ -252,7 +252,7 @@ function renderDetail() {
         <p class="status" data-status="${esc(b.status)}">${esc(b.status || "판매 상태 미확인")}</p>
         <ol class="callouts">
           <li><b>외피</b><strong>${esc(b.cover || "미확인")}</strong><span>${esc([b.coverstock, b.finish].filter(Boolean).join(", "))}</span></li>
-          <li><b>코어</b><strong>${esc(b.coreType && b.coreType !== "제조사 미표기" ? b.coreType : "형태 미표기")}</strong><span>${esc(b.core)}</span>${b.coreImg ? `<img class="core-img" src="${esc(b.coreImg)}" alt="${esc(b.core)} 코어 모양" loading="lazy" referrerpolicy="no-referrer">` : ""}</li>
+          <li><b>코어</b><strong>${esc(b.coreType && b.coreType !== "제조사 미표기" ? b.coreType : "형태 미표기")}</strong><span>${esc(b.core)}</span>${b.coreImg ? `<img class="core-img" src="${esc(b.coreImg)}" alt="${esc(b.core)} 코어 모양" loading="lazy" referrerpolicy="no-referrer">` : `<a class="core-link" href="https://www.google.com/search?udm=2&q=${encodeURIComponent(`${b.brand} ${b.name} core`)}" target="_blank" rel="noopener">코어 그림이 아직 없어요. 구글에서 보기</a>`}</li>
         </ol>
         ${b.hasSpec ? `<dl class="specs">${[["RG", b.rg.toFixed(3)], ["디퍼렌셜", b.diff.toFixed(3)], ["매스바이어스", b.mb !== null ? b.mb.toFixed(3) : ""]].filter(([, v]) => v).map(([k, v]) => `<div><dd>${v}</dd><dt>${k}</dt></div>`).join("")}</dl>` : ""}
         <div class="actions">
