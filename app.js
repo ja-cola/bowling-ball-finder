@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z51";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z52";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -259,7 +259,7 @@ const saleText = (b) => {
 const MEMO_WORDS = [
   [/^USBC 승인일은 USBC 검색 API 값.*/, ""],
   [/^출시일·스펙 자료 없음 \(USBC 승인 목록에만 있음\)/, "USBC 승인 목록에만 나오는 공이라 출시일과 스펙을 아직 몰라요."],
-  [/^외피는 제품명으로 추정/, "외피는 제품명을 보고 짐작했어요."],
+  [/^외피는 공 이름으로 추정/, "외피는 제품명을 보고 짐작했어요."],
   [/^RG·디퍼렌셜 자료 없음\(스페어·폴리에스터\)/, "스페어용 플라스틱 공이라 RG와 Diff 자료가 없어요."],
   [/^로드필드 쇼핑몰 상품 자료, 품절 상품\. 출시일은 적혀 있지 않음\.?/, "로드필드 쇼핑몰에 나왔던 공이에요. 지금은 품절이고 출시일은 안 적혀 있어요."],
   [/제조사 표시가 없어 판매처인 로드필드로 적음\.?/, "제조사가 안 적혀 있어서 파는 곳인 로드필드로 적었어요."],
@@ -658,7 +658,7 @@ function lineToUse(plan, ball) {
   const count = state.lines.length;
   if (!count) return { ...calc, calc };
   // 저장한 라인이 적을 때는 조금만 옮긴다
-  const shift = (field) => clamp(Math.round(state.lines.reduce((sum, x) => sum + x[field] - x.calc[field], 0) / (count + 1) * 2) / 2, -6, 6);
+  const shift = (field) => clamp(Math.round(state.lines.reduce((sum, x) => sum + x[field] - x.calc[field], 0) / (count + 1)), -6, 6);
   const stand = clamp(calc.stand + shift("stand"), 5, 39), arrow = clamp(calc.arrow + shift("arrow"), 2, 35);
   const lay = layOf(stand, arrow), moved = { stand: stand - calc.stand, arrow: arrow - calc.arrow };
   if (!calc.physics) return { ...calc, calc, count, stand, arrow, lay, moved };
@@ -925,7 +925,7 @@ const shotOf = (plan, ball, axis) => ({ speed: plan.speed * 1.05, rpm: plan.rpm,
 function simulate(plan, ball, lay, arrow, axis = rollAxis()) {
   const { pattern } = oilRows(), path = [];
   const r = rollOnLane(laneFriction(pattern, plan.length), { ...shotOf(plan, ball, axis), lay, arrow }, path);
-  return { physics: true, path, gutter: Boolean(r.gutter), hit: r.board, angle: r.angle, exit: r.exit, breakBoard: r.gutter ? 0 : Math.round(r.low * 2) / 2, breakFt: r.lowFt, hook: r.gutter ? null : r.board - (lay - (lay - arrow) * 4) };
+  return { physics: true, path, gutter: Boolean(r.gutter), hit: r.board, angle: r.angle, exit: r.exit, breakBoard: r.gutter ? 0 : Math.round(r.low), breakFt: r.lowFt, hook: r.gutter ? null : r.board - (lay - (lay - arrow) * 4) };
 }
 
 const lineCache = new Map();
@@ -938,14 +938,13 @@ function physicsLine(plan, ball, axis = rollAxis()) {
   const best = lineCache.get(key);
   if (!best) return null;
   const { lay, arrow } = best;
-  return { ...simulate(plan, ball, lay, arrow, axis), lay, arrow, stand: clamp(Math.round(standOf(lay, arrow) * 2) / 2, 1, 39) };
+  return { ...simulate(plan, ball, lay, arrow, axis), lay, arrow, stand: clamp(Math.round(standOf(lay, arrow)), 1, 39) };
 }
 
 function lineFor(plan, ball) {
-  const half = (n) => Math.round(n * 2) / 2;
   const delta = ball ? ball.hook - plan.target : -plan.bowlerNeed;
   const { rows, known } = oilRows();
-  let breakBoard = clamp(plan.board, 3, 18);
+  let breakBoard = clamp(Math.round(plan.board), 3, 18);
   const totals = known ? boardTotals(rows) : null;
   const middle = known ? meanOf(totals, 18, 22) : 0;
   let wall = null;
@@ -954,13 +953,13 @@ function lineFor(plan, ball) {
     wall = 20;
     while (wall > 1 && totals[wall - 1] >= middle * 0.6) wall--;
     const steep = clamp((middle / Math.max(1, meanOf(totals, 3, 7)) - 2.5) / 7.5, 0, 1);
-    breakBoard = clamp(half(breakBoard + steep * (Math.min(breakBoard, wall) - breakBoard)), 3, 18);
+    breakBoard = clamp(Math.round(breakBoard + steep * (Math.min(breakBoard, wall) - breakBoard)), 3, 18);
   }
-  const arrow = half(breakBoard + 5 + 5 * Math.tanh(delta / 2.5));
-  const lay = half(arrow + ((arrow - breakBoard) * 15) / (plan.length - 15));
+  const arrow = Math.round(breakBoard + 5 + 5 * Math.tanh(delta / 2.5));
+  const lay = Math.round(arrow + ((arrow - breakBoard) * 15) / (plan.length - 15));
   const found = physicsLine(plan, ball);
   if (found) return { ...found, delta, wall };
-  return { breakBoard, arrow, lay, stand: Math.min(half(standOf(lay, arrow)), 39), delta, wall, noPocket: known };
+  return { breakBoard, arrow, lay, stand: Math.min(Math.round(standOf(lay, arrow)), 39), delta, wall, noPocket: known };
 }
 
 // 패턴표 아래쪽 막대그래프: 보드마다 전진과 후진에 뿌린 양의 합
@@ -1016,7 +1015,18 @@ const xOf = (board) => (isLeft() ? (board - 0.5) * W : 156 - (board - 0.5) * W);
 // 핀 사이는 12인치(11.28보드). row는 앞줄부터 0, i는 왼쪽부터 0
 const PIN_X = (row, i) => 78 + (i * 2 - row) * 5.64 * W;
 const PIN_START = [1, 2, 4, 7];
-const laneBoards = () => Array.from({ length: 38 }, (_, i) => i + 1).map((n) => `<line class="lane-board${n % 5 === 0 ? " five" : ""}" x1="${156 - n * W}" x2="${156 - n * W}" y1="${top - DECK}" y2="${top + LANE_LEN}"/>`).join("") + [5, 10, 15, 20, 25, 30, 35].map((n) => `<text class="board-no" x="${xOf(n)}" y="${top + LANE_LEN + 9}" text-anchor="middle">${n}</text>`).join("");
+const FOUL_Y = top + LANE_LEN;
+// 파울 라인 아래 보드 눈금. 5보드마다 길게 긋는다
+const boardRule = () => Array.from({ length: 39 }, (_, i) => i + 1).map((n) => `<line class="lane-rule" x1="${xOf(n)}" x2="${xOf(n)}" y1="${FOUL_Y}" y2="${FOUL_Y + (n % 5 === 0 ? 6 : 3)}"/>`).join("");
+const SHOE = "M0-9.5C2.8-9.5 3.7-7 3.5-4.2 3.3-1.6 2.5-.4 2.6 2 2.7 4.6 3.1 6.2 2.3 8 1.5 9.7-1.3 9.7-2.1 8-2.9 6.2-2.5 4-2.7 1.6-2.9-1-3.7-2.6-3.4-5.2-3.1-8-2.2-9.5 0-9.5z";
+// 두 발 사이(미끄러지는 발의 안쪽)에서 막대를 내밀어 서는 보드를 가리킨다
+function stanceMark(stand) {
+  const x = xOf(stand), y = FOUL_Y + 44, left = x > 92;
+  return `<g class="stance-mark"><path class="stance-stick" d="M${x} ${y - 3}V${FOUL_Y + 20}"/><path class="stance-tip" d="M${x - 2.8} ${FOUL_Y + 22}L${x} ${FOUL_Y + 17}L${x + 2.8} ${FOUL_Y + 22}z"/>
+    <path class="shoe" transform="translate(${x - 6} ${y}) scale(-1.3 1.3)" d="${SHOE}"/><path class="shoe" transform="translate(${x + 6} ${y}) scale(1.3)" d="${SHOE}"/>
+    <text x="${left ? x - 14 : x + 14}" y="${y + 3}" text-anchor="${left ? "end" : "start"}">서는 곳 ${stand}</text></g>`;
+}
+const laneBoards = () => Array.from({ length: 38 }, (_, i) => i + 1).map((n) => `<line class="lane-board${n % 5 === 0 ? " five" : ""}" x1="${156 - n * W}" x2="${156 - n * W}" y1="${top - DECK}" y2="${top + LANE_LEN}"/>`).join("") + [5, 10, 15, 20, 25, 30, 35].map((n) => `<text class="board-no" x="${xOf(n)}" y="${top + LANE_LEN + 14}" text-anchor="middle">${n}</text>`).join("") + boardRule();
 const laneArrows = () => [5, 10, 15, 20, 25, 30, 35].map((board) => `<path class="lane-arrow" d="M${xOf(board) - 2.5} ${yOf(15 - Math.abs(20 - board) * 0.12) + 4} l2.5 -7 l2.5 7z"/>`).join("");
 const lanePins = (standing) => [3, 2, 1, 0].flatMap((row) => Array.from({ length: row + 1 }, (_, i) => (standing && !standing.has(PIN_START[row] + i) ? "" : `<g class="lane-pin-set"><path class="lane-pin" transform="translate(${PIN_X(row, i)} ${top - row * 15})" d="M0-17c2.2 0 3 1.7 2.8 3.4C2.6-11.500 2-10.600 2.300-9.200 2.800-7.200 4.400-6.200 4.400-3.600 4.400-1.800 3.200 0 2.600 0H-2.600C-3.200 0-4.400-1.800-4.400-3.600-4.400-6.200-2.800-7.200-2.300-9.200-2-10.600-2.600-11.500-2.800-13.600-3-15.300-2.200-17 0-17z"/><path class="lane-pin-band" transform="translate(${PIN_X(row, i)} ${top - row * 15})" d="M-2.300-10.600H2.300M-2.300-9.200H2.300"/></g>`))).join("");
 const ROLL_PARTS = `<g class="roll-ball" hidden><circle class="roll-skin" r="${BALL_R}"/><circle class="roll-mark"/><circle class="roll-hole"/><circle class="roll-hole"/><circle class="roll-hole"/></g><text class="roll-count" text-anchor="middle"></text>`;
@@ -1028,7 +1038,7 @@ function laneDiagram(plan, line) {
   const cells = oilCells(rows);
   const point = (ft, board) => `${xOf(board).toFixed(1)} ${yOf(ft).toFixed(1)}`;
   const path = line.physics ? pathOf(line.path) : `M${point(0, line.lay)} L${point(15, line.arrow)} L${point(plan.length, line.breakBoard)} Q${point(plan.length + 6, line.breakBoard - 0.5)} ${point(60, POCKET + line.off)}`;
-  return `<figure class="lane-fig">${tuneBar(line)}<svg class="lane-svg" data-miss="${line.breakBoard < 1 ? 99 : Math.abs(line.off)}" data-speed="${plan.speed}" data-rpm="${plan.rpm}" data-axis="${rollAxis()}" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 ${top - DECK} 180 ${LANE_LEN + 14 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
+  return `<figure class="lane-fig">${tuneBar(line)}<svg class="lane-svg" data-miss="${line.breakBoard < 1 ? 99 : Math.abs(line.off)}" data-speed="${plan.speed}" data-rpm="${plan.rpm}" data-axis="${rollAxis()}" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 ${top - DECK} 180 ${LANE_LEN + 58 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 서는 곳 ${line.stand}번 보드, 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
     <rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/>
     ${known ? `<rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>` : ""}
     <g class="lane-oil">${cells}</g>
@@ -1038,6 +1048,7 @@ function laneDiagram(plan, line) {
     <path class="lane-path" d="${path}"/>
     <circle class="lane-break" cx="${xOf(line.breakBoard)}" cy="${yOf(line.breakFt ?? plan.length)}" r="3.5"/>
     <text class="break-no" x="${xOf(line.breakBoard)}" y="${yOf(line.breakFt ?? plan.length) - 8}" text-anchor="middle">${line.breakBoard}</text>
+    ${stanceMark(line.stand)}
     ${ROLL_PARTS}
   </svg>
   <button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>
@@ -1299,7 +1310,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z51");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z52");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1505,7 +1516,7 @@ function renderLane() {
       ${hasProfile() ? (Number(v.speed) === Number(state.profile.speed) && Number(v.rpm) === Number(state.profile.rpm) ? '<p class="note wide">구속과 회전수는 My Bag에 적어 둔 값이에요. 여기서 바꿔 봐도 돼요.</p>' : `<button type="button" class="ghost wide" data-act="use-profile">My Bag에 적어 둔 값으로 되돌리기 (구속 ${esc(state.profile.speed)}, 회전수 ${esc(state.profile.rpm)})</button>`) : '<p class="note wide">구속과 회전수를 My Bag에 적어 두면 여기에 자동으로 들어와요.</p>'}
       <div class="wide myball"><span class="myball-title">My Ball</span>
       ${bagBalls().length ? `<div class="bagpick">${bagBalls().map((b) => `<button type="button" data-ball="${esc(b.label)}" aria-pressed="${v.ball === b.label}">${esc(b.name)}</button>`).join("")}</div>` : '<p class="note">My Bag에 공을 담아 두면 여기에 먼저 떠요.</p>'}
-      <input id="lane-ball" type="search" value="${esc(v.ball)}" placeholder="다른 공은 이름으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false" aria-label="My Ball 이름으로 찾기">
+      <input id="lane-ball" type="search" value="${esc(v.ball)}" placeholder="다른 공은 제품명으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false" aria-label="My Ball 이름으로 찾기">
       <div class="suggest" id="ball-suggest"></div>
       <small>고르면 그 공에 맞춰 서는 곳과 겨냥할 곳을 계산해요. 비워 두면 기본 라인만 보여 줘요.</small></div>
       <label class="check"><input type="checkbox" id="lane-sale"${v.sale ? " checked" : ""}> 판매 중인 공만</label></div></details>
@@ -1583,7 +1594,7 @@ function spareLine(pins) {
   }
   const arrow = target <= 14.5 ? 20 : 15, k = 15 / pinFt(front);
   const lay = (arrow - target * k) / (1 - k);
-  return { front, target, arrow, lay, stand: clamp(Math.round(standOf(lay, arrow) * 2) / 2, 1, 39), tip };
+  return { front, target, arrow, lay, stand: clamp(Math.round(standOf(lay, arrow)), 1, 39), tip };
 }
 
 function spareResult() {
@@ -1595,7 +1606,7 @@ function spareResult() {
   return `<dl class="specs line"><div><dd>${line.stand}</dd><dt>서는 곳(보드)</dt></div><div><dd>${line.arrow}</dd><dt>겨냥할 화살표 지점(보드)</dt></div><div><dd>${line.target.toFixed(1)}</dd><dt>핀 쪽 도착(보드)</dt></div></dl>
     <p class="verdict">${line.tip}</p>
     <p class="note">${isLeft() ? "왼손" : "오른손"} 기준이고 보드는 ${handSide()}부터 세요. 거의 안 꺾이는 스페어 공으로 곧게 칠 때의 라인이에요. 훅이 걸리는 공이면 꺾이는 만큼 더 옮겨야 해요. 몇 번 쳐 보고 빗나간 쪽으로 1~2보드씩 옮기세요.</p>
-    <figure class="lane-fig"><button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button><svg class="lane-svg" data-speed="${speed}" data-rpm="${rpm}" viewBox="0 ${top - DECK} 180 ${LANE_LEN + 14 + DECK}" role="img" aria-label="남은 핀 ${[...state.spare].join(", ")}번을 잡는 길">
+    <figure class="lane-fig"><button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button><svg class="lane-svg" data-speed="${speed}" data-rpm="${rpm}" viewBox="0 ${top - DECK} 180 ${LANE_LEN + 18 + DECK}" role="img" aria-label="남은 핀 ${[...state.spare].join(", ")}번을 잡는 길">
       <rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/>${laneBoards()}${laneArrows()}${lanePins(state.spare)}<path class="lane-path" d="${path}"/>${ROLL_PARTS}</svg></figure>`;
 }
 

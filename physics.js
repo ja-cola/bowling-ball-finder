@@ -66,7 +66,8 @@ export function bestLine(mu, shot, miss = 0.9) {
   const lines = [];
   for (let lay = 6; lay <= 38; lay++) {
     const hits = Array.from({ length: n }, (_, i) => { const r = rollBall(mu, { ...shot, lay, arrow: lay + 2 - i * step }); return r.gutter ? { p: 0, exit: 0 } : { p: strikeChance(r.board, r.angle), exit: r.exit, pocket: Math.abs(r.board - 17.5) <= 0.8 }; });
-    for (let i = 2; i < n; i += 2) {
+    // 겨냥은 1보드 단위로만 고른다
+    for (let i = 4; i < n; i += 4) {
       if (!hits[i].pocket) continue;
       const score = weights.reduce((sum, wt, j) => sum + wt * (hits[i + j - 10]?.p ?? 0), 0) / total, worth = score * near(hits[i].exit);
       if (worth > 0) lines.push({ lay, arrow: lay + 2 - i * step, score, worth });
