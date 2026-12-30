@@ -411,3 +411,9 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
   body { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
   .brand-head img { height: 60px; }
 }
+.brands button { position: relative; }
+.brands button.flash > span { animation: brand-name 1.6s ease both; }
+.brand-flash { position: absolute; left: 50%; top: 50%; height: 1.3em; width: 104%; object-fit: contain; transform: translate(-50%, -50%); pointer-events: none; animation: brand-logo 1.6s ease both; }
+.brand-flash.inv { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
+@keyframes brand-name { 0% { opacity: 1; } 14%, 82% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes brand-logo { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.86); } 14%, 82% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }

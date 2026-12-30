@@ -2,6 +2,7 @@ const PAGE_SIZE = 60;
 const BAG_KEY = "bowling-bag";
 const LANE_KEY = "bowling-lane";
 const PROFILE_KEY = "bowling-profile";
+const LOGO_ON_DARK = new Set(["Columbia 300", "Brunswick", "Hammer", "900 Global", "Track", "Radical", "DV8", "Lord Field"]);
 const BRAND_LOGO = {"Storm":"https://www.bowwwl.com/sites/default/files/brand-logo/storm-logo-teal.png","Columbia 300":"https://www.bowwwl.com/sites/default/files/brand-logo/columbia-300.png","Brunswick":"https://www.bowwwl.com/sites/default/files/brand-logo/brunswick-dark.png","Hammer":"https://www.bowwwl.com/sites/default/files/brand-logo/hammer-bowling.png","Ebonite":"https://www.bowwwl.com/sites/default/files/brand-logo/ebonite-logo-2020.png","Roto Grip":"https://www.bowwwl.com/sites/default/files/brand-logo/roto-grip-red.png","900 Global":"https://www.bowwwl.com/sites/default/files/brand-logo/900-global-logo.png","Motiv":"https://www.bowwwl.com/sites/default/files/brand-logo/motiv-orange.png","Track":"https://www.bowwwl.com/sites/default/files/brand-logo/track-bowling-logo-2020.png","Radical":"https://www.bowwwl.com/sites/default/files/brand-logo/radical-black.png","DV8":"https://www.bowwwl.com/sites/default/files/brand-logo/dv8-black.png","Lord Field":"https://www.bowwwl.com/sites/default/files/brand-logo/lord-field.jpg"};
 const LANE_DEFAULT = { preset: "easy-street", length: 39, volume: 22.4, ratio: 12, speed: 26, rpm: 350, sale: true, ball: "" };
 const PRESETS = [
@@ -150,8 +151,6 @@ const profileNote = () => (hasProfile() ? "적어 뒀어요. 오일 패턴 화�
 
 function renderList() {
   const rows = filtered();
-  const brand = $("#f-brand").value;
-  $("#brand-head").innerHTML = BRAND_LOGO[brand] ? `<img src="${esc(BRAND_LOGO[brand])}" alt="${esc(brand)} 로고" referrerpolicy="no-referrer">` : "";
   $("#bagbar").innerHTML = state.tab !== "bag" ? ""
     : state.shared ? `<button type="button" class="primary" data-act="import">My Bowling Bag에 담기</button><a class="ghost" href="#bag">My Bowling Bag 보기</a>`
     : `<div class="profile"><label>내 구속 (km/h)<input id="me-speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>내 회전수 (RPM)<input id="me-rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 350"></label><p class="note" id="me-note">${profileNote()}</p></div>${state.bag.size ? `<button type="button" class="ghost" data-act="share">링크로 내보내기</button><output id="share-out"></output>` : ""}`;
@@ -587,7 +586,8 @@ async function load() {
   const tally = (key) => [...state.balls.reduce((m, b) => m.set(b[key], (m.get(b[key]) || 0) + 1), new Map())].filter(([v]) => v).sort((a, b) => b[1] - a[1]).map(([v]) => v);
   fillSelect($("#f-brand"), tally("brand"));
   fillSelect($("#f-cover"), tally("cover"));
-  $("#brands").innerHTML = ["", ...tally("brand")].map((v) => `<button type="button" data-brand="${esc(v)}" aria-pressed="${v === ""}">${esc(v || "전체")}</button>`).join("");
+  $("#brands").innerHTML = ["", ...tally("brand")].map((v) => `<button type="button" data-brand="${esc(v)}" aria-pressed="${v === ""}"><span>${esc(v || "전체")}</span></button>`).join("");
+  for (const url of Object.values(BRAND_LOGO)) new Image().src = url;
   brandEdges();
   render();
 }
@@ -639,7 +639,7 @@ $("#detail").addEventListener("change", (e) => {
   renderDetail();
 });
 document.addEventListener("error", (e) => {
-  if (e.target instanceof HTMLImageElement && (e.target.classList.contains("core-img") || e.target.closest("#brand-head"))) { e.target.remove(); return; }
+  if (e.target instanceof HTMLImageElement && e.target.classList.contains("core-img")) { e.target.remove(); return; }
   if (e.target instanceof HTMLImageElement && e.target.classList.contains("ball")) {
     const blank = document.createElement("span");
     blank.className = e.target.className + " none";
@@ -670,6 +670,21 @@ $("#bagbar").addEventListener("click", async (e) => {
     $("#share-out").innerHTML = `${copied ? "링크를 복사했어요. 붙여 넣어 보내세요." : "아래 링크를 길게 눌러 복사하세요."}<input type="text" readonly value="${esc(url)}" aria-label="볼링백 링크">`;
   }
 });
+function flashLogo(btn) {
+  const url = BRAND_LOGO[btn.dataset.brand];
+  if (!url || btn.querySelector(".brand-flash")) return;
+  const img = new Image();
+  img.className = `brand-flash${LOGO_ON_DARK.has(btn.dataset.brand) ? " inv" : ""}`;
+  img.alt = "";
+  img.referrerPolicy = "no-referrer";
+  img.onload = () => {
+    btn.append(img);
+    btn.classList.add("flash");
+    img.addEventListener("animationend", () => { img.remove(); btn.classList.remove("flash"); }, { once: true });
+  };
+  img.src = url;
+}
+
 const brandEdges = () => {
   const el = $("#brands");
   const [prev, next] = document.querySelectorAll(".brand-nav");
@@ -702,6 +717,7 @@ $("#brands").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
   $("#f-brand").value = btn.dataset.brand;
+  flashLogo(btn);
   for (const el of $("#brands").children) el.setAttribute("aria-pressed", el === btn);
   $("#brands").scrollTo({ left: btn.offsetLeft - ($("#brands").clientWidth - btn.offsetWidth) / 2, behavior: "smooth" });
   state.shown = PAGE_SIZE;
