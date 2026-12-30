@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z53";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z54";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1018,13 +1018,14 @@ const PIN_START = [1, 2, 4, 7];
 const FOUL_Y = top + LANE_LEN;
 // 파울 라인 아래 보드 눈금. 5보드마다 길게 긋는다
 const boardRule = () => Array.from({ length: 39 }, (_, i) => i + 1).map((n) => `<line class="lane-rule" x1="${xOf(n)}" x2="${xOf(n)}" y1="${FOUL_Y}" y2="${FOUL_Y + (n % 5 === 0 ? 6 : 3)}"/>`).join("");
-const SHOE = "M0-9.5C2.8-9.5 3.7-7 3.5-4.2 3.3-1.6 2.5-.4 2.6 2 2.7 4.6 3.1 6.2 2.3 8 1.5 9.7-1.3 9.7-2.1 8-2.9 6.2-2.5 4-2.7 1.6-2.9-1-3.7-2.6-3.4-5.2-3.1-8-2.2-9.5 0-9.5z";
-// 두 발 사이(미끄러지는 발의 안쪽)에서 막대를 내밀어 서는 보드를 가리킨다
+// 위에서 본 볼링화 한 짝(오른발). 왼발은 좌우로 뒤집는다
+const SHOE = `<path class="shoe-body" d="M-.3-7.5C2.4-7.5 3.6-5.7 3.5-3.3 3.4-1.5 3-.3 3 1.4 3 3 3.3 4 3 5.4 2.7 7 1.5 7.5 0 7.5S-2.7 7-3 5.4C-3.3 4-2.9 3-3 1.4-3.1-.3-3.5-1.5-3.5-3.5-3.5-5.9-2.5-7.5-.3-7.5z"/><path class="shoe-toe" d="M-3.4-4.2C-3.2-6.4-2.2-7.5-.3-7.5 2-7.5 3.3-6.2 3.5-4Q0-2.7-3.4-4.2z"/><path class="shoe-lace" d="M-1.5-1.8H1.5M-1.4-.2H1.4"/><ellipse class="shoe-in" cy="4" rx="1.8" ry="2.3"/>`;
+// 나란히 붙인 두 발 사이에서 막대를 내밀어 서는 보드를 가리킨다
 function stanceMark(stand) {
-  const x = xOf(stand), y = FOUL_Y + 44, left = x > 92;
-  return `<g class="stance-mark"><path class="stance-stick" d="M${x} ${y - 3}V${FOUL_Y + 20}"/><path class="stance-tip" d="M${x - 2.8} ${FOUL_Y + 22}L${x} ${FOUL_Y + 17}L${x + 2.8} ${FOUL_Y + 22}z"/>
-    <path class="shoe" transform="translate(${x - 6} ${y}) scale(-1.3 1.3)" d="${SHOE}"/><path class="shoe" transform="translate(${x + 6} ${y}) scale(1.3)" d="${SHOE}"/>
-    <text x="${left ? x - 14 : x + 14}" y="${y + 3}" text-anchor="${left ? "end" : "start"}">서는 곳 ${stand}</text></g>`;
+  const x = xOf(stand), y = FOUL_Y + 36, left = x > 92;
+  return `<g class="stance-mark"><path class="stance-stick" d="M${x} ${y - 8}V${FOUL_Y + 20}"/><path class="stance-tip" d="M${x - 2.4} ${FOUL_Y + 21.5}L${x} ${FOUL_Y + 17}L${x + 2.4} ${FOUL_Y + 21.5}z"/>
+    <g class="shoe-left" transform="translate(${x - 3.7} ${y}) scale(-1 1)">${SHOE}</g><g class="shoe-right" transform="translate(${x + 3.7} ${y})">${SHOE}</g>
+    <text x="${left ? x - 11 : x + 11}" y="${y + 3}" text-anchor="${left ? "end" : "start"}">서는 곳 ${stand}</text></g>`;
 }
 const laneBoards = () => Array.from({ length: 38 }, (_, i) => i + 1).map((n) => `<line class="lane-board${n % 5 === 0 ? " five" : ""}" x1="${156 - n * W}" x2="${156 - n * W}" y1="${top - DECK}" y2="${top + LANE_LEN}"/>`).join("") + [5, 10, 15, 20, 25, 30, 35].map((n) => `<text class="board-no" x="${xOf(n)}" y="${top + LANE_LEN + 14}" text-anchor="middle">${n}</text>`).join("") + boardRule();
 const laneArrows = () => [5, 10, 15, 20, 25, 30, 35].map((board) => `<path class="lane-arrow" d="M${xOf(board) - 2.5} ${yOf(15 - Math.abs(20 - board) * 0.12) + 4} l2.5 -7 l2.5 7z"/>`).join("");
@@ -1038,7 +1039,7 @@ function laneDiagram(plan, line) {
   const cells = oilCells(rows);
   const point = (ft, board) => `${xOf(board).toFixed(1)} ${yOf(ft).toFixed(1)}`;
   const path = line.physics ? pathOf(line.path) : `M${point(0, line.lay)} L${point(15, line.arrow)} L${point(plan.length, line.breakBoard)} Q${point(plan.length + 6, line.breakBoard - 0.5)} ${point(60, POCKET + line.off)}`;
-  return `<figure class="lane-fig">${tuneBar(line)}<svg class="lane-svg" data-miss="${line.breakBoard < 1 ? 99 : Math.abs(line.off)}" data-speed="${plan.speed}" data-rpm="${plan.rpm}" data-axis="${rollAxis()}" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 ${top - DECK} 180 ${LANE_LEN + 58 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 서는 곳 ${line.stand}번 보드, 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
+  return `<figure class="lane-fig">${tuneBar(line)}<svg class="lane-svg" data-miss="${line.breakBoard < 1 ? 99 : Math.abs(line.off)}" data-speed="${plan.speed}" data-rpm="${plan.rpm}" data-axis="${rollAxis()}" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 ${top - DECK} 180 ${LANE_LEN + 48 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 서는 곳 ${line.stand}번 보드, 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
     <rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/>
     ${known ? `<rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>` : ""}
     <g class="lane-oil">${cells}</g>
@@ -1310,7 +1311,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z53");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z54");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");

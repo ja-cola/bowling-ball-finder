@@ -859,6 +859,11 @@ section:has(> .fold), .fold > summary h2 { scroll-margin-top: 150px; }
 .rv-marks { grid-template-columns: 1fr 1fr; margin-top: 8px; }
 .rv-steps button, .rv-marks button { min-height: 46px; padding: 0 4px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .rv-marks button { min-height: 52px; background: var(--action); color: #fff; font-size: 16px; }
-.shoe { fill: var(--ink); stroke: #1d1d1f; stroke-width: 0.6; }
+.shoe-body { stroke: #fff; stroke-width: 0.7; }
+.shoe-left .shoe-body { fill: #ff4d5e; }
+.shoe-right .shoe-body { fill: #3f8cff; }
+.shoe-toe { fill: #fff; }
+.shoe-lace { stroke: #fff; stroke-width: 0.8; stroke-linecap: round; }
+.shoe-in { fill: #1d1d1f; }
 .stance-stick { stroke: var(--action); stroke-width: 1.8; stroke-linecap: round; }
 .stance-tip { fill: var(--action); }
