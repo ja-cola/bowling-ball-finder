@@ -632,7 +632,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z2");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z3");
     const { header, f, r } = await readPatternPhoto(file, say);
     if (f.length + r.length < 2) { say("표를 찾지 못했어요. 표가 크게 나오게 잘라서 다시 올리거나, 한 줄씩 넣어 주세요."); return; }
     const length = header.length ?? 43;
@@ -1075,7 +1075,7 @@ function flashLogo(btn) {
 const logo = document.querySelector(".logo");
 let logoTimer = 0;
 let logoBusy = false;
-const BACK_MS = 1000, ROLL_MS = 1500, FALL_MS = 1100, REST_MS = 600, RETURN_MS = 900;
+const BACK_MS = 952, ROLL_MS = 1429, FALL_MS = 1048, REST_MS = 571, RETURN_MS = 857;
 
 // 움직임을 촘촘한 키프레임으로 미리 계산해 브라우저가 이어서 재생하게 한다
 const track = (steps, at) => Array.from({ length: steps + 1 }, (_, i) => at(i / steps));
@@ -1098,8 +1098,8 @@ async function strike() {
   const hold = { fill: "both", easing: "linear" };
   const fade = (els, from, to, opts) => els.map((el) => el.animate({ opacity: [from, to] }, { ...hold, easing: "ease-in-out", ...opts }));
 
-  fade(letters, 1, 0, { duration: 500, delay: 150 });
-  fade(pins, 0, 1, { duration: 500, delay: 150 });
+  fade(letters, 1, 0, { duration: 476, delay: 143 });
+  fade(pins, 0, 1, { duration: 476, delay: 143 });
   ball.animate(track(100, (t) => ({ transform: roll(ballX(t * total)), opacity: t > 0.94 ? (1 - t) / 0.06 : 1 })), { duration: total, ...hold });
   const falls = chars.map((el, i) => {
     const pin = el.classList.contains("l");
@@ -1118,9 +1118,9 @@ async function strike() {
   await Promise.all(falls.map((f) => f.anim.finished));
   const back2 = { duration: RETURN_MS, delay: REST_MS, fill: "both", easing: "cubic-bezier(0.45, 0, 0.2, 1)" };
   const returns = falls.map(({ el, lean, turn }) => el.animate({ transform: [lean, `translate(0px, 0px) rotate(${turn}deg)`] }, back2));
-  fade(letters, 0, 1, { duration: 450, delay: REST_MS + RETURN_MS - 300 });
-  fade(pins, 1, 0, { duration: 450, delay: REST_MS + RETURN_MS - 300 });
-  const home = ball.animate(track(60, (t) => ({ transform: roll(-90 * (1 - t) ** 3), opacity: Math.min(1, t * 3) })), { duration: 1200, delay: REST_MS + 200, ...hold });
+  fade(letters, 0, 1, { duration: 429, delay: REST_MS + RETURN_MS - 286 });
+  fade(pins, 1, 0, { duration: 429, delay: REST_MS + RETURN_MS - 286 });
+  const home = ball.animate(track(60, (t) => ({ transform: roll(-90 * (1 - t) ** 3), opacity: Math.min(1, t * 3) })), { duration: 1143, delay: REST_MS + 190, ...hold });
   await Promise.all([...returns, home].map((a) => a.finished));
   for (const el of [ball, ...chars, ...letters, ...pins]) for (const a of el.getAnimations()) a.cancel();
   logoBusy = false;
