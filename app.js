@@ -97,7 +97,7 @@ function reason(base, other) {
 }
 
 function prepare(all, cores) {
-  const raw = all.filter((b) => b.group !== "기타 브랜드" || b.brand === "Lord Field");
+  const raw = all.filter((b) => b.group !== "기타 브랜드" || b.brand === "Lord Field" || b.brand === "Swag");
   for (const b of raw) {
     b.year = (b.released || b.usbc || "").slice(0, 4);
     b.recent = Number(b.year) >= 2020;
