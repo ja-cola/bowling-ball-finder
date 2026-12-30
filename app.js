@@ -389,6 +389,7 @@ function render() {
     if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
   }
   document.querySelector(".toggles").hidden = state.tab === "bag";
+  $("#headline").innerHTML = state.tab === "bag" ? "내 볼링백. <span>가진 공을 모아 둡니다.</span>" : "볼링공. <span>고르면 비슷한 공을 찾아 줍니다.</span>";
   renderList();
   if (hash === "#lane") renderLane(); else renderDetail();
 }
