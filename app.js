@@ -579,6 +579,7 @@ async function load() {
   fillSelect($("#f-brand"), tally("brand"));
   fillSelect($("#f-cover"), tally("cover"));
   $("#brands").innerHTML = ["", ...tally("brand")].map((v) => `<button type="button" data-brand="${esc(v)}" aria-pressed="${v === ""}">${esc(v || "전체")}</button>`).join("");
+  brandEdges();
   render();
 }
 
@@ -643,6 +644,15 @@ $("#bagbar").addEventListener("click", async (e) => {
     $("#share-out").innerHTML = `${copied ? "링크를 복사했어요. 붙여 넣어 보내세요." : "아래 링크를 길게 눌러 복사하세요."}<input type="text" readonly value="${esc(url)}" aria-label="볼링백 링크">`;
   }
 });
+const brandEdges = () => {
+  const el = $("#brands");
+  const [prev, next] = document.querySelectorAll(".brand-nav");
+  prev.disabled = el.scrollLeft <= 2;
+  next.disabled = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+};
+for (const btn of document.querySelectorAll(".brand-nav")) btn.addEventListener("click", () => $("#brands").scrollBy({ left: Number(btn.dataset.dir) * $("#brands").clientWidth * 0.7, behavior: "smooth" }));
+$("#brands").addEventListener("scroll", brandEdges, { passive: true });
+new ResizeObserver(brandEdges).observe($("#brands"));
 $("#brands").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
