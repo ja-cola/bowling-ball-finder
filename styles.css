@@ -672,3 +672,11 @@ main section > h2, .lane-view { scroll-margin-top: 78px; }
 .my-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .my-lines button { display: grid; gap: 2px; width: 100%; min-height: 60px; padding: 12px 16px; border: 0; border-radius: 14px; background: var(--surface); text-align: left; font-size: 16px; cursor: pointer; }
 .my-lines span { color: var(--ink-2); font-size: 15px; }
+.spare-link { min-height: 48px; margin-top: 16px; padding: 0 20px; border: 1px solid var(--line); border-radius: 14px; font-size: 17px; font-weight: 600; color: var(--ink); }
+.rack { display: grid; gap: 10px; margin: 24px 0 18px; max-width: 420px; padding: 20px 14px; border-radius: 18px; background: var(--surface); }
+.rack div { display: flex; justify-content: center; gap: 18px; }
+.rack button { width: 54px; height: 54px; border: 2px solid var(--ink-3); border-radius: 50%; background: none; color: var(--ink-2); font-size: 20px; font-weight: 700; cursor: pointer; }
+.rack button[aria-pressed="true"] { background: #fff; border-color: #fff; color: #1d1d1f; }
+.spare-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+.spare-picks button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--surface); font-size: 16px; font-weight: 600; cursor: pointer; }
+#spare-out .lane-fig { max-width: 300px; margin-top: 24px; }
