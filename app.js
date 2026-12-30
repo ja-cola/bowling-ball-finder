@@ -310,12 +310,23 @@ function oilRows(plan) {
   return { rows, known: !!known };
 }
 
+function findBall(text) {
+  const query = text.trim().toLowerCase();
+  if (!query) return null;
+  const exact = state.byLabel.get(text);
+  if (exact) return exact;
+  const labels = [...state.byLabel.keys()];
+  const hit = labels.find((l) => l.toLowerCase().startsWith(query)) ?? labels.find((l) => l.toLowerCase().includes(query));
+  return hit ? state.byLabel.get(hit) : null;
+}
+
 function lineFor(plan, ball) {
+  const half = (n) => Math.round(n * 2) / 2;
   const breakBoard = clamp(plan.board, 3, 18);
   const delta = ball ? ball.hook - plan.target : 0;
-  const arrow = clamp(Math.round(breakBoard + 4 + delta * 2), breakBoard + 1, 25);
-  const lay = clamp(Math.round(arrow + ((arrow - breakBoard) * 15) / (plan.length - 15)), arrow, 34);
-  return { breakBoard, arrow, lay, stand: clamp(lay + 7, 10, 39), delta };
+  const arrow = half(breakBoard + 5 + 5 * Math.tanh(delta / 2.5));
+  const lay = half(arrow + ((arrow - breakBoard) * 15) / (plan.length - 15));
+  return { breakBoard, arrow, lay, stand: Math.min(half(lay + 7), 39), delta };
 }
 
 function laneDiagram(plan, line) {
@@ -382,7 +393,8 @@ function laneResults() {
     : plan.length >= 42 ? "긴 패턴이라 공이 늦게 꺾입니다. 오일에서 일찍 구르는 강한 공이 맞습니다."
     : "중간 길이 패턴입니다.";
   const flat = plan.control === 1 ? " 오일 비율이 낮은 스포츠 패턴이라 디퍼렌셜이 낮아 움직임이 완만한 공을 우선했습니다." : plan.control === 0.5 ? " 오일 비율이 중간이라 디퍼렌셜이 아주 높은 공은 조금 뒤로 미뤘습니다." : "";
-  const ball = state.byLabel?.get(state.lane.ball) || null;
+  const ball = findBall(state.lane.ball);
+  const unknown = !ball && state.lane.ball.trim() !== "";
   const line = lineFor(plan, ball);
   const fit = !ball ? "" : line.delta > 0.8 ? `이 레인에는 강한 공입니다(목표보다 꺾임 ${signed(line.delta, 1)}). 안쪽으로 들어가서 오일을 더 쓰는 라인을 잡았습니다.`
     : line.delta < -0.8 ? `이 레인에는 약한 공입니다(목표보다 꺾임 ${signed(line.delta, 1)}). 바깥쪽에서 곧게 치는 라인을 잡았습니다.`
@@ -390,7 +402,7 @@ function laneResults() {
   return `
     <div class="lane-view">${laneDiagram(plan, line)}<div class="lane-side">
     <h2>${ball ? esc(ball.name) + "로 칠 때" : "이 패턴의 기본 라인"}</h2>
-    ${fit ? `<p class="verdict">${fit}</p>` : '<p class="note">위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요.</p>'}
+    ${fit ? `<p class="verdict">${fit}</p><p class="note">이 공의 꺾임 정도는 ${ball.hook.toFixed(1)}, 이 레인에 맞는 정도는 ${plan.target.toFixed(1)}이에요(10이 가장 많이 꺾임). 꺾이는 곳은 패턴 길이로 정해져서 공을 바꿔도 같고, 서는 곳과 겨냥할 곳이 공에 따라 달라져요.</p>` : `<p class="note">${unknown ? `"${esc(state.lane.ball)}"라는 공을 못 찾았어요. 이름을 다시 확인해 주세요. 지금은 기본 라인이에요.` : "위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요."}</p>`}
     <dl class="specs line"><div><dd>${line.stand}</dd><dt>서는 곳(보드)</dt></div><div><dd>${line.arrow}</dd><dt>겨냥할 화살표 지점(보드)</dt></div><div><dd>${line.breakBoard}</dd><dt>꺾이는 곳(보드)</dt></div></dl>
     <p class="note">오른손 기준이에요. 보드는 오른쪽 거터부터 세고, 왼손이면 왼쪽부터 같은 번호예요. 계산으로 잡은 출발점이니 두세 번 던져 보고 옮기세요.</p>
     <div class="meter" role="img" aria-label="목표 꺾임 정도 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
