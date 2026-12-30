@@ -269,3 +269,17 @@ dd { overflow-wrap: anywhere; }
 .core-img { grid-column: 4; grid-row: 1 / span 2; width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 12px; padding: 6px; }
 .core-link { grid-column: 3; font-size: 15px; color: var(--link); min-height: 44px; display: inline-flex; align-items: center; }
 .core-link:hover { text-decoration: underline; }
+.top { background: rgba(0, 0, 0, 0.72); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-bottom: 0; min-height: 76px; }
+.logo { gap: 12px; font-size: 30px; font-weight: 700; letter-spacing: -0.035em; }
+.logo svg { width: 34px; height: 34px; fill: var(--ink); flex: none; }
+.logo .hole { fill: var(--bg); }
+.nav { gap: 6px; }
+.nav a { padding: 0 16px; min-height: 44px; border-radius: 980px; font-size: 17px; }
+.nav a[aria-current="page"] { background: var(--ink); color: var(--bg); font-weight: 600; }
+.nav a[aria-current="page"] span { color: var(--bg); }
+@media (max-width: 640px) {
+  .top { min-height: 68px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .nav { gap: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: rgba(22, 22, 23, 0.86); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 1px solid var(--line); }
+  .nav a { min-height: 46px; padding: 0 8px; font-size: 16px; }
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
