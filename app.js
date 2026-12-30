@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z57";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z58";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -394,6 +394,7 @@ function renderList() {
   $("#bag-gaps").innerHTML = state.tab === "bag" && !state.shared ? myPage() : "";
   $("#more").hidden = rows.length <= state.shown;
   $("#bag-count").textContent = state.bag.size;
+  $("#bag-count").toggleAttribute("data-zero", !state.bag.size);
   $("#wish-count").textContent = state.wish.size;
 }
 
@@ -1321,7 +1322,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z57");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z58");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
