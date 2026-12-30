@@ -1,7 +1,7 @@
 const PAGE_SIZE = 60;
 const BAG_KEY = "bowling-bag";
 const LANE_KEY = "bowling-lane";
-const LANE_DEFAULT = { preset: "easy-street", length: 39, volume: 22.4, ratio: 12, speed: 26, rpm: 350, sale: true };
+const LANE_DEFAULT = { preset: "easy-street", length: 39, volume: 22.4, ratio: 12, speed: 26, rpm: 350, sale: true, ball: "" };
 const PRESETS = [
   { k: "easy-street", name: "Kegel Easy Street V2", kind: "하우스형", level: "쉬움", length: 39, ratio: 12, volume: 22.4, featured: true },
   { k: "jinseung-c", name: "진승 C 타입", kind: "하우스형에 가까운 롱 패턴", level: "쉬움~중간", length: 43, ratio: 12.27, volume: 29.9, featured: true },
@@ -22,6 +22,7 @@ const PRESETS = [
   { k: "dragon", name: "PBA 드래곤 45피트", length: 45, ratio: 3, volume: "" },
   { k: "shark", name: "PBA 샤크 48피트", length: 48, ratio: 3, volume: "" },
 ];
+const LOADS = {"easy-street":{"f":[[2,2,2,0,2.5],[10,10,4,2.5,12.7],[11,11,2,12.7,17.8],[13,13,4,17.8,28]],"r":[[14,14,2,33,27.9],[13,13,4,27.9,17.7],[12,12,4,17.7,9.8],[11,11,2,9.8,5.9]]},"jinseung-c":{"f":[[5,5,3,0,3],[8,7,4,3,13],[10,9,3,13,22],[12,12,3,22,31],[13,13,3,31,41]],"r":[[13,13,2,40,34],[10,10,3,34,25],[9,9,4,25,15],[7,7,2,15,11]]},"jinseung-a":{"f":[[4,4,3,0,4],[7,6,3,4,11],[9,8,4,11,22],[10,10,2,22,28],[12,11,2,28,35],[14,15,2,35,42]],"r":[[13,13,4,38,26],[11,11,3,26,16],[10,9,2,16,10],[9,8,2,10,5]]},"jinseung-b":{"f":[[2,2,3,0,3],[7,7,1,3,5],[9,9,1,5,7],[10,10,2,7,12],[11,12,3,12,18],[13,13,3,18,25],[14,15,2,25,30]],"r":[[14,13,2,35,30],[13,12,2,30,25],[11,11,3,25,17],[10,10,2,17,13],[9,9,1,13,11],[7,8,1,11,10],[5,5,2,10,6]]},"plutonium":{"f":[[2,2,5,0,7.9],[5,5,1,7.9,9.8],[6,6,1,9.8,11.7],[8,7,1,11.7,13.6],[10,9,2,13.6,17.5],[12,11,1,17.5,20],[13,12,1,20,22.5]],"r":[[13,12,1,30,26.9],[11,10,2,26.9,21.8],[9,9,1,21.8,19.3],[7,7,1,19.3,16.8],[2,2,2,16.8,12.9]]},"jinseung-4th":{"f":[[2,2,2,0,1.9],[8,8,3,1.9,7.8],[10,10,3,7.8,15.4],[10,10,3,15.4,23],[11,11,2,23,29.2]],"r":[[12,12,2,38,31.8],[11,11,2,31.8,25.6],[10,10,2,25.6,20.5],[9,9,2,20.5,16.6],[8,8,2,16.6,12.7],[7,7,1,12.7,10.8]]},"andong-4th":{"f":[[2,2,3,0,2.8],[6,6,3,2.8,10.4],[7,7,3,10.4,18],[8,8,3,18,25.6],[9,9,3,25.6,33.2],[12,12,1,33.2,36.3]],"r":[[13,13,1,35,31.4],[10,10,1,31.4,28.9],[9,9,1,28.9,26.4],[8,8,1,26.4,23.9],[7,7,1,23.9,21.4],[6,6,1,21.4,18.9],[5,5,1,18.9,17]]}};
 const COVER_BASE = { 솔리드: 6.5, 하이브리드: 6, 펄: 5.2, 기타: 5.5, 우레탄: 3, 폴리에스터: 1 };
 const COVER_GAP = {
   "솔리드|하이브리드": 0.6, "하이브리드|펄": 0.6, "솔리드|펄": 1.1,
@@ -100,6 +101,7 @@ function prepare(all) {
     b.rough = surface(b.finish);
     b.hook = hookIndex(b);
     b.key = `${b.name} ${b.ko} ${b.brand}`.toLowerCase();
+    b.label = `${b.name} (${b.brand})`;
   }
   const words = (b, n) => b.name.split(/\s+/).slice(0, n).join(" ");
   const pairCount = new Map();
@@ -115,6 +117,8 @@ function prepare(all) {
   raw.sort((x, y) => (y.released || y.usbc || "").localeCompare(x.released || x.usbc || "") || x.name.localeCompare(y.name));
   state.balls = raw;
   state.byId = new Map(raw.map((b) => [b.id, b]));
+  state.byLabel = new Map(raw.filter((b) => b.hasSpec).map((b) => [b.label, b]));
+  $("#ball-names").innerHTML = [...state.byLabel.keys()].map((label) => `<option value="${esc(label)}">`).join("");
   state.bag = new Set([...state.bag].filter((id) => state.byId.has(id)));
 }
 
@@ -291,19 +295,59 @@ function laneCost(b, plan, target) {
   return cost;
 }
 
-function laneDiagram(plan) {
-  const oilEnd = plan.length * 10;
-  const board = clamp(plan.board, 1, 19);
-  const y = 88 - board * 2;
-  return `<svg class="lane-svg" viewBox="0 0 600 98" role="img" aria-label="레인 그림. 오일은 파울 라인에서 ${plan.length}피트까지, 공이 꺾이는 곳은 ${plan.board}번 보드 근처">
-    <rect class="lane-wood" x="0" y="10" width="600" height="78"/>
-    <rect class="lane-oil" x="0" y="10" width="${oilEnd}" height="78"/>
-    <line class="lane-mark" x1="${oilEnd}" y1="4" x2="${oilEnd}" y2="94"/>
-    <path class="lane-path" d="M0 ${88 - 17 * 2} Q ${oilEnd * 0.6} ${y + 4} ${oilEnd} ${y} T 600 ${88 - 17.5 * 2}"/>
-    <circle class="lane-break" cx="${oilEnd}" cy="${y}" r="5"/>
-    ${[0, 1, 2, 3].flatMap((row) => Array.from({ length: row + 1 }, (_, i) => `<circle class="lane-pin" cx="${572 + row * 8}" cy="${49 - row * 6 + i * 12}" r="2.6"/>`)).join("")}
+function oilRows(plan) {
+  const known = LOADS[state.lane.preset];
+  const len = plan.length;
+  const flat = plan.ratio !== null && plan.ratio <= 5;
+  const rows = known ? [...known.f, ...known.r] : flat
+    ? [[2, 2, 2, 0, len * 0.3], [4, 4, 2, len * 0.3, len * 0.55], [7, 7, 2, len * 0.55, len * 0.75], [10, 10, 1, len * 0.75, len * 0.9], [9, 9, 1, len * 0.7, len * 0.3]]
+    : [[2, 2, 1, 0, len * 0.15], [8, 8, 3, len * 0.15, len * 0.4], [10, 10, 3, len * 0.4, len * 0.65], [12, 12, 2, len * 0.65, len * 0.85], [13, 13, 2, len * 0.9, len * 0.5], [11, 11, 3, len * 0.5, len * 0.2]];
+  return { rows, known: !!known };
+}
+
+function lineFor(plan, ball) {
+  const breakBoard = clamp(plan.board, 3, 18);
+  const delta = ball ? ball.hook - plan.target : 0;
+  const arrow = clamp(Math.round(breakBoard + 4 + delta * 2), breakBoard + 1, 25);
+  const lay = clamp(Math.round(arrow + ((arrow - breakBoard) * 15) / (plan.length - 15)), arrow, 34);
+  return { breakBoard, arrow, lay, stand: clamp(lay + 7, 10, 39), delta };
+}
+
+function laneDiagram(plan, line) {
+  const W = 4, H = 6, top = 22;
+  const { rows, known } = oilRows(plan);
+  const steps = 120;
+  const grid = Array.from({ length: 39 }, () => new Array(steps).fill(0));
+  for (const [startL, stopR, loads, from, to] of rows) {
+    const lo = Math.round(Math.min(from, to) * 2), hi = Math.round(Math.max(from, to) * 2);
+    for (let board = startL; board <= 40 - stopR; board++) for (let s = lo; s < hi; s++) grid[board - 1][s] += loads;
+  }
+  const max = Math.max(1, ...grid.map((col) => Math.max(...col)));
+  const yOf = (ft) => top + (60 - ft) * H;
+  const xOf = (board) => 156 - (board - 0.5) * W;
+  let cells = "";
+  grid.forEach((col, i) => {
+    let s = 0;
+    while (s < steps) {
+      let e = s;
+      while (e < steps && col[e] === col[s]) e++;
+      if (col[s] > 0) cells += `<rect x="${i * W}" y="${yOf(e / 2)}" width="${W}" height="${((e - s) / 2) * H}" opacity="${(0.25 + 0.75 * (col[s] / max)).toFixed(2)}"/>`;
+      s = e;
+    }
+  });
+  const point = (ft, board) => `${xOf(board).toFixed(1)} ${yOf(ft).toFixed(1)}`;
+  const path = `M${point(0, line.lay)} L${point(15, line.arrow)} L${point(plan.length, line.breakBoard)} Q${point(plan.length + 6, line.breakBoard - 0.5)} ${point(60, 17.5)}`;
+  return `<figure class="lane-fig"><svg class="lane-svg" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 0 176 ${top + 360 + 8}" role="img" aria-label="레인을 위에서 본 오일 그림. 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
+    <rect class="lane-wood" x="0" y="${top}" width="156" height="360"/>
+    <rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
+    <g class="lane-oil">${cells}</g>
+    ${[10, 20, 30, 40, 50].map((ft) => `<line class="lane-tick" x1="0" x2="156" y1="${yOf(ft)}" y2="${yOf(ft)}"/><text x="160" y="${yOf(ft) + 3}">${ft}</text>`).join("")}
+    ${[5, 10, 15, 20, 25, 30, 35].map((board) => `<path class="lane-arrow" d="M${xOf(board) - 2.5} ${yOf(15 - Math.abs(20 - board) * 0.12) + 4} l2.5 -7 l2.5 7z"/>`).join("")}
+    ${[0, 1, 2, 3].flatMap((row) => Array.from({ length: row + 1 }, (_, i) => `<circle class="lane-pin" cx="${78 - row * 9 + i * 18}" cy="${top - 2 - row * 5}" r="3"/>`)).join("")}
+    <path class="lane-path" d="${path}"/>
+    <circle class="lane-break" cx="${xOf(line.breakBoard)}" cy="${yOf(plan.length)}" r="3.5"/>
   </svg>
-  <p class="lane-cap"><span>파울 라인</span><span>오일 끝 ${plan.length}피트, 꺾이는 곳 ${plan.board}번 보드</span><span>핀</span></p>`;
+  <figcaption>${known ? "패턴 표의 구간별 로드 값으로 그렸습니다." : "이 패턴은 표가 없어 길이와 비율로 추정한 모양입니다."} 진할수록 오일이 많고, 숫자는 파울 라인부터의 거리(피트)입니다. 흰 선은 추천 라인, 점은 공이 꺾이는 곳입니다.</figcaption></figure>`;
 }
 
 function laneResults() {
@@ -333,13 +377,22 @@ function laneResults() {
     : plan.length >= 42 ? "긴 패턴이라 공이 늦게 꺾입니다. 오일에서 일찍 구르는 강한 공이 맞습니다."
     : "중간 길이 패턴입니다.";
   const flat = plan.control === 1 ? " 오일 비율이 낮은 스포츠 패턴이라 디퍼렌셜이 낮아 움직임이 완만한 공을 우선했습니다." : plan.control === 0.5 ? " 오일 비율이 중간이라 디퍼렌셜이 아주 높은 공은 조금 뒤로 미뤘습니다." : "";
+  const ball = state.byLabel?.get(state.lane.ball) || null;
+  const line = lineFor(plan, ball);
+  const fit = !ball ? "" : line.delta > 0.8 ? `이 레인에는 강한 공입니다(목표보다 꺾임 ${signed(line.delta, 1)}). 안쪽으로 들어가서 오일을 더 쓰는 라인을 잡았습니다.`
+    : line.delta < -0.8 ? `이 레인에는 약한 공입니다(목표보다 꺾임 ${signed(line.delta, 1)}). 바깥쪽에서 곧게 치는 라인을 잡았습니다.`
+    : `이 레인에 잘 맞는 강도입니다(목표와 차이 ${signed(line.delta, 1)}).`;
   return `
-    ${laneDiagram(plan)}
+    <div class="lane-view">${laneDiagram(plan, line)}<div class="lane-side">
+    <h2>${ball ? esc(ball.name) + "로 칠 때" : "이 패턴의 기본 라인"}</h2>
+    ${fit ? `<p class="verdict">${fit}</p>` : '<p class="note">위에서 공을 고르면 그 공에 맞춘 라인으로 바뀝니다.</p>'}
+    <dl class="specs line"><div><dd>${line.stand}</dd><dt>서는 곳(보드)</dt></div><div><dd>${line.arrow}</dd><dt>겨냥할 화살표 지점(보드)</dt></div><div><dd>${line.breakBoard}</dd><dt>꺾이는 곳(보드)</dt></div></dl>
+    <p class="note">오른손 기준이고 보드 번호는 오른쪽 거터부터 셉니다. 왼손은 왼쪽부터 같은 번호입니다. 서는 곳은 놓는 지점에 7보드를 더한 어림값입니다. 계산으로 잡은 출발점이라, 두세 번 던져 보고 옮기세요.</p>
     <div class="meter" role="img" aria-label="목표 꺾임 정도 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
     <dl class="traits">
       <div><dt>레인</dt><dd>${lane}${flat} 공이 오일을 벗어나는 지점은 ${plan.board}번 보드 근처입니다(31의 법칙).</dd></div>
       <div><dt>투구</dt><dd>${style}</dd></div>
-    </dl>
+    </dl></div></div>
     <section><h2>이 레인에 맞는 공</h2><p class="note">목표 꺾임 정도에 가까운 순서입니다. 숫자는 목표와의 차이입니다.</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없습니다.</p>'}</section>
     ${section("레인이 마르면 바꿀 공", grid(lighter, { hook: plan.target }, true), "게임이 진행되어 오일이 줄면 공이 일찍 꺾입니다. 한 단계 약한 공입니다.")}`;
 }
@@ -353,7 +406,7 @@ function renderLane() {
   el.innerHTML = `
     <a class="back" href="#">목록으로</a>
     <header class="lane-head"><h1>오일 패턴</h1>
-      <p class="lead">칠 패턴을 고르고 내 구속과 회전수를 넣으면 맞는 강도의 공을 계산합니다.</p></header>
+      <p class="lead">칠 패턴과 공을 고르고 구속, 회전수를 넣으면 어떻게 칠지와 맞는 공을 계산합니다.</p></header>
     <form class="lane-form" id="lane-form">
       <div class="patterns wide">${PRESETS.filter((p) => p.featured).map((p) => `<button type="button" class="pattern" data-preset="${p.k}" aria-pressed="${v.preset === p.k}"><strong>${esc(p.name)}</strong><span>${esc(p.kind)}</span><span class="pattern-foot"><b>${p.length}피트</b><i>${esc(p.level)}</i></span></button>`).join("")}</div>
       <label class="wide">다른 패턴<select id="lane-preset"><option value="custom">직접 입력</option>${PRESETS.filter((p) => !p.featured).map((p) => `<option value="${p.k}"${v.preset === p.k ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select><small>패턴을 고르면 길이, 오일량, 비율이 채워집니다. 목록에 없는 패턴은 표의 값을 아래에 직접 넣으세요.</small></label>
@@ -362,6 +415,8 @@ function renderLane() {
       ${field("ratio", "오일 비율 (안쪽 : 바깥)", "10:1이면 10. 모르면 비워 두세요", 'type="number" min="1" max="15" step="0.1" placeholder="모름"')}
       ${field("speed", "구속 (km/h)", "볼링장 전광판에 나오는 값", 'type="number" min="15" max="36" step="0.5" required')}
       ${field("rpm", "회전수 (RPM)", "모르면 스트로커 250, 트위너 350, 크랭커 450, 투핸드 500", 'type="number" min="100" max="650" step="10" required')}
+      <label class="wide">칠 공<input id="lane-ball" type="search" list="ball-names" value="${esc(v.ball)}" placeholder="공 이름을 입력해 고르세요" autocomplete="off"><small>고르면 그 공에 맞춰 서는 곳과 겨냥할 곳을 계산합니다. 비워 두면 기본 라인만 보여 줍니다.</small></label>
+      ${state.bag.size ? `<div class="bagpick wide"><span>내 볼링백에서</span>${[...state.bag].map((id) => state.byId.get(id)).filter((b) => b && b.hasSpec).map((b) => `<button type="button" class="ghost" data-ball="${esc(b.label)}">${esc(b.name)}</button>`).join("")}</div>` : ""}
       <label class="check"><input type="checkbox" id="lane-sale"${v.sale ? " checked" : ""}> 판매 중인 공만</label>
     </form>
     <div id="lane-out">${laneResults()}</div>
@@ -375,7 +430,7 @@ function applyPreset(key) {
   state.lane.preset = key;
   if (preset) Object.assign(state.lane, { length: preset.length, ratio: preset.ratio, volume: preset.volume });
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
-  const before = oilWidth();
+  const before = laneKey();
   renderLane();
   animateLane(before);
 }
@@ -394,7 +449,7 @@ function onLaneInput(e) {
     for (const btn of document.querySelectorAll(".pattern")) btn.setAttribute("aria-pressed", "false");
   }
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
-  const before = oilWidth();
+  const before = laneKey();
   $("#lane-out").innerHTML = laneResults();
   animateLane(before);
 }
@@ -420,17 +475,14 @@ function render() {
   }
 }
 
-const oilWidth = () => Number(document.querySelector(".lane-oil")?.getAttribute("width")) || 0;
+const laneKey = () => document.querySelector(".lane-svg")?.dataset.key || "";
 
 function animateLane(before) {
-  const oil = document.querySelector(".lane-oil");
-  if (!oil || !before) return;
-  const now = Number(oil.getAttribute("width"));
-  if (now === before) return;
-  const timing = { duration: 450, easing: "cubic-bezier(0.2, 0, 0, 1)" };
-  oil.animate([{ transform: `scaleX(${before / now})` }, { transform: "none" }], timing);
-  for (const el of document.querySelectorAll(".lane-mark, .lane-break")) el.animate([{ transform: `translateX(${before - now}px)` }, { transform: "none" }], timing);
-  document.querySelector(".lane-path").animate([{ opacity: 0 }, { opacity: 1 }], timing);
+  const svg = document.querySelector(".lane-svg");
+  if (!svg || !before || svg.dataset.key === before) return;
+  const timing = { duration: 420, easing: "cubic-bezier(0.2, 0, 0, 1)" };
+  svg.querySelector(".lane-oil").animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], timing);
+  svg.querySelector(".lane-path").animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, delay: 120, fill: "backwards" });
 }
 
 async function load() {
@@ -461,6 +513,14 @@ for (const id of ["#q", "#f-brand", "#f-cover", "#f-spec", "#f-sale", "#f-recent
 $("#detail").addEventListener("click", (e) => {
   const pattern = e.target.closest(".pattern");
   if (pattern) { applyPreset(pattern.dataset.preset); return; }
+  const picked = e.target.closest("[data-ball]");
+  if (picked) {
+    state.lane.ball = picked.dataset.ball;
+    localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
+    $("#lane-ball").value = state.lane.ball;
+    $("#lane-out").innerHTML = laneResults();
+    return;
+  }
   if (e.target.id !== "bag-toggle") return;
   const id = currentId();
   if (state.bag.has(id)) state.bag.delete(id); else state.bag.add(id);

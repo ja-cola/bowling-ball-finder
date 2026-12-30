@@ -155,14 +155,25 @@ dd { overflow-wrap: anywhere; }
 .pattern[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 .pattern[aria-pressed="true"] span, .pattern[aria-pressed="true"] i { color: var(--bg); }
 #lane-out .traits { margin-top: 16px; }
+.lane-view { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 20px 48px; align-items: start; }
+.lane-fig { margin: 0; }
+.lane-fig figcaption { margin-top: 10px; font-size: 14px; color: var(--ink-3); }
 .lane-svg { display: block; width: 100%; height: auto; }
-.lane-cap { display: flex; justify-content: space-between; gap: 12px; margin: 6px 0 28px; font-size: 16px; color: var(--ink-3); }
-.lane-wood { fill: var(--surface-2); }
-.lane-oil { fill: var(--action); opacity: 0.5; }
-.lane-mark { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 3; }
-.lane-path { fill: none; stroke: var(--ink); stroke-width: 1.5; }
-.lane-break { fill: var(--ink); }
+.lane-wood { fill: #c8a56e; }
+.lane-buff { fill: #d3defa; }
+.lane-oil rect { fill: #0a2fa8; }
+.lane-tick { stroke: rgba(0, 0, 0, 0.35); stroke-width: 0.5; }
+.lane-svg text { fill: var(--ink-2); font-size: 9px; }
+.lane-arrow { fill: #1d1d1f; }
+.lane-path { fill: none; stroke: #ffffff; stroke-width: 1.6; stroke-linejoin: round; }
+.lane-break { fill: #ffffff; stroke: #1d1d1f; stroke-width: 1; }
 .lane-pin { fill: var(--ink); }
+.lane-side h2 { font-size: 32px; line-height: 1.12; font-weight: 600; letter-spacing: -0.015em; margin-bottom: 10px; }
+.specs.line { justify-content: flex-start; text-align: left; padding: 22px 0; margin-bottom: 14px; gap: 18px 44px; }
+.lane-side .meter { margin-top: 26px; }
+.lane-form input[type="search"] { border: 1px solid var(--line); border-radius: 12px; background: var(--field); min-height: 56px; padding: 0 16px; font-size: 19px; width: 100%; }
+.bagpick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; font-size: 16px; color: var(--ink-3); }
+.bagpick .ghost { min-height: 44px; }
 
 .method { margin-top: 72px; border-top: 1px solid var(--line); padding-top: 18px; }
 .method summary { cursor: pointer; font-weight: 600; min-height: 32px; }
@@ -189,6 +200,8 @@ dd { overflow-wrap: anywhere; }
   .sale { top: 10px; left: 12px; }
   .hero { gap: 24px; }
   .grid { grid-template-columns: minmax(0, 1fr); }
+  .lane-view { grid-template-columns: minmax(0, 1fr); }
+  .lane-fig { max-width: 300px; margin-inline: auto; }
   .traits div, .facts div { grid-template-columns: 104px minmax(0, 1fr); }
   .pattern { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 14px 16px; }
   .pattern-foot i { text-align: left; }
