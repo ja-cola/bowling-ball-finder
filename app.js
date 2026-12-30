@@ -445,9 +445,11 @@ function draftPattern(d) {
   return { length: d.length, f, r };
 }
 
+const weigh = (p) => [...p.f, ...p.r].map(([l, r, n, m, , from, to]) => [l, r, n * m, from, to]);
+
 function oilRows() {
   const p = allPatterns().find((x) => x.k === state.lane.preset);
-  return { pattern: p, known: !!p?.f, rows: p?.f ? [...p.f, ...p.r].map(([l, r, n, m, , from, to]) => [l, r, n * m, from, to]) : [] };
+  return { pattern: p, known: !!p?.f, rows: p?.f ? weigh(p) : [] };
 }
 
 const bagBalls = () => [...state.bag].map((id) => state.byId.get(id)).filter((b) => b && b.hasSpec);
@@ -478,9 +480,8 @@ function lineFor(plan, ball) {
   return { breakBoard, arrow, lay, stand: Math.min(half(lay + 7), 39), delta };
 }
 
-function laneDiagram(plan, line) {
+function oilCells(rows) {
   const W = 4, H = 6, top = 22;
-  const { rows, known, pattern } = oilRows();
   const steps = 120;
   const grid = Array.from({ length: 39 }, () => new Array(steps).fill(0));
   for (const [startL, stopR, loads, from, to] of rows) {
@@ -489,7 +490,6 @@ function laneDiagram(plan, line) {
   }
   const max = Math.max(1, ...grid.map((col) => Math.max(...col)));
   const yOf = (ft) => top + (60 - ft) * H;
-  const xOf = (board) => 156 - (board - 0.5) * W;
   let cells = "";
   grid.forEach((col, i) => {
     let s = 0;
@@ -500,6 +500,15 @@ function laneDiagram(plan, line) {
       s = e;
     }
   });
+  return cells;
+}
+
+function laneDiagram(plan, line) {
+  const W = 4, H = 6, top = 22;
+  const { rows, known, pattern } = oilRows();
+  const yOf = (ft) => top + (60 - ft) * H;
+  const xOf = (board) => 156 - (board - 0.5) * W;
+  const cells = oilCells(rows);
   const point = (ft, board) => `${xOf(board).toFixed(1)} ${yOf(ft).toFixed(1)}`;
   const path = `M${point(0, line.lay)} L${point(15, line.arrow)} L${point(plan.length, line.breakBoard)} Q${point(plan.length + 6, line.breakBoard - 0.5)} ${point(60, 17.5)}`;
   return `<figure class="lane-fig"><svg class="lane-svg" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 0 180 ${top + 360 + 14}" role="img" aria-label="레인을 위에서 본 오일 그림. 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
@@ -581,21 +590,107 @@ function patternFinder() {
   return groups.map((g) => {
     const rows = hits.filter((p) => p.group === g);
     return rows.length ? `<details class="finder-group"${words.length || g === "국내 대회" ? " open" : ""}><summary>${esc(g)} <i>${rows.length}</i></summary>${rows.map((p) => `<button type="button" class="finder-row" data-pattern-add="${esc(p.k)}"><span><strong>${esc(p.name)}</strong><small>${esc([patternFacts(p), levelOf(p)].filter(Boolean).join(", "))}</small></span><b>${isListed(p) ? "있음" : "추가"}</b></button>`).join("")}</details>` : "";
-  }).join("") || '<p class="note">찾는 패턴이 없어요. 아래 "직접 만들기"로 넣을 수 있어요.</p>';
+  }).join("") || '<p class="note">찾는 패턴이 없어요. "내 패턴 직접 넣기"로 만들 수 있어요.</p>';
 }
+
+const MAKE_WAYS = [["rows", "한 줄씩"], ["file", "파일"], ["paste", "붙여 넣기"], ["simple", "길이만"]];
+const ROW_FIELDS = [["l", "왼쪽 시작 보드", 1, 39, 1], ["r", "오른쪽 끝 보드", 1, 39, 1], ["n", "로드 수", 1, 20, 1], ["s", "기계 속도", 10, 30, 4], ["m", "보드당 오일량 (µL)", 5, 100, 1]];
+const TOP_FIELDS = { length: ["패턴 길이 (피트)", 30, 55, 1], drop: ["후진 시작 (피트)", 10, 55, 1], volume: ["총 오일량 (mL)", 10, 40, 0.1], ratio: ["비율 (:1)", 1, 50, 0.1] };
 
 function draftResult() {
   const p = draftPattern(state.draft);
-  if (!p.f.length && !p.r.length) return "로드를 한 줄 이상 넣으면 결과가 나와요.";
   const t = oilTotals(p);
-  return `총 오일량 <b>${t.volume}mL</b>, 비율 <b>${t.ratio || "계산 안 됨"}${t.ratio ? ":1" : ""}</b>, 전진 오일은 <b>${(p.f.at(-1)?.[6] ?? 0).toFixed(1)}피트</b>까지`;
+  return `<svg viewBox="0 0 156 390" role="img" aria-label="지금 넣은 값으로 그린 오일 모양"><rect class="lane-wood" y="22" width="156" height="360"/><g class="lane-oil">${oilCells(weigh(p))}</g><line class="lane-end" x1="0" x2="156" y1="${22 + (60 - p.length) * 6}" y2="${22 + (60 - p.length) * 6}"/></svg>
+    <dl><div><dt>총 오일량</dt><dd>${t.volume}mL</dd></div><div><dt>비율</dt><dd>${t.ratio ? `${t.ratio}:1` : "-"}</dd></div><div><dt>전진 오일</dt><dd>${(p.f.at(-1)?.[6] ?? 0).toFixed(1)}피트까지</dd></div><div><dt>후진 오일</dt><dd>${p.r.length ? `${p.r[0][5].toFixed(1)} → ${p.r.at(-1)[6].toFixed(1)}피트` : "-"}</dd></div></dl>`;
 }
 
-function draftTable(dir, title) {
-  const cell = (x, i, key, label) => `<input type="number" inputmode="decimal" data-draft="${dir}.${i}.${key}" value="${esc(x[key])}" aria-label="${title} ${i + 1}번째 줄 ${label}">`;
-  return `<fieldset class="draft"><legend>${title}</legend><div class="draft-row head"><span>왼쪽</span><span>오른쪽</span><span>로드</span><span>속도</span><span>µL</span><span></span></div>
-    ${state.draft[dir].map((x, i) => `<div class="draft-row">${cell(x, i, "l", "왼쪽 시작 보드")}${cell(x, i, "r", "오른쪽 끝 보드")}${cell(x, i, "n", "로드 수")}${cell(x, i, "s", "속도")}${cell(x, i, "m", "보드당 오일량")}<button type="button" data-draft-del="${dir}.${i}" aria-label="${title} ${i + 1}번째 줄 지우기">×</button></div>`).join("")}
-    <button type="button" class="draft-add" data-draft-add="${dir}">+ 줄 추가</button></fieldset>`;
+function stepper(path, label, value, min, max, step) {
+  return `<div class="step"><label for="d-${path}">${label}</label><button type="button" data-step="${path}" data-by="-${step}" aria-label="${label} 줄이기">−</button><input id="d-${path}" type="number" inputmode="decimal" min="${min}" max="${max}" step="any" data-draft="${path}" value="${esc(value)}"><button type="button" data-step="${path}" data-by="${step}" aria-label="${label} 늘리기">+</button></div>`;
+}
+const topStep = (key) => stepper(key, TOP_FIELDS[key][0], state.draft[key], ...TOP_FIELDS[key].slice(1));
+
+function draftRows(dir, title) {
+  const rows = state.draft[dir].map((x, i) => {
+    const id = `${dir}.${i}`;
+    const open = state.draft.open === id;
+    return `<div class="load${open ? " open" : ""}"><button type="button" class="load-head" data-draft-open="${id}" aria-expanded="${open}"><b>${i + 1}</b> ${x.l}L–${x.r}R <span>${x.n}로드, 속도 ${x.s}, ${x.m}µL</span></button>${open ? `<div class="load-body">${ROW_FIELDS.map(([k, label, ...lim]) => stepper(`${id}.${k}`, label, x[k], ...lim)).join("")}<button type="button" class="ghost danger" data-draft-del="${id}">이 줄 지우기</button></div>` : ""}</div>`;
+  }).join("");
+  return `<section class="loads"><h3>${title}</h3>${rows}<button type="button" class="ghost" data-draft-add="${dir}">+ ${title} 줄 추가</button></section>`;
+}
+
+function makerBody() {
+  const d = state.draft;
+  const way = {
+    rows: () => `<p class="note">패턴표를 보고 그대로 맞추세요. 2L–2R이면 왼쪽 2, 오른쪽 2예요. 거리는 로드와 속도로 자동 계산돼요.</p>${topStep("length")}${topStep("drop")}${draftRows("f", "전진")}${draftRows("r", "후진")}<div class="draft-result" id="draft-result">${draftResult()}</div>`,
+    file: () => '<p class="note">대한볼링협회나 프로볼링협회 게시판에서 받은 txt 파일을 그대로 올리면 돼요.</p><input id="np-file" type="file" accept=".txt,text/plain" aria-label="정비 기계 파일">',
+    paste: () => '<p class="note">Kegel, CarryDown, Pinlocity의 전진·후진 표를 복사해 넣으세요.</p><textarea id="np-loads" rows="9" spellcheck="false" aria-label="로드 표" placeholder="2L 2R 4 50 18 0 → 8\n7L 7R 3 50 18 8 → 15"></textarea>',
+    simple: () => `<p class="note">로드 표가 없을 때만 쓰세요. 추천은 나오지만 오일 모양은 안 그려져요.</p>${topStep("length")}${topStep("volume")}${topStep("ratio")}`,
+  }[d.way]();
+  return `<div class="maker-top"><h2>내 패턴 만들기</h2><button type="button" data-act="maker-close" aria-label="닫기">×</button></div>
+    <label class="maker-name">패턴 이름<input id="np-name" type="text" maxlength="40" autocomplete="off" value="${esc(d.name)}" placeholder="예: 우리 볼링장 하우스"></label>
+    <div class="seg" role="group" aria-label="넣는 방법">${MAKE_WAYS.map(([k, label]) => `<button type="button" data-way="${k}" aria-pressed="${d.way === k}">${label}</button>`).join("")}</div>
+    ${way}<div class="maker-foot"><p id="np-error" role="alert"></p>${d.way === "file" ? "" : '<button type="button" class="primary" data-act="maker-save">저장하고 이 패턴 쓰기</button>'}</div>`;
+}
+
+function openMaker() {
+  state.draft ??= { name: "", way: "rows", open: "f.0", length: 43, drop: 35, volume: "", ratio: "", f: [{ ...NEW_ROW }], r: [{ ...NEW_ROW, l: 10, r: 10 }] };
+  $("#maker").innerHTML = makerBody();
+  $("#maker").showModal();
+}
+
+function setDraft(path, value) {
+  const [dir, i, key] = path.split(".");
+  if (key) state.draft[dir][Number(i)][key] = value;
+  else state.draft[dir] = value;
+  if ($("#draft-result")) $("#draft-result").innerHTML = draftResult();
+  if (key) $(`[data-draft-open="${dir}.${i}"]`).innerHTML = (({ l, r, n, s, m }) => `<b>${Number(i) + 1}</b> ${l}L–${r}R <span>${n}로드, 속도 ${s}, ${m}µL</span>`)(state.draft[dir][Number(i)]);
+}
+
+function onMakerClick(e) {
+  const t = e.target.closest("button");
+  if (!t) return;
+  const d = state.draft;
+  const { step, by, way, draftOpen, draftAdd, draftDel, act } = t.dataset;
+  if (step) {
+    const input = $(`[data-draft="${step}"]`);
+    const next = Math.round((Number(input.value || input.min) + Number(by)) * 10) / 10;
+    input.value = clamp(next, Number(input.min), Number(input.max));
+    setDraft(step, Number(input.value));
+    return;
+  }
+  if (act === "maker-close") { $("#maker").close(); return; }
+  if (act === "maker-save") {
+    if (d.way === "rows") saveMine(draftPattern(d));
+    else if (d.way === "paste") saveMine(parseLoads($("#np-loads").value));
+    else saveMine({ length: d.length, volume: d.volume, ratio: d.ratio });
+    return;
+  }
+  if (way) d.way = way;
+  else if (draftOpen) d.open = d.open === draftOpen ? "" : draftOpen;
+  else if (draftAdd) {
+    d[draftAdd].push({ ...(d[draftAdd].at(-1) ?? NEW_ROW) });
+    d.open = `${draftAdd}.${d[draftAdd].length - 1}`;
+  } else if (draftDel) {
+    const [dir, i] = draftDel.split(".");
+    d[dir].splice(Number(i), 1);
+    d.open = "";
+  }
+  const y = $("#maker").scrollTop;
+  $("#maker").innerHTML = makerBody();
+  $("#maker").scrollTop = y;
+}
+
+function onMakerInput({ target: el }) {
+  if (el.id === "np-name") state.draft.name = el.value;
+  else if (el.id === "np-file") el.files[0]?.text().then((text) => saveMine(parseMachineFile(text)));
+  else if (el.dataset.draft) setDraft(el.dataset.draft, el.value === "" ? "" : Number(el.value));
+}
+
+function currentPattern() {
+  const v = state.lane;
+  const p = allPatterns().find((x) => x.k === v.preset);
+  const facts = [["길이", `${v.length}피트`], ["오일량", v.volume ? `${v.volume}mL` : "모름"], ["비율", v.ratio ? `${v.ratio}:1` : "모름"], ["난이도", levelOf(p ?? v) || "모름"]];
+  return `<div class="picked" aria-live="polite"><span>지금 고른 패턴</span><strong>${esc(p?.name ?? "직접 넣은 값")}</strong><dl>${facts.map(([k, x]) => `<div><dt>${k}</dt><dd>${esc(x)}</dd></div>`).join("")}</dl></div>`;
 }
 
 function patternBox() {
@@ -610,52 +705,32 @@ function patternBox() {
       : `<button type="button" class="pattern-chip pattern-pick" data-preset="${esc(p.k)}" aria-pressed="${v.preset === p.k}">${esc(p.name)} <i>${p.length}피트</i></button>`;
   const tool = (name, label) => `<button type="button" data-pattern-mode="${name}" aria-pressed="${mode === name}">${mode === name ? "완료" : label}</button>`;
   const find = mode !== "add" ? "" : `<div class="pattern-add"><input id="pattern-q" type="search" value="${esc(state.patternQuery)}" placeholder="대회나 패턴 이름, 피트 (예: 스톰컵, 울프, 41)" autocomplete="off" spellcheck="false" aria-label="패턴 찾기"><div id="pattern-finder">${patternFinder()}</div>
-      <button type="button" class="ghost" data-pattern-mode="make">목록에 없어요. 직접 만들기</button></div>`;
-  const make = mode !== "make" ? "" : `<div class="pattern-add"><h3>내 패턴 만들기</h3>
-      <label>패턴 이름<input id="np-name" type="text" maxlength="40" autocomplete="off" value="${esc(state.draft.name)}" placeholder="예: 우리 볼링장 하우스"></label>
-      <label class="file">정비 기계 파일(.txt) 올리기<input id="np-file" type="file" accept=".txt,text/plain"></label>
-      <p class="note">대한볼링협회나 프로볼링협회 게시판에서 받은 txt 파일을 그대로 올리면 돼요.</p>
-      <details><summary>표 복사해서 붙여 넣기</summary><textarea id="np-loads" rows="5" spellcheck="false" aria-label="로드 표" placeholder="2L 2R 4 50 18 0 → 8\n7L 7R 3 50 18 8 → 15"></textarea><button type="button" class="ghost" data-act="pattern-paste">이 표로 저장</button></details>
-      <details${state.draft.touched ? " open" : ""}><summary>한 줄씩 넣기</summary>
-      <p class="note">패턴표의 START, STOP, LOADS, SPEED, MICS 칸이에요. 2L-2R이면 왼쪽 2, 오른쪽 2로 적어요. 거리는 로드와 속도로 자동 계산돼요.</p>
-      <div class="two"><label>패턴 길이 (피트)<input type="number" inputmode="decimal" data-draft="length" value="${esc(state.draft.length)}"></label><label>후진 시작 (피트)<input type="number" inputmode="decimal" data-draft="drop" value="${esc(state.draft.drop)}"></label></div>
-      ${draftTable("f", "전진")}${draftTable("r", "후진")}<p class="draft-result" id="draft-result" aria-live="polite">${draftResult()}</p>
-      <button type="button" class="primary" data-act="pattern-save">내 패턴으로 저장</button></details>
-      <p class="note" id="np-error" role="alert"></p></div>`;
-  return `<div class="pattern-tools"><div class="seg" role="group" aria-label="보기 방식"><button type="button" data-pattern-view="simple" aria-pressed="${!detailed}">간단히</button><button type="button" data-pattern-view="detail" aria-pressed="${detailed}">자세히</button></div>${mode === "make" ? tool("make", "") : tool("add", "추가")}${tool("delete", "삭제")}</div>
-    ${find}${make}<div class="${detailed && mode !== "delete" ? "patterns" : "pattern-chips"}">${listed.map(item).join("") || '<p class="note">목록이 비었어요. 추가를 눌러 넣어 주세요.</p>'}</div>
+      <p class="note">목록에 없으면 "내 패턴 직접 넣기"로 만드세요.</p></div>`;
+  return `${currentPattern()}<div class="pattern-tools"><div class="seg" role="group" aria-label="보기 방식"><button type="button" data-pattern-view="simple" aria-pressed="${!detailed}">간단히</button><button type="button" data-pattern-view="detail" aria-pressed="${detailed}">자세히</button></div>${tool("add", "추가")}${tool("delete", "삭제")}</div>
+    <button type="button" class="make-open" data-act="maker-open">내 패턴 직접 넣기</button>${find}<div class="${detailed && mode !== "delete" ? "patterns" : "pattern-chips"}">${listed.map(item).join("") || '<p class="note">목록이 비었어요. 추가를 눌러 넣어 주세요.</p>'}</div>
     <p class="note">${mode === "delete" ? "누르면 내 목록에서 빠져요. 직접 만든 패턴은 완전히 지워져요." : "목록은 이 브라우저에만 저장돼요. 다른 사람한테는 안 보여요."}</p>`;
 }
 
 function saveMine(p) {
   const name = state.draft.name.trim();
-  const fail = !p ? "읽을 수 있는 로드가 없어요. 파일이나 표를 다시 확인해 주세요." : !name ? "패턴 이름을 적어 주세요." : !(p.length >= 30 && p.length <= 55) ? "패턴 길이는 30~55피트로 적어 주세요." : !p.f.length && !p.r.length ? "로드를 한 줄 이상 넣어 주세요." : "";
+  const fail = !p ? "읽을 수 있는 로드가 없어요. 파일이나 표를 다시 확인해 주세요." : !name ? "패턴 이름을 적어 주세요." : !(p.length >= 30 && p.length <= 55) ? "패턴 길이는 30~55피트로 적어 주세요." : p.f && !p.f.length && !p.r.length ? "로드를 한 줄 이상 넣어 주세요." : p.f && Math.max(p.f.at(-1)?.[6] ?? 0, p.r[0]?.[5] ?? 0) > p.length ? "오일이 패턴 길이보다 멀리 가요. 로드 수나 속도, 후진 시작을 확인해 주세요." : "";
   if (fail) { $("#np-error").textContent = fail; return; }
   const k = `my-${Date.now()}`;
-  state.patterns.mine.push({ k, name, kind: "내 패턴", ...p, ...oilTotals(p), mine: true });
+  state.patterns.mine.push({ k, name, kind: "내 패턴", ...p, ...(p.f && oilTotals(p)), mine: true });
   savePatterns();
   state.patternMode = "";
   state.draft = null;
+  $("#maker").close();
   applyPreset(k);
 }
 
 function onPatternClick(t) {
-  const { patternView, patternMode, patternAdd, patternRemove, draftAdd, draftDel, act } = t.dataset;
+  const { patternView, patternMode, patternAdd, patternRemove, act } = t.dataset;
   const p = state.patterns;
-  if (act === "pattern-save") { saveMine(draftPattern(state.draft)); return; }
-  if (act === "pattern-paste") { saveMine(parseLoads($("#np-loads").value)); return; }
+  if (act === "maker-open") { openMaker(); return; }
   if (patternView) p.detail = patternView === "detail";
-  else if (patternMode) {
-    state.patternMode = state.patternMode === patternMode ? "" : patternMode;
-    if (state.patternMode === "make") state.draft ??= { name: "", length: 43, drop: 35, f: [{ ...NEW_ROW }], r: [{ ...NEW_ROW, l: 10, r: 10 }], touched: false };
-  } else if (draftAdd) {
-    state.draft[draftAdd].push({ ...(state.draft[draftAdd].at(-1) ?? NEW_ROW) });
-    state.draft.touched = true;
-  } else if (draftDel) {
-    const [dir, i] = draftDel.split(".");
-    state.draft[dir].splice(Number(i), 1);
-    state.draft.touched = true;
-  } else if (patternAdd) {
+  else if (patternMode) state.patternMode = state.patternMode === patternMode ? "" : patternMode;
+  else if (patternAdd) {
     p.hidden = p.hidden.filter((k) => k !== patternAdd);
     if (!p.added.includes(patternAdd)) p.added.push(patternAdd);
     savePatterns();
@@ -673,15 +748,9 @@ function onPatternClick(t) {
 }
 
 function onPatternInput(el) {
-  if (el.id === "pattern-q") { state.patternQuery = el.value; $("#pattern-finder").innerHTML = patternFinder(); return true; }
-  if (el.id === "np-name") { state.draft.name = el.value; return true; }
-  if (el.id === "np-file") { el.files[0]?.text().then((text) => saveMine(parseMachineFile(text))); return true; }
-  if (!el.dataset.draft) return el.id === "np-loads";
-  const [dir, i, key] = el.dataset.draft.split(".");
-  if (key) state.draft[dir][Number(i)][key] = Number(el.value);
-  else state.draft[dir] = Number(el.value);
-  state.draft.touched = true;
-  $("#draft-result").innerHTML = draftResult();
+  if (el.id !== "pattern-q") return false;
+  state.patternQuery = el.value;
+  $("#pattern-finder").innerHTML = patternFinder();
   return true;
 }
 
@@ -697,11 +766,6 @@ function renderLane() {
       <p class="lead">칠 패턴이랑 공을 고르고 구속, 회전수를 넣어 보세요. 어디 서서 어디를 보고 칠지 알려 드려요.</p></header>
     <form class="lane-form" id="lane-form">
       <div class="wide" id="pattern-box">${patternBox()}</div>
-      <details class="wide lane-values"${v.preset === "custom" ? " open" : ""}><summary>패턴 값 직접 바꾸기</summary><div class="three">
-      ${field("length", "길이 (ft)", "패턴 표의 Distance", 'type="number" min="30" max="52" step="1" required')}
-      ${field("volume", "오일량 (mL)", "모르면 비워 두세요", 'type="number" min="12" max="35" step="0.1" placeholder="모름"')}
-      ${field("ratio", "비율 (:1)", "10:1이면 10", 'type="number" min="1" max="15" step="0.1" placeholder="모름"')}
-      </div></details>
       ${field("speed", "구속 (km/h)", "볼링장 전광판에 나오는 값", 'type="number" min="15" max="36" step="0.5" required')}
       ${field("rpm", "회전수 (RPM)", "모르면 스트로커 250, 트위너 350, 크랭커 450, 투핸드 500", 'type="number" min="100" max="650" step="10" required')}
       ${hasProfile() ? (Number(v.speed) === Number(state.profile.speed) && Number(v.rpm) === Number(state.profile.rpm) ? '<p class="note wide">구속과 회전수는 My Bowling Bag에 적어 둔 값이에요. 여기서 바꿔 봐도 돼요.</p>' : `<button type="button" class="ghost wide" data-act="use-profile">My Bowling Bag에 적어 둔 값으로 되돌리기 (구속 ${esc(state.profile.speed)}, 회전수 ${esc(state.profile.rpm)})</button>`) : '<p class="note wide">구속과 회전수를 My Bowling Bag에 적어 두면 여기에 자동으로 들어와요.</p>'}
@@ -732,10 +796,6 @@ function onLaneInput(e) {
   const id = e.target.id.replace("lane-", "");
   if (!(id in LANE_DEFAULT)) return;
   state.lane[id] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-  if (id === "length" || id === "ratio" || id === "volume") {
-    state.lane.preset = "custom";
-    for (const btn of document.querySelectorAll("[data-preset]")) btn.setAttribute("aria-pressed", "false");
-  }
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
   const before = laneKey();
   $("#lane-out").innerHTML = laneResults();
@@ -845,7 +905,7 @@ for (const id of ["#q", "#f-brand", "#f-cover", "#f-power", "#f-sort", "#f-spec"
   $(id).addEventListener("input", () => { state.shown = PAGE_SIZE; renderList(); });
 }
 $("#detail").addEventListener("click", (e) => {
-  const patternTool = e.target.closest('[data-pattern-view], [data-pattern-mode], [data-pattern-add], [data-pattern-remove], [data-act="pattern-save"], [data-act="pattern-paste"], [data-draft-add], [data-draft-del]');
+  const patternTool = e.target.closest('[data-pattern-view], [data-pattern-mode], [data-pattern-add], [data-pattern-remove], [data-act="maker-open"]');
   if (patternTool) { onPatternClick(patternTool); return; }
   const pattern = e.target.closest("[data-preset]");
   if (pattern) { applyPreset(pattern.dataset.preset); return; }
@@ -875,6 +935,8 @@ $("#detail").addEventListener("click", (e) => {
   render();
   $("#bag-toggle").focus({ preventScroll: true });
 });
+$("#maker").addEventListener("click", onMakerClick);
+$("#maker").addEventListener("input", onMakerInput);
 $("#detail").addEventListener("input", (e) => {
   if (onPatternInput(e.target)) return;
   if (e.target.id === "vs-pick") {
