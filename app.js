@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z48";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z49";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -306,9 +306,9 @@ const seg = (name, now, options, label) => `<div class="hand" role="group" aria-
 // 영상에서 센 바퀴 수와 걸린 시간으로 회전수를 구한다. 느린 영상이면 그만큼 시간을 줄인다
 const rpmFrom = (turns, seconds, slow) => (turns > 0 && seconds > 0 ? Math.round(turns / (seconds / slow) * 60 / 10) * 10 : 0);
 const rpmMeter = () => `<details class="rpm-meter" data-keep="rpm"${state.open.rpm ? " open" : ""}><summary>회전수를 모르면 영상으로 재 보세요</summary>
-      <ol><li>공 놓는 모습을 뒤에서 폰으로 찍어요. 느린 영상(슬로모션)이면 세기 쉬워요.</li><li>공을 놓은 뒤 구멍이나 로고가 같은 자리로 돌아오면 한 바퀴예요. 두세 바퀴쯤 세세요.</li><li>잘 안 보이면 형광 테이프를 한 조각 붙이세요. 손바닥이 닿는 곳과 기름 띠가 생기는 곳은 피하고, 대회 전에는 꼭 떼세요.</li><li>그동안 걸린 시간을 영상 시간 표시로 보고 적어요.</li></ol>
-      <figure class="rpm-figure"><img src="photos/rpm-tape.webp" width="1000" height="475" loading="lazy" decoding="async" alt="오른손 기준 테이프 자리. 덤리스 공은 손가락 구멍 위, 엄지 쓰는 공은 엄지 구멍 오른쪽 옆. 기름 띠는 구멍 왼쪽을 지나간다."><figcaption><span><b>덤리스</b>손가락 구멍 위</span><span><b>엄지 쓰는 공</b>엄지 구멍 옆</span></figcaption></figure>
-      <figure class="rpm-figure"><img src="photos/rpm-roll.webp" width="480" height="556" loading="lazy" decoding="async" alt="테이프 붙인 공이 핀으로 굴러가며 세 바퀴 도는 모습"><figcaption>테이프가 돌아서 처음 자리로 오면 한 바퀴예요. 오른손 기준이라 왼손은 좌우를 반대로 보세요. 기름 띠는 사람과 공마다 달라요.</figcaption></figure>
+      <ol><li>공 놓는 모습을 뒤에서 폰으로 찍어요. 느린 영상(슬로모션)이면 세기 쉬워요.</li><li>공을 놓은 뒤 구멍이나 로고가 같은 자리로 돌아오면 한 바퀴예요. 두세 바퀴쯤 세세요.</li><li>단색 공이라 안 보이면 흰 테이프를 한 조각 붙이세요. 손바닥이 닿는 곳과 기름 띠가 생기는 곳은 피하고, 대회 전에는 꼭 떼세요.</li><li>그동안 걸린 시간을 영상 시간 표시로 보고 적어요.</li></ol>
+      <figure class="rpm-figure"><img src="photos/rpm-tape-2.webp" width="1000" height="475" loading="lazy" decoding="async" alt="오른손 기준 테이프 자리. 덤리스 공은 손가락 구멍 위, 엄지 쓰는 공은 엄지 구멍 오른쪽 옆. 기름 띠는 구멍 왼쪽을 지나간다."><figcaption><span><b>덤리스</b>손가락 구멍 위</span><span><b>엄지 쓰는 공</b>엄지 구멍 옆</span></figcaption></figure>
+      <figure class="rpm-figure"><img src="photos/rpm-roll-2.webp" width="480" height="556" loading="lazy" decoding="async" alt="테이프 붙인 공이 핀으로 굴러가며 세 바퀴 도는 모습"><figcaption>테이프가 돌아서 처음 자리로 오면 한 바퀴예요. 오른손 기준이라 왼손은 좌우를 반대로 보세요. 기름 띠는 사람과 공마다 달라요.</figcaption></figure>
       <div class="profile"><label>바퀴 수<input id="rm-turns" type="number" inputmode="decimal" min="0.5" max="20" step="0.5" placeholder="예: 3"></label><label>걸린 시간 (초)<input id="rm-seconds" type="number" inputmode="decimal" min="0.1" max="30" step="0.1" placeholder="예: 0.5"></label></div>
       <label class="rm-slow">영상 빠르기<select id="rm-slow"><option value="1">보통 영상</option><option value="4">4배 느린 영상 (120fps)</option><option value="8">8배 느린 영상 (240fps)</option></select></label>
       <p class="note" id="rm-out" aria-live="polite">바퀴 수와 시간을 적으면 회전수가 나와요.</p><button type="button" class="primary" id="rm-use" hidden>이 회전수로 쓰기</button></details>`;
@@ -1293,7 +1293,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z48");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z49");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
