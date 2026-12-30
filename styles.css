@@ -619,7 +619,7 @@ main section > h2, .lane-view { scroll-margin-top: 78px; }
 #count { scroll-margin-top: 90px; }
 @media (max-width: 640px) { .filter-foot { bottom: 72px; } #count { scroll-margin-top: 16px; } }
 @media (max-width: 900px) {
-  .lane-svg { max-height: calc(100svh - 212px); }
+  .lane-svg { max-height: calc(100svh - 250px); }
   .lane-view { scroll-margin-top: 10px; }
 }
 @media (max-width: 640px) {
@@ -680,3 +680,16 @@ main section > h2, .lane-view { scroll-margin-top: 78px; }
 .spare-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
 .spare-picks button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--surface); font-size: 16px; font-weight: 600; cursor: pointer; }
 #spare-out .lane-fig { max-width: 300px; margin-top: 24px; }
+.tune { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; margin-bottom: 8px; }
+.tune-step { display: flex; align-items: center; justify-content: space-between; min-height: 52px; border-radius: 14px; background: var(--surface); }
+.tune-step button { flex: none; width: 44px; height: 52px; border: 0; background: none; font-size: 26px; font-weight: 600; color: var(--link); cursor: pointer; touch-action: manipulation; }
+.tune-step span { display: grid; justify-items: center; font-size: 13px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.tune-step b { font-size: 21px; line-height: 1.1; }
+.tune p { grid-column: 1 / -1; min-height: 30px; margin: 0; font-size: 16px; font-weight: 600; line-height: 30px; text-align: center; color: #30d158; }
+.tune p.miss { color: #ffb340; }
+.tune p button { min-height: 30px; padding: 0 6px; border: 0; background: none; color: var(--link); font-size: 16px; font-weight: 600; cursor: pointer; }
+.lane-svg + .roll-btn { margin: 10px 0 0; }
+.gap { display: grid; gap: 6px; max-width: 320px; margin-top: 16px; font-size: 16px; font-weight: 600; }
+.gap input { width: 120px; min-height: 52px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); font-size: 20px; font-weight: 600; }
+.gap small { font-size: 15px; font-weight: 400; color: var(--ink-2); }
+@media (max-width: 640px) { .lane-fig { max-width: 343px; } .lane-svg { max-width: 300px; margin-inline: auto; } }

@@ -85,7 +85,7 @@ function laneMath(plan, line, ball) {
       <div><dt>꺾이는 곳: 길이 ${plan.length} − 31</dt><dd>${plan.board}번</dd></div>
       ${moved ? `<div><dt>오일 경계 ${line.wall}번 쪽으로 옮김</dt><dd>${line.breakBoard}번</dd></div>` : ""}
       <div><dt>겨냥할 곳: 꺾이는 곳 + 5, ${ball ? "공의 세기" : "내 투구"}로 ${signed(aim, 1)}</dt><dd>${line.arrow}번</dd></div>
-      <div class="total"><dt>서는 곳: 파울 라인의 공 위치 ${line.lay} + 7</dt><dd>${line.stand}번</dd></div></dl>
+      <div class="total"><dt>서는 곳: 파울 라인의 공 위치 ${line.lay} + 발과 공 사이 ${footGap()}</dt><dd>${line.stand}번</dd></div></dl>
     <p class="note">볼링에서 널리 쓰는 경험 법칙을 숫자로 옮긴 것이고, 기준값과 더하는 정도는 이 페이지가 정했어요. 레인 재질, 축 회전, 지공에 따라 실제는 달라지니 출발점으로 쓰세요.</p></section>`;
 }
 
@@ -421,6 +421,45 @@ function renderDetail() {
 }
 
 const isLeft = () => state.profile.hand === "left";
+// 미끄러지는 발 안쪽과 공 가운데 사이의 보드 수
+const footGap = () => Number(state.profile.gap) || 7;
+const POCKET = 17.5;
+
+const tuneKey = () => [lineKey(), state.lane.ball, state.lane.length, state.lane.speed, state.lane.rpm, footGap()].join("|");
+const tuneNow = () => (state.tune?.key === tuneKey() ? state.tune : { key: tuneKey(), stand: 0, arrow: 0 });
+
+// 서는 곳과 겨냥을 옮긴 만큼 꺾이는 곳과 핀 도착점이 얼마나 움직이는지. 꺾인 뒤 휘는 양은 같다고 본다
+function tuneLine(line, plan) {
+  const { stand, arrow } = tuneNow();
+  const reach = (plan.length - 15) / 15;
+  const off = arrow * (1 + reach) - stand * reach;
+  return { ...line, stand: line.stand + stand, lay: line.lay + stand, arrow: line.arrow + arrow, breakBoard: Math.round((line.breakBoard + off) * 2) / 2, off, perBoard: reach, tuned: Boolean(stand || arrow) };
+}
+
+function tuneBar(line) {
+  const step = (field, label, value) => `<div class="tune-step"><button type="button" data-tune="${field},-1" aria-label="${label} 1보드 줄이기">−</button><span>${label}<b>${value}</b></span><button type="button" data-tune="${field},1" aria-label="${label} 1보드 늘리기">+</button></div>`;
+  const inner = isLeft() ? "오른쪽" : "왼쪽", { off } = line;
+  const text = line.breakBoard < 1 ? "거터로 빠져요."
+    : Math.abs(off) <= 1 ? "포켓에 맞아요."
+    : `포켓보다 ${Math.abs(off).toFixed(1)}보드 ${off > 0 ? `${inner}, 두꺼워요.` : `${handSide()}, 얇아요.`}`;
+  return `<div class="tune">${step("stand", "서는 곳", line.stand)}${step("arrow", "겨냥", line.arrow)}<p aria-live="polite" class="${Math.abs(off) <= 1 ? "" : "miss"}">${text}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button>' : ""}</p></div>`;
+}
+
+const stanceNote = (line) => `<section class="stance"><h2>스탠스 조절</h2><p class="note">레인 그림 위의 −, +로 서는 곳과 겨냥을 옮겨 보세요. 이 패턴에서는 겨냥을 그대로 두고 1보드 옮겨 서면 핀 쪽에서 ${line.perBoard.toFixed(1)}보드쯤 반대로 움직여요. 실제로 쳤을 때 두껍게 맞으면 ${isLeft() ? "오른쪽" : "왼쪽"}으로, 얇게 맞으면 ${handSide()}으로 옮겨 서면 돼요.</p>
+  <label class="gap">발과 공 사이 (보드)<input id="me-gap" type="number" inputmode="decimal" min="2" max="14" step="0.5" value="${footGap()}"><small>미끄러지는 발 안쪽에서 공 가운데까지예요. 보통 6~8이고 모르면 7로 두세요.</small></label></section>`;
+
+function onTune(value) {
+  if (value === "reset") state.tune = null;
+  else {
+    const [field, step] = value.split(","), now = tuneNow();
+    const next = { ...now, [field]: now[field] + Number(step) };
+    const base = lineToUse(lanePlan(state.lane), findBall(state.lane.ball));
+    if (base[field] + next[field] < 1 || base[field] + next[field] > 39) return;
+    state.tune = next;
+  }
+  $("#lane-out").innerHTML = laneResults();
+  document.querySelector(`[data-tune="${value}"]`)?.focus({ preventScroll: true });
+}
 const handSide = () => (isLeft() ? "왼쪽" : "오른쪽");
 const lineKey = () => `${isLeft() ? "L" : "R"}|${state.lane.preset === "custom" ? `custom ${state.lane.length}` : state.lane.preset}`;
 
@@ -428,13 +467,13 @@ const lineKey = () => `${isLeft() ? "L" : "R"}|${state.lane.preset === "custom" 
 function lineToUse(plan, ball) {
   const calc = lineFor(plan, ball);
   const saved = state.lines.find((x) => x.key === lineKey() && x.ball === (ball?.id ?? ""));
-  if (saved) return { ...calc, calc, saved, stand: saved.stand, arrow: saved.arrow, breakBoard: saved.breakBoard, lay: saved.stand - 7 };
+  if (saved) return { ...calc, calc, saved, stand: saved.stand, arrow: saved.arrow, breakBoard: saved.breakBoard, lay: saved.stand - footGap() };
   const count = state.lines.length;
   if (!count) return { ...calc, calc };
   // 저장한 라인이 적을 때는 조금만 옮긴다
   const shift = (field) => clamp(Math.round(state.lines.reduce((sum, x) => sum + x[field] - x.calc[field], 0) / (count + 1) * 2) / 2, -6, 6);
   const stand = clamp(calc.stand + shift("stand"), 5, 39), arrow = clamp(calc.arrow + shift("arrow"), 2, 35);
-  return { ...calc, calc, count, stand, arrow, lay: stand - 7, moved: { stand: stand - calc.stand, arrow: arrow - calc.arrow } };
+  return { ...calc, calc, count, stand, arrow, lay: stand - footGap(), moved: { stand: stand - calc.stand, arrow: arrow - calc.arrow } };
 }
 
 function myLineBox(line, ball) {
@@ -469,6 +508,7 @@ function onMyLine(act) {
   if (![stand, arrow, breakBoard].every((n) => n >= 1 && n <= 39)) { $("#my-error").textContent = "세 칸 모두 1에서 39 사이 보드 번호로 적어 주세요."; return; }
   const calc = lineFor(lanePlan(state.lane), ball);
   const pattern = allPatterns().find((p) => p.k === state.lane.preset)?.name ?? `직접 넣은 패턴 ${state.lane.length}피트`;
+  state.tune = null;
   saveLines([{ key, ball: ballId, ballName: ball?.name ?? "", ballLabel: ball?.label ?? "", pattern, lane: { ...state.lane }, stand, arrow, breakBoard, calc: { stand: calc.stand, arrow: calc.arrow } }, ...rest]);
 }
 
@@ -667,7 +707,7 @@ function lineFor(plan, ball) {
   }
   const arrow = half(breakBoard + 5 + 5 * Math.tanh(delta / 2.5));
   const lay = half(arrow + ((arrow - breakBoard) * 15) / (plan.length - 15));
-  return { breakBoard, arrow, lay, stand: Math.min(half(lay + 7), 39), delta, wall };
+  return { breakBoard, arrow, lay, stand: Math.min(half(lay + footGap()), 39), delta, wall };
 }
 
 // 패턴표 아래쪽 막대그래프: 보드마다 전진과 후진에 뿌린 양의 합
@@ -732,8 +772,8 @@ function laneDiagram(plan, line) {
   const { rows, known, pattern } = oilRows();
   const cells = oilCells(rows);
   const point = (ft, board) => `${xOf(board).toFixed(1)} ${yOf(ft).toFixed(1)}`;
-  const path = `M${point(0, line.lay)} L${point(15, line.arrow)} L${point(plan.length, line.breakBoard)} Q${point(plan.length + 6, line.breakBoard - 0.5)} ${point(60, 17.5)}`;
-  return `<figure class="lane-fig"><button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button><svg class="lane-svg" data-speed="${plan.speed}" data-rpm="${plan.rpm}" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 ${top - DECK} 180 ${LANE_LEN + 14 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
+  const path = `M${point(0, line.lay)} L${point(15, line.arrow)} L${point(plan.length, line.breakBoard)} Q${point(plan.length + 6, line.breakBoard - 0.5)} ${point(60, POCKET + line.off)}`;
+  return `<figure class="lane-fig">${tuneBar(line)}<svg class="lane-svg" data-miss="${line.breakBoard < 1 ? 99 : Math.abs(line.off)}" data-speed="${plan.speed}" data-rpm="${plan.rpm}" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="0 ${top - DECK} 180 ${LANE_LEN + 14 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
     <rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/>
     ${known ? `<rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>` : ""}
     <g class="lane-oil">${cells}</g>
@@ -744,6 +784,7 @@ function laneDiagram(plan, line) {
     <circle class="lane-break" cx="${xOf(line.breakBoard)}" cy="${yOf(plan.length)}" r="3.5"/>
     ${ROLL_PARTS}
   </svg>
+  <button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>
   <figcaption>${known ? `정비 기계에 넣는 로드 표로 그렸어요. 기계가 뿌린 양이라, 공이 지나가면 달라져요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""} 진할수록 오일이 많아요.` : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b> 길이, 오일량, 비율만으로는 모양을 알 수 없어요."} 세로 선 한 칸이 1보드이고 아래 숫자는 ${handSide()}부터 센 보드 번호, 오른쪽 숫자는 파울 라인부터의 거리(피트)예요. 흰 선은 추천 라인, 점은 공이 꺾이는 곳이에요.</figcaption></figure>`;
 }
 
@@ -776,7 +817,7 @@ function laneResults() {
   const flat = plan.control === 1 ? " 오일 비율이 낮은 스포츠 패턴이라 디퍼렌셜이 낮아 움직임이 완만한 공을 우선했어요." : plan.control === 0.5 ? " 오일 비율이 중간이라 디퍼렌셜이 아주 높은 공은 조금 뒤로 미뤘어요." : "";
   const ball = findBall(state.lane.ball);
   const unknown = !ball && state.lane.ball.trim() !== "";
-  const line = lineToUse(plan, ball);
+  const line = tuneLine(lineToUse(plan, ball), plan);
   const fit = !ball ? "" : line.delta > 0.8 ? `이 레인에는 강한 공이에요(목표보다 꺾임 ${signed(line.delta, 1)}). 안쪽으로 들어가서 오일을 더 쓰는 라인을 잡았어요.`
     : line.delta < -0.8 ? `이 레인에는 약한 공이에요(목표보다 꺾임 ${signed(line.delta, 1)}). 바깥쪽에서 곧게 치는 라인을 잡았어요.`
     : `이 레인에 잘 맞는 강도예요(목표와 차이 ${signed(line.delta, 1)}).`;
@@ -793,6 +834,7 @@ function laneResults() {
       ${line.wall === null ? "" : `<div><dt>오일 경계</dt><dd>${line.wall > 3 ? `${handSide()} ${line.wall}번 보드예요. 그보다 바깥은 오일이 가운데의 60%보다 적어요.` : "뚜렷한 경계가 없어요. 바깥까지 오일이 고르게 깔려 있어요."}</dd></div>`}
       <div><dt>투구</dt><dd>${style}</dd></div>
     </dl></div></div>
+    ${stanceNote(line)}
     ${myLineBox(line, ball)}
     ${oilProfile()}
     <section><h2>이 레인에 맞는 공</h2><p class="note">이 레인에 맞는 강도에 가까운 순서예요. 숫자는 그 강도와의 차이예요.</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>
@@ -858,7 +900,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z17");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z18");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1064,6 +1106,14 @@ function applyPreset(key) {
   animateLane(before);
 }
 
+// 숫자를 다 적은 뒤에 반영한다
+document.addEventListener("change", (e) => {
+  if (e.target.id !== "me-gap") return;
+  state.profile.gap = clamp(Number(e.target.value) || 7, 2, 14);
+  localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
+  refreshLane();
+});
+
 function onLaneInput(e) {
   const id = e.target.id.replace("lane-", "");
   if (!(id in LANE_DEFAULT)) return;
@@ -1104,7 +1154,7 @@ function spareLine(pins) {
   }
   const arrow = target <= 14.5 ? 20 : 15, k = 15 / pinFt(front);
   const lay = (arrow - target * k) / (1 - k);
-  return { front, target, arrow, lay, stand: clamp(Math.round((lay + 7) * 2) / 2, 1, 39), tip };
+  return { front, target, arrow, lay, stand: clamp(Math.round((lay + footGap()) * 2) / 2, 1, 39), tip };
 }
 
 function spareResult() {
@@ -1237,7 +1287,7 @@ function rollBall(svg) {
   let points = [[0, -0.35, -0.94], [-0.2, 0.35, 0.91], [0.2, 0.35, 0.91], [0, -0.1, 0.99]];
   const from = performance.now();
   let last = 0, hit = false;
-  const side = isLeft() ? -1 : 1;
+  const side = isLeft() ? -1 : 1, miss = Number(svg.dataset.miss) || 0;
   ball.removeAttribute("hidden");
   const frame = (now) => {
     if (!svg.isConnected) return;
@@ -1257,7 +1307,7 @@ function rollBall(svg) {
     count.setAttribute("x", Math.min(126, Math.max(30, x + (x > 78 ? -34 : 34))));
     count.setAttribute("y", Math.max(end.y + 26, y + 4));
     count.textContent = `${(Math.min(1, t) * turns).toFixed(1)}바퀴`;
-    if (t >= 0.985 && !hit) { hit = true; knock(pins, x); }
+    if (t >= 0.985 && !hit) { hit = true; knock(miss > 90 ? [] : miss > 3 ? pins.filter((p) => { const b = p.getBBox(); return Math.abs(b.x + b.width / 2 - x) < 32; }) : pins, x); }
     if (t < 1.3) return requestAnimationFrame(frame);
     ball.setAttribute("hidden", "");
     count.setAttribute("x", 78);
@@ -1320,6 +1370,8 @@ for (const id of ["#q", "#f-brand", "#f-cover", "#f-power", "#f-sort", "#f-spec"
   $(id).addEventListener("input", () => { state.shown = PAGE_SIZE; renderList(); });
 }
 $("#detail").addEventListener("click", (e) => {
+  const tune = e.target.closest("[data-tune]");
+  if (tune) { onTune(tune.dataset.tune); return; }
   const spare = e.target.closest("[data-pin], [data-spare]");
   if (spare) { onSpare(spare); return; }
   const mine = e.target.closest('[data-act="line-save"], [data-act="line-delete"]');
