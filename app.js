@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeOdds } from "./physics.js?v=20261231z66";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeOdds } from "./physics.js?v=20261231z67";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1114,8 +1114,8 @@ const PICK_ASK = [
 const PICK_LANE = { low: { length: 36, volume: 18 }, mid: { length: 40, volume: 24 }, high: { length: 44, volume: 29 } };
 const PICK_COVER = { smooth: ["솔리드", "우레탄"], sharp: ["펄", "하이브리드"] };
 const PICK_SHIFT = { main: 0, first: -1, dry: -1.7, control: -1.5 };
-// 컨트롤용: 우레탄이거나, 펄이 아니면서 Diff가 낮고 대칭인 공. Diff가 거의 없는 스페어용 우레탄은 뺀다
-const isControl = (b) => b.hasSpec && (b.cover === "우레탄" ? b.diff >= 0.012 && b.diff <= 0.05 : ["솔리드", "하이브리드"].includes(b.cover) && b.diff <= 0.04 && !(b.mb >= 0.008) && b.coreType !== "비대칭");
+// 컨트롤용: 미드볼 가운데 우레탄이거나, 펄이 아니면서 Diff가 낮고 대칭인 공. Diff가 거의 없는 스페어용 우레탄은 뺀다
+const isControl = (b) => b.hasSpec && b.tier === "미드" && (b.cover === "우레탄" ? b.diff >= 0.012 && b.diff <= 0.05 : ["솔리드", "하이브리드"].includes(b.cover) && b.diff <= 0.04 && !(b.mb >= 0.008) && b.coreType !== "비대칭");
 const COVER_MOVE = { 솔리드: "일찍 잡혀서 부드럽게 꺾여요", 하이브리드: "솔리드와 펄의 중간이에요", 펄: "멀리 미끄러졌다가 핀 앞에서 꺾여요", 우레탄: "조금씩 완만하게 휘어서 다루기 쉬워요" };
 
 const PICK_STEP = [["same", "비슷한 공"], ["more", "더 센 공"], ["less", "더 약한 공"], ["control", "컨트롤용"]];
@@ -1130,8 +1130,8 @@ function pickFromBall() {
   if (!base) return '<p class="note">기준으로 삼을 공을 위에서 찾아 고르세요. My Bag에 담아 두면 여기에 바로 떠요.</p>';
   const pool = state.balls.filter((b) => b.status === "판매 중" && b.hasSpec && b.id !== base.id && !state.bag.has(b.id) && (b.cover === "폴리에스터") === (base.cover === "폴리에스터"));
   const list = distinct(base, step === "same" ? similarTo(base, pool) : step === "control" ? controlFor(base, pool) : stepFrom(base, pool, step === "more" ? 1 : -1), 5);
-  const title = step === "same" ? `${esc(base.name)}${josa(base.ko || base.name, "과", "와")} 비슷한 공` : step === "control" ? `${esc(base.name)}${josa(base.ko || base.name, "과", "와")} 같이 쓸 컨트롤용 공` : `${esc(base.name)}보다 ${step === "more" ? "센" : "약한"} 공`;
-  const note = step === "same" ? "스펙이 가까운 순서예요." : step === "control" ? "내 공보다 약하면서 완만하게 휘는 공이에요. 숫자는 내 공과의 HOOK 차이예요." : `HOOK이 한 단계쯤 ${step === "more" ? "높고" : "낮고"} 나머지 스펙은 비슷한 공이에요. 숫자는 내 공과의 HOOK 차이예요.`;
+  const title = step === "same" ? `${esc(base.name)}${josa(base.ko || base.name, "과", "와")} 비슷한 공` : step === "control" ? `${esc(base.name)}${josa(base.ko || base.name, "과", "와")} 같이 쓸 컨트롤용 미드볼` : `${esc(base.name)}보다 ${step === "more" ? "센" : "약한"} 공`;
+  const note = step === "same" ? "스펙이 가까운 순서예요." : step === "control" ? "내 공보다 약하면서 완만하게 휘는 미드볼이에요. 숫자는 내 공과의 HOOK 차이예요." : `HOOK이 한 단계쯤 ${step === "more" ? "높고" : "낮고"} 나머지 스펙은 비슷한 공이에요. 숫자는 내 공과의 HOOK 차이예요.`;
   return section(title, grid(list, base, step !== "same") || '<p class="note">지금 파는 공 중에는 맞는 공이 없어요.</p>', note) + '<p class="note">지금 파는 공만 나와요. ' + HOOK_SHORT + '</p>';
 }
 
@@ -1181,7 +1181,7 @@ function pickResults() {
     `HOOK ${top.hook.toFixed(1)}. 고르신 조건에 맞는 점수 ${target.toFixed(1)}${Math.abs(gap) < 0.25 ? `${josa(target.toFixed(1), "과", "와")} 거의 같아요.` : `보다 조금 ${gap > 0 ? "강해요" : "약해요"}.`}`,
     `${top.cover}: ${COVER_MOVE[top.cover] ?? "외피 종류가 따로 정해지지 않은 공이에요"}.`,
     ...(plan.balance > 1.2 ? ["구속에 비해 회전이 많으셔서 한 단계 약한 쪽으로 골랐어요."] : plan.balance < 0.85 ? ["회전에 비해 구속이 빠르셔서 한 단계 강한 쪽으로 골랐어요."] : []),
-    ...(want.use === "first" ? ["처음 쓰기 쉽게 덜 꺾이고 완만하게 휘는 공을 먼저 골랐어요."] : want.use === "dry" ? ["오일이 줄어도 너무 일찍 꺾이지 않게 약한 공으로 골랐어요."] : want.use === "control" ? ["확 꺾이지 않고 완만하게 휘어서, 보낼 곳을 맞추기 쉬운 공이에요. 대신 스트라이크 힘은 센 공보다 약해요."] : []),
+    ...(want.use === "first" ? ["처음 쓰기 쉽게 덜 꺾이고 완만하게 휘는 공을 먼저 골랐어요."] : want.use === "dry" ? ["오일이 줄어도 너무 일찍 꺾이지 않게 약한 공으로 골랐어요."] : want.use === "control" ? ["확 꺾이지 않고 완만하게 휘어서, 보낼 곳을 맞추기 쉬운 미드볼이에요. 대신 스트라이크 힘은 센 공보다 약해요."] : []),
   ];
   const skipped = pool.length - fresh.length;
   return `<section class="pick-top"><h2>제일 먼저 볼 공</h2>${grid([top], spare ? null : { fits })}<ul>${why.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
@@ -1360,7 +1360,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z66");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z67");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
