@@ -1,8 +1,8 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z49";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z50";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
-const HOOK_NOTE = "HOOK은 공이 휘는 세기를 1~10점으로 매긴 거예요. 회사가 발표한 값이 아니라 외피, 표면, RG, 디퍼렌셜로 Ballog가 임의로 만든 점수라 정확하지 않아요. 같은 솔리드라도 커버스톡 제품마다 다른 차이는 못 나눠요.";
+const HOOK_NOTE = "HOOK은 공이 휘는 세기를 1~10점으로 매긴 거예요. 회사가 발표한 값이 아니라 외피, 표면, RG, Diff로 Ballog가 임의로 만든 점수라 정확하지 않아요. 같은 솔리드라도 커버스톡 제품마다 다른 차이는 못 나눠요.";
 const BAG_KEY = "bowling-bag";
 const LANE_KEY = "bowling-lane";
 const PROFILE_KEY = "bowling-profile";
@@ -72,7 +72,7 @@ function laneLevel(lane) {
 function hookParts(b) {
   const parts = [
     [`외피 ${b.cover || "미확인"}`, COVER_BASE[b.cover] ?? 5.5],
-    [`디퍼렌셜 ${b.diff.toFixed(3)}`, (b.diff - 0.04) * 45],
+    [`Diff ${b.diff.toFixed(3)}`, (b.diff - 0.04) * 45],
     [`RG ${b.rg.toFixed(3)}`, (2.52 - b.rg) * 15],
     ...((b.mb ?? 0) >= 0.012 ? [[`매스바이어스 ${b.mb.toFixed(3)}`, 0.1]] : []),
     ...(b.rough !== null ? [["표면 마감", (b.rough - 0.4) * 2.4]] : []),
@@ -150,7 +150,7 @@ function similarity(a, b) {
 }
 
 function reason(base, other) {
-  const parts = [`RG ${signed(other.rg - base.rg, 3)}`, `디퍼렌셜 ${signed(other.diff - base.diff, 3)}`];
+  const parts = [`RG ${signed(other.rg - base.rg, 3)}`, `Diff ${signed(other.diff - base.diff, 3)}`];
   parts.push(other.cover === base.cover ? `같은 ${other.cover}` : `외피 ${other.cover}`);
   return parts.join(", ");
 }
@@ -260,17 +260,17 @@ const MEMO_WORDS = [
   [/^USBC 승인일은 USBC 검색 API 값.*/, ""],
   [/^출시일·스펙 자료 없음 \(USBC 승인 목록에만 있음\)/, "USBC 승인 목록에만 나오는 공이라 출시일과 스펙을 아직 몰라요."],
   [/^외피는 공 이름으로 추정/, "외피는 공 이름을 보고 짐작했어요."],
-  [/^RG·디퍼렌셜 자료 없음\(스페어·폴리에스터\)/, "스페어용 플라스틱 공이라 RG와 디퍼렌셜 자료가 없어요."],
+  [/^RG·디퍼렌셜 자료 없음\(스페어·폴리에스터\)/, "스페어용 플라스틱 공이라 RG와 Diff 자료가 없어요."],
   [/^로드필드 쇼핑몰 상품 자료, 품절 상품\. 출시일은 적혀 있지 않음\.?/, "로드필드 쇼핑몰에 나왔던 공이에요. 지금은 품절이고 출시일은 안 적혀 있어요."],
   [/제조사 표시가 없어 판매처인 로드필드로 적음\.?/, "제조사가 안 적혀 있어서 파는 곳인 로드필드로 적었어요."],
-  [/디퍼렌셜 ([\d.]+)[은는] 상품 사진 표기 그대로이며 USBC 기준\(([\d.]+)\)을 넘음\.?/, "디퍼렌셜은 상품 사진에 적힌 값($1)인데 USBC 기준($2)보다 높아요."],
+  [/디퍼렌셜 ([\d.]+)[은는] 상품 사진 표기 그대로이며 USBC 기준\(([\d.]+)\)을 넘음\.?/, "Diff는 상품 사진에 적힌 값($1)인데 USBC 기준($2)보다 높아요."],
   [/^(?:(Brunswick|Storm) )?일본 총판\([^)]*\) 자료, 15파운드\. 출시 월만 공개\(1일로 적음\)/, (_, maker) => `${maker ? `${maker} ` : ""}일본 총판 자료예요. 출시일은 몇 월인지만 나와 있어요.`],
   [/^(출시일 미확인\. )?색상 변형: 스펙은 "([^"]+)" 기준(?: \(USBC 승인 목록\))?/, (_, unknown, name) => `${name}${josa(name.replace(/\)$/, ""), "과", "와")} 색만 다른 공이라 스펙을 똑같이 적었어요.${unknown ? " 출시일은 아직 몰라요." : ""}`],
   [/^스펙은 로드필드 상품 사진 기준\(15파운드\)\.?/, "스펙은 로드필드 상품 사진에 적힌 15파운드 값이에요."],
   [/^13파운드 이하 전용/, "13파운드 이하로만 나와요."],
   [/^(?:(Brunswick|Storm) )?일본 총판\([^)]*\) 자료, 15파운드\. 페이지 공개 월 기준\(1일로 적음\)\.?( 일본 판매 색상)?/, (_, maker, japan) => `${maker ? `${maker} ` : ""}일본 총판 자료예요.${japan ? " 일본에서 파는 색이에요." : ""} 출시일은 몇 월인지만 나와 있어요.`],
   [/^출시일 미확인 \(USBC 승인일 기준 2020년 이후\)/, "출시일은 아직 몰라요. USBC 승인은 2020년 이후에 받았어요."],
-  [/^국내 판매 공\(스톰 국내 수입사 진승 스토어, [^)]*\)\. 커버·코어·마감은 진승 제품 페이지\. RG·디퍼렌셜은 같은 계열 "([^"]+)" 값\..*/, "진승 스토어에서 파는 공이에요. RG와 디퍼렌셜은 같은 계열인 $1 값을 적었고, 출시일은 정확하지 않을 수 있어요."],
+  [/^국내 판매 공\(스톰 국내 수입사 진승 스토어, [^)]*\)\. 커버·코어·마감은 진승 제품 페이지\. RG·디퍼렌셜은 같은 계열 "([^"]+)" 값\..*/, "진승 스토어에서 파는 공이에요. RG와 Diff는 같은 계열인 $1 값을 적었고, 출시일은 정확하지 않을 수 있어요."],
   [/^국내 출시 공\(브런스윅 코리아, 수입사 라운드에이치\)\..*/, "브런스윅 코리아가 한국에 내놓은 공이에요. 출시일과 스펙은 수입사 공지에 적힌 15파운드 값이에요."],
   [/^해외 한정/, "해외에서만 파는 공이에요."],
   [/^(\d{4})년 (\d+)월 출시 예정.*/, "미국에서는 $1년 $2월에 나와요. 한국에는 먼저 들어왔을 수도 있어요."],
@@ -279,7 +279,7 @@ const MEMO_WORDS = [
 ];
 const memoText = (memo) => memo.split(" / ").map((part) => MEMO_WORDS.reduce((text, [from, to]) => text.replace(from, to), part)).filter(Boolean).join(" ");
 
-const specLine = (b) => [b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : "스펙 자료 없음"].filter(Boolean).join(", ");
+const specLine = (b) => [b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `Diff ${b.diff.toFixed(3)}` : "스펙 자료 없음"].filter(Boolean).join(", ");
 
 const hasProfile = () => Number(state.profile.speed) > 0 && Number(state.profile.rpm) > 0;
 const profileNote = () => (hasProfile() ? "적어 뒀어요. 오일 패턴 화면이 이 값으로 시작해요. 그 화면에서 바꿔 볼 수도 있어요." : "둘 다 적어 두면 오일 패턴 화면이 이 값으로 시작해요.");
@@ -291,7 +291,7 @@ function filterChips() {
   const fromSelect = (sel, all) => [...$(sel).options].map((o) => pick(sel, o.value, o.value ? o.textContent : all, $(sel).value === o.value)).join("");
   const check = (id, label) => `<button type="button" class="chip" data-check="${id}" aria-pressed="${$(id).checked}">${label}</button>`;
   return group("나온 순서", pick("#f-sort", "", "최신순", sort === "" ) + pick("#f-sort", "old", "오래된순", sort === "old"))
-    + group("RG, 디퍼렌셜 순", [["rg-asc", "RG 낮은 순"], ["rg-desc", "RG 높은 순"], ["diff-asc", "디퍼렌셜 낮은 순"], ["diff-desc", "디퍼렌셜 높은 순"]].map(([v, l]) => pick("#f-sort", v, l, sort === v)).join(""), "pairs")
+    + group("RG, Diff 순", [["rg-asc", "RG 낮은 순"], ["rg-desc", "RG 높은 순"], ["diff-asc", "Diff 낮은 순"], ["diff-desc", "Diff 높은 순"]].map(([v, l]) => pick("#f-sort", v, l, sort === v)).join(""), "pairs")
     + group("등급", fromSelect("#f-power", "전체"))
     + group("외피", fromSelect("#f-cover", "전체"))
     + (state.tab === "bag" ? "" : group("조건", check("#f-sale", "판매 중만") + check("#f-spec", "스펙 있는 공만") + check("#f-recent", "2020년 이후")));
@@ -378,7 +378,7 @@ function renderList() {
       ${thumb(b, "lg")}
       <strong>${esc(b.name)}</strong>
       <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${(state.tab !== "bag" || state.shared) && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
-      <span class="spec">${[b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : "", b.hook !== null ? `HOOK ${b.hook.toFixed(1)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
+      <span class="spec">${[b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `Diff ${b.diff.toFixed(3)}` : "", b.hook !== null ? `HOOK ${b.hook.toFixed(1)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
       ${saleText(b) ? `<em class="sale${b.status === "출시 예정" ? " soon" : ""}">${saleText(b)}</em>` : ""}
     </a></li>`).join("");
   $("#feeds").hidden = state.tab === "bag";
@@ -416,7 +416,7 @@ function traits(b) {
   if (lane) out.push(["외피", `${b.cover}. ${lane}`]);
   if (b.hasSpec) {
     out.push(["RG", `${b.rg.toFixed(3)}. ${b.rg < 2.5 ? "낮은 편이라 일찍 구르기 시작해요" : b.rg <= 2.55 ? "중간 정도예요" : "높은 편이라 길게 가다가 늦게 굴러요"}`]);
-    out.push(["디퍼렌셜", `${b.diff.toFixed(3)}. ${b.diff < 0.035 ? "낮아서 완만하게 휘고 다루기 쉬워요" : b.diff <= 0.05 ? "중간 정도예요" : "높아서 크게 꺾여요"}`]);
+    out.push(["Diff", `${b.diff.toFixed(3)}. ${b.diff < 0.035 ? "낮아서 완만하게 휘고 다루기 쉬워요" : b.diff <= 0.05 ? "중간 정도예요" : "높아서 크게 꺾여요"}`]);
   }
   if (b.coreType === "비대칭") out.push(["코어", `비대칭${b.mb !== null ? ` (매스바이어스 ${b.mb.toFixed(3)})` : ""}. 꺾일 때 확 꺾이는 편이에요`]);
   else if (b.coreType === "대칭") out.push(["코어", "대칭. 고르게 휘어서 다루기 쉬워요"]);
@@ -476,7 +476,7 @@ function renderDetail() {
   state.seen = [b.id, ...state.seen.filter((id) => id !== b.id)].slice(0, SEEN_MAX);
   localStorage.setItem(SEEN_KEY, JSON.stringify(state.seen));
   const inBag = state.bag.has(b.id);
-  const facts = [["커버스톡", b.coverstock], ["출고 마감", b.finish], ["코어", b.core], ["출시일", b.released && b.kr ? `${b.released} (한국)` : b.released], ["USBC 승인일", b.usbc], ["등급", b.tier ? `${b.tier}${b.tierGuess ? " (HOOK 점수로 추정)" : ""}` : ""]].filter(([, v]) => v);
+  const facts = [["커버스톡", b.coverstock], ["출고 마감", b.finish], ["코어", b.core], ["출시일", b.released && b.kr ? `${b.released} (한국)` : b.released], ["USBC 승인일", b.usbc], ["등급", b.tier ? `${b.tier}${b.tierGuess ? " (HOOK 점수로 추정)" : b.series ? " (같은 시리즈 기준)" : ""}` : ""]].filter(([, v]) => v);
   let body = "";
   if (b.hasSpec) {
     const candidates = pool(b);
@@ -490,7 +490,7 @@ function renderDetail() {
     body += fold("less", section("조금 덜 꺾이는 공", grid(shifted(-1), b, true), "스펙은 비슷한데 한 단계쯤 덜 꺾이는 공이에요."));
     body += fold("more", section("조금 더 꺾이는 공", grid(shifted(1), b, true), "스펙은 비슷한데 한 단계쯤 더 꺾이는 공이에요."));
   } else {
-    body += `<section><h2>비슷한 공</h2><p class="note">이 공은 RG와 디퍼렌셜 자료가 없어 비슷한 공을 계산할 수 없어요.</p></section>`;
+    body += `<section><h2>비슷한 공</h2><p class="note">이 공은 RG와 Diff 자료가 없어 비슷한 공을 계산할 수 없어요.</p></section>`;
   }
   const brandBalls = state.balls.filter((o) => o.brand === b.brand && o.id !== b.id);
   const line = brandBalls.filter((o) => (o.line === b.line || o.name.toLowerCase().startsWith(b.line + " ")) && b.line.length > 2).slice(0, 8);
@@ -511,7 +511,7 @@ function renderDetail() {
           <li><b>외피</b><strong>${esc(b.cover || "미확인")}</strong><span>${esc([b.coverstock, b.finish].filter(Boolean).join(", "))}</span></li>
           <li><b>코어</b><strong>${esc(b.core || (b.coreType && b.coreType !== "제조사 미표기" ? b.coreType : "이름 미확인"))}</strong><span>${esc(b.core && b.coreType && b.coreType !== "제조사 미표기" ? b.coreType : "")}</span>${b.coreImg ? `<img class="core-img" src="${esc(b.coreImg)}" alt="${esc(b.core)} 코어 모양" loading="lazy" referrerpolicy="no-referrer">` : `<a class="core-link" href="https://www.google.com/search?udm=2&q=${encodeURIComponent(`${b.brand} ${b.name} core`)}" target="_blank" rel="noopener">코어 그림이 아직 없어요. 구글에서 보기</a>`}</li>
         </ol>
-        ${b.hasSpec ? `<dl class="specs">${[["RG", b.rg.toFixed(3)], ["디퍼렌셜", b.diff.toFixed(3)], ["매스바이어스", b.mb !== null ? b.mb.toFixed(3) : ""]].filter(([, v]) => v).map(([k, v]) => `<div><dd>${v}</dd><dt>${k}</dt></div>`).join("")}</dl>` : ""}
+        ${b.hasSpec ? `<dl class="specs">${[["RG", b.rg.toFixed(3)], ["Diff", b.diff.toFixed(3)], ["매스바이어스", b.mb !== null ? b.mb.toFixed(3) : ""]].filter(([, v]) => v).map(([k, v]) => `<div><dd>${v}</dd><dt>${k}</dt></div>`).join("")}</dl>` : ""}
         <div class="actions">
           <button type="button" class="primary" id="bag-toggle" aria-pressed="${inBag}">${inBag ? "My Bag에서 빼기" : "My Bag에 담기"}</button>
           <button type="button" class="ghost" id="wish-toggle" aria-pressed="${state.wish.has(b.id)}">${state.wish.has(b.id) ? "찜 빼기" : "찜하기"}</button>
@@ -531,10 +531,10 @@ function renderDetail() {
     ${body}
     ${fold("surface", surfaceGuide(b))}
     ${fold("facts", `<section><h2>스펙</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
-      <p class="note">RG와 디퍼렌셜은 15파운드 기준이에요. 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.</p></section>`)}
+      <p class="note">RG와 Diff는 15파운드 기준이에요. 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.</p></section>`)}
     <section class="method"><h2>어떻게 계산했나요</h2>
       ${b.hook === null ? "" : `<h3>이 공의 HOOK 점수</h3><p class="note">회사가 권장 레인을 밝힌 공 ${LANE_CHECKED}개로 맞춰 보니 0.72만큼 맞았어요(1이면 똑같은 것). 대체로 맞지만 다르게 나오는 공도 있어서, 그 공들은 회사 말을 절반 반영했어요.</p>${sumTable(hookParts(b), "HOOK 점수", b.hook)}<h3>비슷한 공</h3>`}
-      <p>두 공의 RG 차이(0.03을 한 단위로), 디퍼렌셜 차이(0.008), 매스바이어스 차이(0.008), 외피 종류, 코어의 대칭 여부, 표면 마감의 거칠기를 모두 합쳐서 얼마나 다른지 계산해요. 다른 점이 없으면 100%이고, 많이 다를수록 낮아져요. 사람이 고른 게 아니라 모든 공을 같은 공식으로 계산했어요.</p>
+      <p>두 공의 RG 차이(0.03을 한 단위로), Diff 차이(0.008), 매스바이어스 차이(0.008), 외피 종류, 코어의 대칭 여부, 표면 마감의 거칠기를 모두 합쳐서 얼마나 다른지 계산해요. 다른 점이 없으면 100%이고, 많이 다를수록 낮아져요. 사람이 고른 게 아니라 모든 공을 같은 공식으로 계산했어요.</p>
       <p>자료는 볼링공 도감(${esc(state.exported)} 기준, ${state.balls.length.toLocaleString("ko-KR")}개)에서 가져왔어요. 스펙이 없는 공은 계산에서 빠져요.</p></section>`;
   addJumps(el);
   if (state.shownId !== b.id) window.scrollTo(0, 0);
@@ -828,7 +828,7 @@ const bagBalls = () => [...state.bag].map((id) => state.byId.get(id)).filter((b)
 const BRAND_KO = { Storm: "스톰", "Roto Grip": "로토그립", "900 Global": "900글로벌 구백글로벌", Brunswick: "브런스윅 브런즈윅", Hammer: "해머 햄머", Ebonite: "에보나이트", Track: "트랙", "Columbia 300": "콜롬비아 컬럼비아", Radical: "래디컬 레디컬", DV8: "디비에잇", Motiv: "모티브", Swag: "스웩 스웨그", "Lord Field": "로드필드", "Lane Masters": "레인마스터", Legends: "레전드" };
 // 소리가 같은 표기를 하나로 모은다: 컨샙과 컨셉(ㅐ, ㅔ), 콘셉트와 컨셉
 const sameSound = (s) => s.normalize("NFD").replaceAll("\u1162", "\u1166").replaceAll("\u1164", "\u1168").normalize("NFC").replaceAll("콘", "컨").replaceAll("컨셉트", "컨셉").replace(/젝칼|제칼/g, "자칼").replaceAll("인펄스", "임펄스");
-const compact = (s) => sameSound(s.toLowerCase().replaceAll("!q", "iq").replace(/[^a-z0-9가-힣]/g, ""));
+const compact = (s) => sameSound(s.toLowerCase().replaceAll("!q", "iq").replace(/(^|\s)q(?=\s|$)/g, "$1iq").replace(/[^a-z0-9가-힣]/g, "").replaceAll("아이큐", "iq").replaceAll("쓰리디", "3d").replaceAll("옵셋", "오프셋"));
 
 // 한글은 자모로 풀어서 두 글자씩 묶는다. '머시'와 '머씨'처럼 한 획 다른 이름도 가깝게 잡힌다.
 function pairs(s) {
@@ -1206,7 +1206,7 @@ function laneResults() {
   const lane = plan.length <= 36 ? "짧은 패턴이라 공이 일찍 꺾여요. 약한 공이 맞아요."
     : plan.length >= 42 ? "긴 패턴이라 공이 늦게 꺾여요. 오일에서 일찍 구르는 강한 공이 맞아요."
     : "중간 길이 패턴이에요.";
-  const flat = plan.control === 1 ? " 오일 비율이 낮은 스포츠 패턴이라 완만하게 휘는 공을 먼저 골랐어요." : plan.control === 0.5 ? " 오일 비율이 중간이라 디퍼렌셜이 아주 높은 공은 조금 뒤로 미뤘어요." : "";
+  const flat = plan.control === 1 ? " 오일 비율이 낮은 스포츠 패턴이라 완만하게 휘는 공을 먼저 골랐어요." : plan.control === 0.5 ? " 오일 비율이 중간이라 Diff가 아주 높은 공은 조금 뒤로 미뤘어요." : "";
   const ball = findBall(state.lane.ball);
   const unknown = !ball && state.lane.ball.trim() !== "";
   const line = tuneLine(lineToUse(plan, ball), plan, ball);
@@ -1217,7 +1217,7 @@ function laneResults() {
     <div class="lane-view">${laneDiagram(plan, line)}<div class="lane-side">
     <h2>${ball ? esc(ball.name) + "로 칠 때" : "이 패턴의 기본 라인"}</h2>
     ${ball ? "" : `<p class="note">이 레인에 맞는 세기의 공으로 친다고 보고 계산한 라인이에요. 회전수가 많거나 구속이 느리면 공이 더 꺾여서 안쪽으로, 반대면 바깥쪽으로 옮겨요.</p>`}
-    ${fit ? `<p class="verdict">${fit}</p><p class="note">이 공의 HOOK 점수는 ${ball.hook.toFixed(1)}, 이 레인에 맞는 점수는 ${plan.target.toFixed(1)}이에요. 라인은 이 공의 외피, 표면, RG, 디퍼렌셜을 넣고 계산했어요.</p>` : `<p class="note">${unknown ? `"${esc(state.lane.ball)}"라는 공을 못 찾았어요. 이름을 다시 확인해 주세요. 지금은 기본 라인이에요.` : "위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요."}</p>`}
+    ${fit ? `<p class="verdict">${fit}</p><p class="note">이 공의 HOOK 점수는 ${ball.hook.toFixed(1)}, 이 레인에 맞는 점수는 ${plan.target.toFixed(1)}이에요. 라인은 이 공의 외피, 표면, RG, Diff를 넣고 계산했어요.</p>` : `<p class="note">${unknown ? `"${esc(state.lane.ball)}"라는 공을 못 찾았어요. 이름을 다시 확인해 주세요. 지금은 기본 라인이에요.` : "위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요."}</p>`}
     <p class="note">${isLeft() ? "왼손" : "오른손"} 기준이에요. 보드는 ${handSide()} 거터부터 세요. ${line.saved ? "직접 저장한 라인이에요." : "계산한 라인이니 두세 번 쳐 보고 조금씩 옮기세요."}</p>
     <div class="meter" role="img" aria-label="맞는 HOOK 점수 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
     <dl class="traits">
@@ -1293,7 +1293,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z49");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z50");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1626,7 +1626,7 @@ function renderCompare(ids) {
   const num = (v, digits) => (v === null || v === undefined ? "" : v.toFixed(digits));
   const rows = !b ? "" : [
     ["HOOK (임의로 만든 점수)", num(a.hook, 1), num(b.hook, 1)], ["외피", a.cover, b.cover], ["커버스톡", a.coverstock, b.coverstock], ["출고 마감", a.finish, b.finish],
-    ["코어", a.core, b.core], ["코어 형태", a.coreType, b.coreType], ["RG", num(a.rg, 3), num(b.rg, 3)], ["디퍼렌셜", num(a.diff, 3), num(b.diff, 3)],
+    ["코어", a.core, b.core], ["코어 형태", a.coreType, b.coreType], ["RG", num(a.rg, 3), num(b.rg, 3)], ["Diff", num(a.diff, 3), num(b.diff, 3)],
     ["매스바이어스", num(a.mb, 3), num(b.mb, 3)], ["판매 상태", a.status, b.status],
   ].filter(([, x, y]) => x || y).map(([k, x, y]) => `<tr${x !== y ? ' class="diff"' : ""}><th scope="row">${k}</th><td>${esc(x || "자료 없음")}</td><td>${esc(y || "자료 없음")}</td></tr>`).join("");
   let verdict = "";
@@ -1636,15 +1636,15 @@ function renderCompare(ids) {
     const hook = Math.abs(gap) < 0.4 ? "꺾이는 정도는 거의 같아요." : `${esc(gap > 0 ? b.name : a.name)}가 ${Math.abs(gap) >= 1.5 ? "꽤 많이" : "조금"} 더 꺾여요(차이 ${Math.abs(gap).toFixed(1)}).`;
     const roll = Math.abs(a.rg - b.rg) < 0.015 ? "구르기 시작하는 시점도 비슷해요." : `${esc(a.rg < b.rg ? a.name : b.name)}가 RG가 낮아서 더 일찍 구르기 시작해요.`;
     const role = score >= 80 ? "둘은 쓰임새가 거의 같아요. 둘 다 살 필요는 없어 보여요." : score >= 40 ? "비슷하지만 조금 달라요." : "꽤 다른 공이라 상황에 따라 나눠 쓰기 좋아요.";
-    verdict = `<p class="verdict">${role}</p><p class="note">${hook} ${roll} 스펙이 비슷한 정도는 100점 만점에 ${score}점이에요.</p>`;
+    verdict = `<p class="verdict">${role}</p><p class="note">${hook} ${roll}${score >= 40 ? ` 스펙은 ${score}%쯤 비슷해요.` : ""}</p>`;
   }
   el.innerHTML = `
     <a class="back" href="#b=${a.id}">${esc(a.name)}로 돌아가기</a>
     <header class="lane-head"><h1>공 비교</h1></header>
     <div class="vs-pick"><label for="vs-pick">비교할 공</label><input id="vs-pick" type="search" value="${b ? esc(b.label) : ""}" placeholder="공 이름으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false">
       <div class="suggest" id="vs-suggest">${b ? "" : suggestions("", "vs", a.id)}</div>
-      <small>${!b && bagBalls().some((o) => o.id !== a.id) ? "My Bag의 공을 먼저 보여 드려요. " : ""}후보를 누르면 바로 비교해요. RG와 디퍼렌셜 자료가 있는 공만 나와요.</small></div>
-    ${b ? `${verdict}<div class="vs-wrap"><table class="vs"><thead><tr><td></td>${head(a)}${head(b)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">서로 다른 칸은 밝게 표시했어요. RG와 디퍼렌셜은 15파운드 기준이에요.</p>` : ""}`;
+      <small>${!b && bagBalls().some((o) => o.id !== a.id) ? "My Bag의 공을 먼저 보여 드려요. " : ""}후보를 누르면 바로 비교해요. RG와 Diff 자료가 있는 공만 나와요.</small></div>
+    ${b ? `${verdict}<div class="vs-wrap"><table class="vs"><thead><tr><td></td>${head(a)}${head(b)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">서로 다른 칸은 밝게 표시했어요. RG와 Diff는 15파운드 기준이에요.</p>` : ""}`;
 }
 
 function currentId() {
