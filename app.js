@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z46";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z47";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -306,7 +306,7 @@ const seg = (name, now, options, label) => `<div class="hand" role="group" aria-
 // 영상에서 센 바퀴 수와 걸린 시간으로 회전수를 구한다. 느린 영상이면 그만큼 시간을 줄인다
 const rpmFrom = (turns, seconds, slow) => (turns > 0 && seconds > 0 ? Math.round(turns / (seconds / slow) * 60 / 10) * 10 : 0);
 const rpmMeter = () => `<details class="rpm-meter" data-keep="rpm"${state.open.rpm ? " open" : ""}><summary>회전수를 모르면 영상으로 재 보세요</summary>
-      <ol><li>공 놓는 모습을 뒤에서 폰으로 찍어요. 느린 영상(슬로모션)이면 세기 쉬워요.</li><li>공을 놓은 뒤 구멍이나 로고가 같은 자리로 돌아오면 한 바퀴예요. 두세 바퀴쯤 세세요.</li><li>단색 공이라 안 보이면 엄지 구멍 옆에 흰 테이프를 한 조각 붙이세요. 대회 전에는 꼭 떼세요.</li><li>그동안 걸린 시간을 영상 시간 표시로 보고 적어요.</li></ol>
+      <ol><li>공 놓는 모습을 뒤에서 폰으로 찍어요. 느린 영상(슬로모션)이면 세기 쉬워요.</li><li>공을 놓은 뒤 구멍이나 로고가 같은 자리로 돌아오면 한 바퀴예요. 두세 바퀴쯤 세세요.</li><li>단색 공이라 안 보이면 엄지 구멍 옆에 흰 테이프를 한 조각 붙이세요. 덤리스는 손가락 구멍 위쪽에 붙이세요. 손바닥이 닿는 곳과 오일 줄이 생기는 곳은 피하고, 대회 전에는 꼭 떼세요.</li><li>그동안 걸린 시간을 영상 시간 표시로 보고 적어요.</li></ol>
       <div class="profile"><label>바퀴 수<input id="rm-turns" type="number" inputmode="decimal" min="0.5" max="20" step="0.5" placeholder="예: 3"></label><label>걸린 시간 (초)<input id="rm-seconds" type="number" inputmode="decimal" min="0.1" max="30" step="0.1" placeholder="예: 0.5"></label></div>
       <label class="rm-slow">영상 빠르기<select id="rm-slow"><option value="1">보통 영상</option><option value="4">4배 느린 영상 (120fps)</option><option value="8">8배 느린 영상 (240fps)</option></select></label>
       <p class="note" id="rm-out" aria-live="polite">바퀴 수와 시간을 적으면 회전수가 나와요.</p><button type="button" class="primary" id="rm-use" hidden>이 회전수로 쓰기</button></details>`;
@@ -1291,7 +1291,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z46");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z47");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
