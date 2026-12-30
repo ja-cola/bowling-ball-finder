@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z52";
+import { bestLine, frictionMap, rollBall as rollOnLane } from "./physics.js?v=20261231z53";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -291,7 +291,7 @@ function filterChips() {
   const fromSelect = (sel, all) => [...$(sel).options].map((o) => pick(sel, o.value, o.value ? o.textContent : all, $(sel).value === o.value)).join("");
   const check = (id, label) => `<button type="button" class="chip" data-check="${id}" aria-pressed="${$(id).checked}">${label}</button>`;
   return group("나온 순서", pick("#f-sort", "", "최신순", sort === "" ) + pick("#f-sort", "old", "오래된순", sort === "old"))
-    + group("RG, Diff 순", [["rg-asc", "RG 낮은 순"], ["rg-desc", "RG 높은 순"], ["diff-asc", "Diff 낮은 순"], ["diff-desc", "Diff 높은 순"]].map(([v, l]) => pick("#f-sort", v, l, sort === v)).join(""), "pairs")
+    + group("RG, Diff, 훅성 순", [["rg-asc", "RG 낮은 순"], ["rg-desc", "RG 높은 순"], ["diff-asc", "Diff 낮은 순"], ["diff-desc", "Diff 높은 순"], ["hook-asc", "훅성 낮은 순"], ["hook-desc", "훅성 높은 순"]].map(([v, l]) => pick("#f-sort", v, l, sort === v)).join(""), "pairs")
     + group("등급", fromSelect("#f-power", "전체"))
     + group("외피", fromSelect("#f-cover", "전체"))
     + (state.tab === "bag" ? "" : group("조건", check("#f-sale", "판매 중만") + check("#f-spec", "스펙 있는 공만") + check("#f-recent", "2020년 이후")));
@@ -1310,7 +1310,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z52");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z53");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
