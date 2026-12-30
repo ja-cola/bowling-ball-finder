@@ -471,23 +471,66 @@ function suggestions(text, attr = "ball", skipId = "") {
   return list.map((b) => `<button type="button" data-${attr}="${esc(attr === "ball" ? b.label : b.id)}">${thumb(b)}<span><strong>${esc(b.name)}</strong><small>${esc([b.ko, b.brand, b.year].filter(Boolean).join(", "))}</small></span></button>`).join("");
 }
 
-function lineFor(plan, ball) {
-  const half = (n) => Math.round(n * 2) / 2;
-  const breakBoard = clamp(plan.board, 3, 18);
-  const delta = ball ? ball.hook - plan.target : -plan.bowlerNeed;
-  const arrow = half(breakBoard + 5 + 5 * Math.tanh(delta / 2.5));
-  const lay = half(arrow + ((arrow - breakBoard) * 15) / (plan.length - 15));
-  return { breakBoard, arrow, lay, stand: Math.min(half(lay + 7), 39), delta };
+// 오른쪽부터 센 보드마다 전진과 후진에 뿌린 양의 합. 0번은 비워 둔다.
+function boardTotals(rows) {
+  const totals = new Array(40).fill(0);
+  for (const [l, r, amount] of rows) for (let n = r; n <= 40 - l; n++) totals[n] += amount;
+  return totals;
 }
 
-function oilCells(rows) {
-  const W = 4, H = 6, top = 22;
-  const steps = 120;
-  const grid = Array.from({ length: 39 }, () => new Array(steps).fill(0));
+const meanOf = (list, from, to) => {
+  const part = list.slice(Math.max(0, from), to + 1);
+  return part.reduce((s, x) => s + x, 0) / part.length;
+};
+
+function lineFor(plan, ball) {
+  const half = (n) => Math.round(n * 2) / 2;
+  const delta = ball ? ball.hook - plan.target : -plan.bowlerNeed;
+  const { rows, known } = oilRows();
+  let breakBoard = clamp(plan.board, 3, 18);
+  const totals = known ? boardTotals(rows) : null;
+  const middle = known ? meanOf(totals, 18, 22) : 0;
+  let wall = null;
+  if (known) {
+    // 바깥이 얇은 패턴일수록 31의 법칙보다 오일이 확 줄어드는 경계 가까이에서 꺾인다
+    wall = 20;
+    while (wall > 1 && totals[wall - 1] >= middle * 0.6) wall--;
+    const steep = clamp((middle / Math.max(1, meanOf(totals, 3, 7)) - 2.5) / 7.5, 0, 1);
+    breakBoard = clamp(half(breakBoard + steep * (Math.min(breakBoard, wall) - breakBoard)), 3, 18);
+  }
+  const arrow = half(breakBoard + 5 + 5 * Math.tanh(delta / 2.5));
+  const lay = half(arrow + ((arrow - breakBoard) * 15) / (plan.length - 15));
+  return { breakBoard, arrow, lay, stand: Math.min(half(lay + 7), 39), delta, wall };
+}
+
+// 패턴표 아래쪽 막대그래프: 보드마다 전진과 후진에 뿌린 양의 합
+function oilProfile() {
+  const { pattern, known } = oilRows();
+  if (!known) return "";
+  const sum = (rows) => Array.from({ length: 39 }, (_, i) => rows.reduce((s, [l, r, n, m]) => s + (i + 1 >= l && i + 1 <= 40 - r ? n * m : 0), 0));
+  const f = sum(pattern.f), r = sum(pattern.r);
+  const top = Math.ceil(Math.max(...f.map((x, i) => x + r[i])) / 250) * 250;
+  const y = (v) => 150 - (v / top) * 140;
+  const bars = f.map((x, i) => `<rect class="fwd" x="${30 + i * 8}" y="${y(x)}" width="7" height="${150 - y(x)}"/><rect class="rev" x="${30 + i * 8}" y="${y(x + r[i])}" width="7" height="${y(x) - y(x + r[i])}"/>`).join("");
+  const lines = [0, 0.25, 0.5, 0.75, 1].map((k) => `<line x1="28" x2="342" y1="${y(top * k)}" y2="${y(top * k)}"/>${k === 0.25 || k === 0.75 ? "" : `<text x="25" y="${y(top * k) + 4}" text-anchor="end">${top * k}</text>`}`).join("");
+  const labels = [35, 30, 25, 20, 15, 10, 5].map((n) => `<text x="${33.5 + (39 - n) * 8}" y="166" text-anchor="middle">${n}</text>`).join("");
+  return `<section><h2>보드별 오일량</h2><p class="note">보드마다 기계가 뿌린 오일의 합(µL)이에요. 가운데와 바깥 차이가 클수록 치기 쉬워요.</p><figure class="oil-profile"><svg viewBox="0 0 345 172" role="img" aria-label="보드별 오일량 막대그래프">${lines}${bars}${labels}</svg><figcaption><span class="key fwd"></span>전진 <span class="key rev"></span>후진. 아래 숫자는 오른쪽부터 센 보드예요.</figcaption></figure></section>`;
+}
+
+// 보드(왼쪽부터 0~38)와 0.5피트 칸마다 기계가 뿌린 양
+const FT_STEPS = 120;
+function oilGrid(rows) {
+  const grid = Array.from({ length: 39 }, () => new Array(FT_STEPS).fill(0));
   for (const [startL, stopR, loads, from, to] of rows) {
     const lo = Math.round(Math.min(from, to) * 2), hi = Math.max(lo + 1, Math.round(Math.max(from, to) * 2));
     for (let board = startL; board <= 40 - stopR; board++) for (let s = lo; s < hi; s++) grid[board - 1][s] += loads;
   }
+  return grid;
+}
+
+function oilCells(rows) {
+  const W = 4, H = 6, top = 22, steps = FT_STEPS;
+  const grid = oilGrid(rows);
   const max = Math.max(1, ...grid.map((col) => Math.max(...col)));
   const yOf = (ft) => top + (60 - ft) * H;
   let cells = "";
@@ -563,14 +606,16 @@ function laneResults() {
     <div class="lane-view">${laneDiagram(plan, line)}<div class="lane-side">
     <h2>${ball ? esc(ball.name) + "로 칠 때" : "이 패턴의 기본 라인"}</h2>
     ${ball ? "" : `<p class="note">이 레인에 보통 맞는 강도의 공을 쓴다고 보고 잡은 라인이에요. 회전수가 많거나 구속이 느리면 공이 더 꺾여서 안쪽으로, 반대면 바깥쪽으로 옮겨요.</p>`}
-    ${fit ? `<p class="verdict">${fit}</p><p class="note">이 공의 꺾임 정도는 ${ball.hook.toFixed(1)}, 이 레인에 맞는 정도는 ${plan.target.toFixed(1)}이에요(10이 가장 많이 꺾임). 꺾이는 곳은 패턴 길이로 정해져서 공을 바꿔도 같고, 서는 곳과 겨냥할 곳이 공에 따라 달라져요.</p>` : `<p class="note">${unknown ? `"${esc(state.lane.ball)}"라는 공을 못 찾았어요. 이름을 다시 확인해 주세요. 지금은 기본 라인이에요.` : "위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요."}</p>`}
+    ${fit ? `<p class="verdict">${fit}</p><p class="note">이 공의 꺾임 정도는 ${ball.hook.toFixed(1)}, 이 레인에 맞는 정도는 ${plan.target.toFixed(1)}이에요(10이 가장 많이 꺾임). 꺾이는 곳은 패턴 길이와 오일 모양으로 정해져서 공을 바꿔도 같고, 서는 곳과 겨냥할 곳이 공에 따라 달라져요.</p>` : `<p class="note">${unknown ? `"${esc(state.lane.ball)}"라는 공을 못 찾았어요. 이름을 다시 확인해 주세요. 지금은 기본 라인이에요.` : "위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요."}</p>`}
     <dl class="specs line"><div><dd>${line.stand}</dd><dt>서는 곳(보드)</dt></div><div><dd>${line.arrow}</dd><dt>겨냥할 화살표 지점(보드)</dt></div><div><dd>${line.breakBoard}</dd><dt>꺾이는 곳(보드)</dt></div></dl>
     <p class="note">오른손 기준이에요. 보드는 오른쪽 거터부터 세고, 왼손이면 왼쪽부터 같은 번호예요. 계산으로 잡은 출발점이니 두세 번 던져 보고 옮기세요.</p>
     <div class="meter" role="img" aria-label="목표 꺾임 정도 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
     <dl class="traits">
-      <div><dt>레인</dt><dd>${lane}${flat} 공이 오일을 벗어나는 지점은 ${plan.board}번 보드 근처예요(31의 법칙).</dd></div>
+      <div><dt>레인</dt><dd>${lane}${flat} 길이로만 보면 ${plan.board}번 보드 근처에서 꺾여요(31의 법칙). 바깥 오일이 얇은 패턴은 거기서 더 바깥으로 잡았어요.</dd></div>
+      ${line.wall === null ? "" : `<div><dt>오일 경계</dt><dd>${line.wall > 3 ? `오른쪽 ${line.wall}번 보드예요. 그보다 바깥은 오일이 가운데의 60%보다 적어요.` : "뚜렷한 경계가 없어요. 바깥까지 오일이 고르게 깔려 있어요."}</dd></div>`}
       <div><dt>투구</dt><dd>${style}</dd></div>
     </dl></div></div>
+    ${oilProfile()}
     <section><h2>이 레인에 맞는 공</h2><p class="note">이 레인에 맞는 강도에 가까운 순서예요. 숫자는 그 강도와의 차이예요.</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>
     ${section("레인이 마르면 바꿀 공", grid(lighter, { hook: plan.target }, true), "몇 게임 치고 나면 오일이 줄어서 공이 일찍 꺾여요. 그때 꺼낼 한 단계 약한 공이에요.")}`;
 }
@@ -632,7 +677,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z5");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z6");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");

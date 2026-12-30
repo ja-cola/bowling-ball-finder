@@ -575,3 +575,11 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
 #photo-alert p { margin: 0 0 12px; font-size: 17px; }
 #photo-alert button { width: 100%; min-height: 52px; margin-top: 8px; }
 #photo-alert button:not(.primary) { border: 0; background: none; color: var(--link); font-size: 17px; font-weight: 600; cursor: pointer; }
+.oil-profile { margin: 0; max-width: 720px; }
+.oil-profile svg { width: 100%; }
+.oil-profile line { stroke: var(--line); stroke-width: 0.6; }
+.oil-profile text { fill: var(--ink-2); font-size: 11px; }
+.oil-profile .fwd { fill: #5ac8fa; background: #5ac8fa; }
+.oil-profile .rev { fill: #0071e3; background: #0071e3; }
+.oil-profile figcaption { font-size: 16px; color: var(--ink-2); }
+.oil-profile .key { display: inline-block; width: 14px; height: 14px; margin: 0 4px 0 8px; border-radius: 4px; vertical-align: -2px; }
