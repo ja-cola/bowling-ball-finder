@@ -225,16 +225,42 @@ function readRow(tokens, layout, mics) {
     if (!(seen.get(id)?.score <= score)) seen.set(id, { ...v, score });
   }
   const ranked = [...seen.values()].sort((u, v) => u.score - v.score).slice(0, 8);
-  return { ...ranked[0], others: ranked.slice(1) };
+  return { ...ranked[0], sure: tokens.slice(3, 7).includes(String(ranked[0].s)), others: ranked.slice(1) };
 }
 
 export function readRows(lines, mics) {
   const tokens = lines.map((l, at) => ({ at, t: l.map((w) => w.replace(/[,\s]/g, "").replace(/(?<=\d{2})\.(?=\d{3}$)|(?<=^\d)\.(?=\d{3}$)/, "").replace(/-/g, " ").trim() || "?").join(" ").split(/\s+/) })).filter(({ t }) => t.filter((x) => x !== "?").length >= 5);
   const tries = LAYOUTS.map((layout) => {
-    const rows = tokens.map(({ t, at }) => ({ ...readRow(t, layout, mics), first: t[0], at, t, tail: layout === LAYOUTS[0] ? 2 : 3 })).filter((r) => r.score < 0.36);
+    const rows = tokens.map(({ t, at }) => ({ ...readRow(t, layout, mics), first: t[0], at, t, tail: layout === LAYOUTS[0] ? 2 : 3, speedAt: layout === LAYOUTS[1] ? 4 : 5 })).filter((r) => r.score < 0.36);
     return { rows, value: rows.reduce((s, r) => s + 0.36 - r.score, 0) };
   });
-  return tries.sort((u, v) => v.value - u.value)[0].rows;
+  return inOrder(tries.sort((u, v) => v.value - u.value)[0].rows);
+}
+
+// 표 아래의 다른 글이 줄로 잡히기도 한다. 줄 번호가 이어지지 않으면서 잘 안 맞는 줄은 버린다
+function inOrder(rows) {
+  let next = 1;
+  return rows.filter((x, i) => {
+    const number = Number(x.first);
+    if (i > 0 && number === 1 && next > 2) next = 1;
+    if (number !== next && x.score > 0.24) return false;
+    next++;
+    return true;
+  });
+}
+
+// 속도 숫자가 흐리면 앞뒤 줄로 정한다. 기계는 전진할수록 빨라지고 후진할수록 느려진다
+function settleSpeeds(rows, back) {
+  const list = back ? [...rows].reverse() : rows;
+  for (const [i, x] of list.entries()) {
+    if (x.sure) continue;
+    const low = list.slice(0, i).findLast((q) => q.sure || q.guessed)?.s ?? SPEEDS[0], high = list.slice(i + 1).find((q) => q.sure)?.s ?? SPEEDS.at(-1);
+    const cost = (s) => distance(String(s), x.t[x.speedAt] ?? "") + Math.abs(s - low) / 1000;
+    const fits = SPEEDS.filter((s) => s >= low && s <= high);
+    if (fits.length) x.s = fits.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    x.guessed = true;
+  }
+  return rows;
 }
 
 // 줄 합이 표의 총량과 다르면, 가장 그럴듯한 다른 해석으로 한두 줄을 바꾸거나 잘못 잡힌 줄을 뺀다
@@ -323,14 +349,19 @@ export async function readPatternPhoto(file, onStep = () => {}) {
     const mixed = readRows(lines, [50, 35, 40, 45, 55, 60]);
     if (header.volume ? Math.abs(total(mixed) - header.volume) < Math.abs(total(list) - header.volume) : mixed.length > list.length) list = mixed;
   }
-  if (header.volume) list = reconcile(list, header.volume);
-  // 번호가 다시 1로 돌아가는 곳부터 후진
+  // 번호가 다시 1로 돌아가는 곳부터 후진. 전진과 후진 합계가 따로 적혀 있으면 따로 맞춘다
+  const turnOf = (rows) => rows.findIndex((x, i) => i > 0 && Number(x.first) === 1);
+  const split = turnOf(list), parts = header.volume && header.forward && header.reverse && Math.abs(header.forward + header.reverse - header.volume) < 0.06;
+  if (parts && split > 0) list = [...reconcile(list.slice(0, split), header.forward), ...reconcile(list.slice(split), header.reverse)];
+  else if (header.volume) list = reconcile(list, header.volume);
   const feet = (row, back) => {
     let v = Number((row?.t.at(-back) ?? "").replace(/[^\d.]/g, ""));
     if (v > 55) v /= 10;
     return v >= 10 && v <= 55 ? Math.round(v) : null;
   };
-  const turn = list.findIndex((x, i) => i > 0 && Number(x.first) === 1);
+  const turn = turnOf(list);
+  settleSpeeds(turn < 0 ? list : list.slice(0, turn), false);
+  if (turn > 0) settleSpeeds(list.slice(turn), true);
   const forward = turn < 0 ? list : list.slice(0, turn);
   header.length ??= feet(forward.at(-1), forward.at(-1)?.tail) >= 30 ? feet(forward.at(-1), forward.at(-1).tail) : null;
   let moved = 0;
@@ -343,7 +374,7 @@ export async function readPatternPhoto(file, onStep = () => {}) {
   if (header.length && header.drop > header.length) header.drop = null;
   const swapped = list.filter((x) => x.fixed).length;
   const settled = header.volume && Math.abs(total(list) - header.volume) < 0.06;
-  const clean = (part) => part.filter((x) => x.n > 0).map(({ l, r, n, m, s, score }) => ({ l, r, n, m, s, check: swapped > 0 || l !== r || score > (settled ? 0.22 : 0.12) }));
+  const clean = (part) => part.filter((x) => x.n > 0).map(({ l, r, n, m, s, score, guessed }) => ({ l, r, n, m, s, check: Boolean(guessed) || swapped > 0 || l !== r || score > (settled ? 0.22 : 0.12) }));
   const f = clean(turn < 0 ? list : list.slice(0, turn)), r = clean(turn < 0 ? [] : list.slice(turn));
   // 시험한 사진에서 잘 읽힌 것은 평균 점수가 0.162 이하, 크게 틀린 것은 0.181 이상이었다.
   // 총 오일량을 못 읽으면 틀린 줄이 있어도 점수로는 가려낼 수 없어 받지 않는다.

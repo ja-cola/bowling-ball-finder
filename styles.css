@@ -867,3 +867,29 @@ section:has(> .fold), .fold > summary h2 { scroll-margin-top: 150px; }
 .shoe-in { fill: #1d1d1f; }
 .stance-stick { stroke: var(--action); stroke-width: 1.8; stroke-linecap: round; }
 .stance-tip { fill: var(--action); }
+.roll-lab { margin-top: 18px; padding: 4px 16px; border-radius: 16px; background: var(--surface); }
+.roll-lab summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+.roll-lab table { width: 100%; margin: 10px 0 14px; border-collapse: collapse; font-size: 14px; }
+.roll-lab th, .roll-lab td { padding: 9px 2px; border-bottom: 1px solid var(--line); text-align: right; font-weight: 500; white-space: nowrap; }
+.roll-lab tbody th { white-space: normal; }
+.roll-lab th:first-child { text-align: left; }
+.roll-lab td { font-weight: 700; }
+.roll-lab .note { margin-bottom: 12px; }
+.roll-lab a { color: var(--link); }
+/* 폰 아래 메뉴: 상자 없이 아이콘과 작은 글씨 */
+.tab-icon { display: none; }
+@media (max-width: 640px) {
+  .nav { gap: 0; padding: 0 8px env(safe-area-inset-bottom); background: rgba(16, 16, 18, 0.88); border-top: 1px solid rgba(255, 255, 255, 0.09); }
+  .nav a, .nav a[aria-current="page"] { position: relative; flex: 1 1 0; flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; padding: 0; border: 0; border-radius: 0; background: none; color: #98989f; font-size: 12px; font-weight: 600; letter-spacing: -0.01em; }
+  .nav a[aria-current="page"] { color: #fff; }
+  .nav a:active .tab-icon { transform: scale(0.9); }
+  .tab-icon { display: block; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+  .tab-icon .pip { fill: currentColor; stroke: currentColor; stroke-width: 0.5; }
+  .nav a[aria-current="page"] .fill { fill: currentColor; }
+  .nav a[aria-current="page"] .tab-icon .pip { fill: #101012; stroke: #101012; }
+  .nav a[aria-current="page"] .cut { stroke: #101012; }
+  .nav a #bag-count { position: absolute; top: 6px; left: calc(50% + 7px); display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--action); color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }
+  .nav a #bag-count[data-zero] { display: none; }
+  body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .line-bar { bottom: calc(70px + env(safe-area-inset-bottom)); }
+}
