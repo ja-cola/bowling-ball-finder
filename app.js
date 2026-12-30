@@ -152,7 +152,7 @@ function renderList() {
     <li><a class="tile" href="#b=${b.id}">
       ${thumb(b, "lg")}
       <strong>${esc(b.name)}</strong>
-      <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}</span>
+      <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${state.tab !== "bag" && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
       <span class="spec">${[b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `DF ${b.diff.toFixed(3)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
       ${b.status === "판매 중" ? '<em class="sale">판매 중</em>' : ""}
     </a></li>`).join("");
