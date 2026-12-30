@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeOdds } from "./physics.js?v=20261231z67";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeOdds } from "./physics.js?v=20261231z68";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -107,6 +107,8 @@ const PAPERS = [
   ["하우스 패턴에서 잰 꺾임과 입사각: USBC (2015)", "https://images.bowl.com/bowl/media/legacy/internap/bowl/equipandspecs/pdfs/TechnologyStudy/Core/8.pdf"],
   ["PBA 선수들이 말한 패턴별 치는 법: USBC (2012)", "https://images.bowl.com/bowl/media/legacy/internap/bowl/sportbowling/pdfs/PBA_Exp_Pattern_Flyer.pdf"],
   ["입사각과 스트라이크 확률: USBC 공 움직임 연구 (2008)", "https://images.bowl.com/bowl/media/legacy/internap/bowl/equipandspecs/pdfs/BallMotionASQ.pdf"],
+  ["평균 200점 볼러의 스트라이크 비율: Bowling This Month", "https://www.bowlingthismonth.com/bowling-tips/breaking-down-barriers-plotting-a-course-for-220/"],
+  ["PBA 투어 스트라이크 비율(2024): BowlingLife", "https://bowlinglife.eu/odds-of-bowling-a-300-game"],
 ];
 
 function physicsMath(line, plan) {
@@ -596,7 +598,9 @@ function tuneBar(line, plan, ball) {
     : Math.abs(off) <= 1 ? "포켓에 맞아요."
     : `포켓보다 ${Math.abs(off).toFixed(1)}보드 ${off > 0 ? `${inner}, 두꺼워요.` : `${handSide()}, 얇아요.`}`;
   const angle = line.physics && !line.gutter ? ` 입사각 ${line.angle.toFixed(1)}도.` : "";
-  const odds = line.physics ? `<span class="odds">스트라이크 확률 <b>${Math.round(oddsAt(plan, ball, line.lay, line.arrow) * 100)}%</b>쯤</span>` : "";
+  const chance = line.physics ? Math.round(oddsAt(plan, ball, line.lay, line.arrow) * 100) : null;
+  // 추천 라인 240가지(패턴 60개, 투구 4가지)의 가운데가 34%, 위에서 4분의 1이 37% 이상이었다
+  const odds = chance === null ? "" : `<span class="odds">스트라이크 확률 <b>${chance}%</b>쯤, ${chance >= 37 ? "높은 편" : chance >= 31 ? "보통" : "낮은 편"}<small>이 계산에서는 34%가 보통, 37%부터 높은 편</small></span>`;
   return `<div class="tune">${step("stand", "스탠스", line.stand, 0.5)}${step("arrow", "에임스팟", line.arrow, 0.5)}<p aria-live="polite" class="${Math.abs(off) <= 1 && !line.noPocket ? "" : "miss"}">${text}${angle}${odds}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button>' : ""}</p></div>`;
 }
 
@@ -1055,10 +1059,10 @@ const boardRule = () => Array.from({ length: 39 }, (_, i) => i + 1).map((n) => `
 const SHOE = `<path class="shoe-body" d="M-.3-7.5C2.4-7.5 3.6-5.7 3.5-3.3 3.4-1.5 3-.3 3 1.4 3 3 3.3 4 3 5.4 2.7 7 1.5 7.5 0 7.5S-2.7 7-3 5.4C-3.3 4-2.9 3-3 1.4-3.1-.3-3.5-1.5-3.5-3.5-3.5-5.9-2.5-7.5-.3-7.5z"/><path class="shoe-toe" d="M-3.4-4.2C-3.2-6.4-2.2-7.5-.3-7.5 2-7.5 3.3-6.2 3.5-4Q0-2.7-3.4-4.2z"/><path class="shoe-lace" d="M-1.5-1.8H1.5M-1.4-.2H1.4"/><ellipse class="shoe-in" cy="4" rx="1.8" ry="2.3"/>`;
 // 나란히 붙인 두 발 사이에서 막대를 내밀어 서는 보드를 가리킨다
 function stanceMark(stand) {
-  const x = xOf(stand), y = FOUL_Y + 36, left = x > 92;
+  const x = xOf(stand), y = FOUL_Y + 37.8;
   return `<g class="stance-mark"><path class="stance-stick" d="M${x} ${y - 8}V${FOUL_Y + 20}"/><path class="stance-tip" d="M${x - 2.4} ${FOUL_Y + 21.5}L${x} ${FOUL_Y + 17}L${x + 2.4} ${FOUL_Y + 21.5}z"/>
-    <g class="shoe-left" transform="translate(${x - 3.7} ${y}) scale(-1 1)">${SHOE}</g><g class="shoe-right" transform="translate(${x + 3.7} ${y})">${SHOE}</g>
-    <text x="${left ? x - 11 : x + 11}" y="${y + 3}" text-anchor="${left ? "end" : "start"}">스탠스 ${stand}</text></g>`;
+    <g class="shoe-left" transform="translate(${x - 4.6} ${y}) scale(-1.245 1.245)">${SHOE}</g><g class="shoe-right" transform="translate(${x + 4.6} ${y}) scale(1.245)">${SHOE}</g>
+    <text x="${clamp(x, 14, 166)}" y="${y + 19.5}" text-anchor="middle">스탠스 ${stand}</text></g>`;
 }
 const laneBoards = () => Array.from({ length: 38 }, (_, i) => i + 1).map((n) => `<line class="lane-board${n % 5 === 0 ? " five" : ""}" x1="${156 - n * W}" x2="${156 - n * W}" y1="${top - DECK}" y2="${top + LANE_LEN}"/>`).join("") + [5, 10, 15, 20, 25, 30, 35].map((n) => `<text class="board-no" x="${xOf(n)}" y="${top + LANE_LEN + 14}" text-anchor="middle">${n}</text>`).join("") + boardRule();
 const laneArrows = () => [5, 10, 15, 20, 25, 30, 35].map((board) => `<path class="lane-arrow" d="M${xOf(board) - 2.5} ${yOf(15 - Math.abs(20 - board) * 0.12) + 4} l2.5 -7 l2.5 7z"/>`).join("");
@@ -1072,7 +1076,7 @@ function laneDiagram(plan, line, ball) {
   const cells = oilCells(rows);
   const point = (ft, board) => `${xOf(board).toFixed(1)} ${yOf(ft).toFixed(1)}`;
   const path = line.physics ? pathOf(line.path) : `M${point(0, line.lay)} L${point(15, line.arrow)} L${point(plan.length, line.breakBoard)} Q${point(plan.length + 6, line.breakBoard - 0.5)} ${point(60, POCKET + line.off)}`;
-  return `<figure class="lane-fig">${tuneBar(line, plan, ball)}<svg class="lane-svg" data-miss="${line.breakBoard < 1 ? 99 : Math.abs(line.off)}" data-speed="${plan.speed}" data-rpm="${plan.rpm}" data-axis="${rollAxis()}" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="${-GUTTER} ${top - DECK} ${180 + GUTTER * 2} ${LANE_LEN + 48 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 스탠스 ${line.stand}번 보드, 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
+  return `<figure class="lane-fig">${tuneBar(line, plan, ball)}<svg class="lane-svg" data-miss="${line.breakBoard < 1 ? 99 : Math.abs(line.off)}" data-speed="${plan.speed}" data-rpm="${plan.rpm}" data-axis="${rollAxis()}" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="${-GUTTER} ${top - DECK} ${180 + GUTTER * 2} ${LANE_LEN + 62 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 스탠스 ${line.stand}번 보드, 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
     ${laneGutters()}
     <rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/>
     ${known ? `<rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>` : ""}
@@ -1087,7 +1091,7 @@ function laneDiagram(plan, line, ball) {
     ${ROLL_PARTS}
   </svg>
   <button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>
-  <figcaption>${known ? `진할수록 오일이 많아요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""}` : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b>"} 아래는 보드 번호, 오른쪽은 거리(피트), 점은 브레이크 스팟이에요.</figcaption></figure>`;
+  <figcaption>${known ? `진할수록 오일이 많아요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""}` : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b>"} 아래는 보드 번호, 오른쪽은 거리(피트), 점은 브레이크 스팟이에요. 확률은 에임이 1보드쯤 빗나가는 사람 기준이라 실제 기록보다 낮게 나와요. 실제로는 평균 200점 볼러가 50%, PBA 선수가 58%쯤이에요.</figcaption></figure>`;
 }
 
 const sameBall = (b) => `${b.brand}|${b.rg}|${b.diff}|${b.cover}|${b.coverstock}`;
@@ -1360,7 +1364,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z67");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z68");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2358,6 +2362,39 @@ const brandEdges = () => {
 };
 for (const btn of document.querySelectorAll(".brand-nav")) btn.addEventListener("click", () => glide($("#brands"), $("#brands").scrollLeft + Number(btn.dataset.dir) * $("#brands").clientWidth * 0.7));
 $("#brands").addEventListener("scroll", brandEdges, { passive: true });
+
+// −, + 버튼을 꾹 누르면 뗄 때까지 되풀이한다
+const HOLD = '[data-tune]:not([data-tune="reset"]), [data-step], [data-rv]:not([data-rv="start"]):not([data-rv="end"])';
+let holdTimer = 0, held = false;
+const stopHold = () => clearTimeout(holdTimer);
+document.addEventListener("pointerdown", (e) => {
+  stopHold();
+  held = false;
+  const btn = e.target.closest(HOLD);
+  if (!btn || e.button) return;
+  // 누를 때마다 화면을 다시 그려 버튼이 바뀌므로 같은 버튼을 다시 찾고, 누르는 손은 안 바뀌는 바깥 칸이 붙잡는다
+  const same = [...btn.attributes].filter((a) => a.name.startsWith("data-")).map((a) => `[${a.name}="${a.value}"]`).join("");
+  const root = btn.closest("dialog, #detail, #bagbar");
+  const again = () => {
+    const now = root.querySelector(same);
+    if (!now) return;
+    now.click();
+    holdTimer = setTimeout(again, 80);
+  };
+  holdTimer = setTimeout(() => {
+    held = true;
+    root.setPointerCapture(e.pointerId);
+    again();
+  }, 380);
+});
+for (const type of ["pointerup", "pointercancel", "blur"]) window.addEventListener(type, stopHold);
+// 꾹 누른 뒤 손을 떼면서 생기는 누름은 한 번 더 세지 않는다
+window.addEventListener("click", (e) => {
+  if (!held || !e.isTrusted) return;
+  held = false;
+  e.stopPropagation();
+}, true);
+window.addEventListener("contextmenu", (e) => { if (e.target.closest?.(HOLD)) e.preventDefault(); });
 
 // 폰 아래 메뉴는 내릴 때 숨고, 조금 올리거나 맨 위·맨 아래에 닿으면 나온다
 let turnY = 0;
