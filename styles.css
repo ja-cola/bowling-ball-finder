@@ -612,3 +612,8 @@ main section > h2, .lane-view { scroll-margin-top: 78px; }
 }
 @media (max-width: 820px) { .hero { grid-template-columns: minmax(0, 1fr); } .anno { max-width: 300px; } }
 @media (max-width: 640px) { .anno { max-width: 250px; } }
+.filter-foot { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 -18px -14px; padding: 12px 18px; border-radius: 0 0 18px 18px; background: var(--surface); }
+.filter-foot .primary { min-height: 50px; padding: 0 26px; }
+.filter-panel .filter-foot #filter-reset { margin: 0; }
+#count { scroll-margin-top: 90px; }
+@media (max-width: 640px) { .filter-foot { bottom: 72px; } #count { scroll-margin-top: 16px; } }

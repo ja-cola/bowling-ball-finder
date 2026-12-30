@@ -120,7 +120,7 @@ function prepare(all, cores) {
     b.hook = hookIndex(b);
     b.tierGuess = !b.grade;
     b.tier = b.grade === "로우" ? "엔트리" : b.grade || (b.cover === "폴리에스터" ? "스페어" : b.hook === null ? "" : b.hook >= 7 ? "하이" : b.hook >= 5 ? "미드" : "엔트리");
-    b.key = `${b.name} ${b.ko} ${b.brand}`.toLowerCase();
+    b.key = [b.name, b.ko, b.brand, b.name, ...(BRAND_KO[b.brand] ?? "").split(" "), b.ko].map(compact).join(" ");
     b.label = `${b.name} (${b.brand})`;
     b.coreImg = cores[`#${b.id}`] || cores[`${b.brand}|${b.core}`] || "";
   }
@@ -149,20 +149,24 @@ function fillSelect(el, values) {
 const dayText = (offset) => new Date(Date.now() + offset * 86400000).toLocaleDateString("sv-SE");
 
 function filtered() {
-  const words = $("#q").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const typed = $("#q").value;
+  const text = compact(typed) ? typed : "";
   const brand = $("#f-brand").value, cover = $("#f-cover").value;
   const spec = $("#f-spec").checked, sale = $("#f-sale").checked, recent = $("#f-recent").checked;
   const inBag = state.tab === "bag";
   const power = $("#f-power").value, sort = $("#f-sort").value;
   const inPower = (b) => !power || b.tier === power;
+  state.guess = false;
   if (inBag) return state.balls.filter((b) => (state.shared || state.bag).has(b.id));
   const from = dayText(-NEW_DAYS), today = dayText(0);
   const inFeed = (b) => state.feed !== "new" || (b.released >= from && b.released <= today);
   const source = state.feed === "seen" ? state.seen.map((id) => state.byId.get(id)).filter(Boolean) : state.balls;
-  const rows = source.filter((b) => inFeed(b) &&
-    (!spec || b.hasSpec) && (!sale || b.status === "판매 중") && (!recent || b.recent || state.feed === "seen") &&
-    (!brand || b.brand === brand) && (!cover || b.cover === cover) && inPower(b) && words.every((w) => b.key.includes(w)));
-  if (state.feed === "seen" && !sort) return rows;
+  const found = searchBalls(source, text);
+  state.guess = found.guess;
+  const rows = found.rows.filter((b) => inFeed(b) &&
+    (!spec || b.hasSpec) && (!sale || b.status === "판매 중") && (!recent || b.recent || state.feed === "seen" || text) &&
+    (!brand || b.brand === brand) && (!cover || b.cover === cover) && inPower(b));
+  if ((state.feed === "seen" || found.guess) && !sort) return rows;
   const date = (b) => b.released || b.usbc || "";
   if (sort.includes("-")) {
     const [field, dir] = sort.split("-");
@@ -236,7 +240,8 @@ function renderList() {
     : `<div class="profile"><label>내 구속 (km/h)<input id="me-speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>내 회전수 (RPM)<input id="me-rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 350"></label><p class="note" id="me-note">${profileNote()}</p></div>${state.bag.size ? `<button type="button" class="ghost" data-act="share">링크로 내보내기</button><output id="share-out"></output>` : ""}`;
   $("#count").textContent = state.tab === "bag" && !state.shared && !state.bag.size
     ? "아직 담은 공이 없어요. 공을 열어 ‘My Bowling Bag에 담기’를 누르세요."
-    : `${rows.length.toLocaleString("ko-KR")}개`;
+    : `${rows.length.toLocaleString("ko-KR")}개${state.guess ? ". 똑같은 이름은 없어서 비슷한 이름을 보여 드려요." : ""}`;
+  $("#filter-done").textContent = `${rows.length.toLocaleString("ko-KR")}개 보기`;
   $("#list").innerHTML = rows.slice(0, state.shown).map((b) => `
     <li><a class="tile" href="#b=${b.id}">
       ${thumb(b, "lg")}
@@ -247,7 +252,7 @@ function renderList() {
     </a></li>`).join("");
   $("#feeds").hidden = state.tab === "bag";
   for (const btn of $("#feeds").children) btn.setAttribute("aria-pressed", btn.dataset.feed === state.feed);
-  if (state.tab !== "bag" && !rows.length) $("#count").textContent = state.feed === "seen" && !state.seen.length ? "아직 본 공이 없어요. 공을 열어 보면 여기에 모여요." : "조건에 맞는 공이 없어요.";
+  if (state.tab !== "bag" && !rows.length) $("#count").textContent = state.feed === "seen" && !state.seen.length ? "아직 본 공이 없어요. 공을 열어 보면 여기에 모여요." : (active && $("#q").value.trim() ? "필터에 걸려서 안 보일 수 있어요. 필터를 지우고 다시 찾아 보세요." : "조건에 맞는 공이 없어요.");
   $("#bag-gaps").innerHTML = state.tab === "bag" && !state.shared ? bagGaps() : "";
   $("#more").hidden = rows.length <= state.shown;
   $("#bag-count").textContent = state.bag.size;
@@ -505,11 +510,40 @@ function oilRows() {
 
 const bagBalls = () => [...state.bag].map((id) => state.byId.get(id)).filter((b) => b && b.hasSpec);
 
+const BRAND_KO = { Storm: "스톰", "Roto Grip": "로토그립", "900 Global": "900글로벌 구백글로벌", Brunswick: "브런스윅 브런즈윅", Hammer: "해머 햄머", Ebonite: "에보나이트", Track: "트랙", "Columbia 300": "콜롬비아 컬럼비아", Radical: "래디컬 레디컬", DV8: "디비에잇", Motiv: "모티브", Swag: "스웩 스웨그", "Lord Field": "로드필드", "Lane Masters": "레인마스터", Legends: "레전드" };
+const compact = (s) => s.toLowerCase().replaceAll("!q", "iq").replace(/[^a-z0-9가-힣]/g, "");
+
+// 한글은 자모로 풀어서 두 글자씩 묶는다. '머시'와 '머씨'처럼 한 획 다른 이름도 가깝게 잡힌다.
+function pairs(s) {
+  const t = compact(s).normalize("NFD");
+  return new Set(Array.from({ length: Math.max(0, t.length - 1) }, (_, i) => t.slice(i, i + 2)));
+}
+
+function nearness(query, name) {
+  const target = pairs(name);
+  if (!target.size) return 0;
+  const shared = [...query].filter((p) => target.has(p)).length;
+  return (shared / query.size) * 0.7 + (2 * shared / (query.size + target.size)) * 0.3;
+}
+
+// 띄어쓰기와 상관없이 찾고, 하나도 없으면 이름이 비슷한 공을 가까운 순서로 준다
+function searchBalls(balls, text) {
+  const words = text.split(/\s+/).map(compact).filter(Boolean);
+  if (!words.length) return { rows: balls, guess: false };
+  const whole = words.join("");
+  const rows = balls.filter((b) => b.key.includes(whole) || words.every((w) => b.key.includes(w)));
+  if (rows.length || whole.length < 3) return { rows, guess: false };
+  const query = pairs(whole);
+  const near = balls.map((b) => ({ b, score: Math.max(nearness(query, b.name), nearness(query, b.ko)) })).filter((x) => x.score >= 0.6);
+  return { rows: near.sort((x, y) => y.score - x.score).slice(0, 12).map((x) => x.b), guess: true };
+}
+
 function matchBalls(text, limit) {
-  const query = text.trim().toLowerCase();
+  const query = compact(text);
   if (!query) return [];
-  const rank = (b) => (b.name.toLowerCase().startsWith(query) || b.ko.startsWith(query) ? 0 : 1);
-  return state.balls.filter((b) => b.hasSpec && b.key.includes(query)).sort((x, y) => rank(x) - rank(y)).slice(0, limit);
+  const rank = (b) => (compact(b.name).startsWith(query) || compact(b.ko).startsWith(query) ? 0 : 1);
+  const { rows, guess } = searchBalls(state.balls.filter((b) => b.hasSpec), text);
+  return (guess ? rows : [...rows].sort((x, y) => rank(x) - rank(y))).slice(0, limit);
 }
 
 function findBall(text) {
@@ -733,7 +767,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z10");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z11");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1141,6 +1175,10 @@ $("#filter-chips").addEventListener("click", (e) => {
   else $(chip.dataset.sel).value = chip.getAttribute("aria-pressed") === "true" && chip.dataset.sel === "#f-sort" ? "" : chip.dataset.val;
   state.shown = PAGE_SIZE;
   renderList();
+});
+$("#filter-done").addEventListener("click", () => {
+  $("#filter-toggle").click();
+  $("#count").scrollIntoView({ block: "start" });
 });
 $("#filter-reset").addEventListener("click", () => {
   for (const id of ["#f-cover", "#f-power", "#f-sort"]) $(id).value = "";
