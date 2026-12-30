@@ -1,0 +1,282 @@
+// 패턴표 사진에서 로드 표를 읽는다. 서버로 보내지 않고 브라우저 안에서만 처리한다.
+// 순서: 글자만 남기기 -> 숫자 줄만 오려 새 그림 만들기 -> 글자 인식 -> 줄 합계와 맞는 값으로 해석
+const TESSERACT = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js";
+const WIDTH = 2600;
+const SPEEDS = [10, 14, 18, 22, 26, 30];
+
+function loadGray(img) {
+  const w = WIDTH, h = Math.round(img.height * WIDTH / img.width);
+  const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, w, h);
+  const image = ctx.getImageData(0, 0, w, h);
+  const px = image.data;
+  const gray = new Uint8Array(w * h);
+  for (let i = 0; i < gray.length; i++) gray[i] = px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11;
+  for (let i = 0; i < gray.length; i++) px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = (gray[i] - 128) * 1.6 + 128;
+  ctx.putImageData(image, 0, 0);
+  return { canvas, w, h, gray };
+}
+
+// 주변 평균보다 어두운 점을 글자로 보고, 긴 선(표의 칸)은 지운다
+function inkOf({ w, h, gray }) {
+  const sum = new Float64Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) for (let x = 0, s = 0; x < w; x++) {
+    s += gray[y * w + x];
+    sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + s;
+  }
+  const R = 22;
+  const ink = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R);
+      const mean = (sum[y1 * (w + 1) + x1] - sum[y0 * (w + 1) + x1] - sum[y1 * (w + 1) + x0] + sum[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+      ink[y * w + x] = gray[y * w + x] < mean * 0.82 ? 1 : 0;
+    }
+  }
+  const wipe = (outer, inner, at, long) => {
+    for (let o = 0; o < outer; o++) for (let i = 0, run = 0; i <= inner; i++) {
+      if (i < inner && ink[at(o, i)]) { run++; continue; }
+      if (run > long) for (let k = i - run; k < i; k++) ink[at(o, k)] = 0;
+      run = 0;
+    }
+  };
+  wipe(h, w, (y, x) => y * w + x, 90);
+  wipe(w, h, (x, y) => y * w + x, 52);
+  return ink;
+}
+
+function blobs(ink, w, h) {
+  const stack = new Int32Array(w * h);
+  const out = [];
+  for (let s = 0; s < ink.length; s++) {
+    if (ink[s] !== 1) continue;
+    let top = 0, n = 0, a = w, b = 0, e = h, f = 0;
+    stack[top++] = s;
+    ink[s] = 2;
+    while (top) {
+      const i = stack[--top], x = i % w, y = (i / w) | 0;
+      n++;
+      a = Math.min(a, x); b = Math.max(b, x); e = Math.min(e, y); f = Math.max(f, y);
+      for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++) for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
+        const j = ny * w + nx;
+        if (ink[j] === 1) { ink[j] = 2; stack[top++] = j; }
+      }
+    }
+    out.push({ a, b, e, f, n, H: f - e + 1, W: b - a + 1 });
+  }
+  return out;
+}
+
+function tableRows(parts) {
+  const glyphs = parts.filter((p) => p.H >= 18 && p.H <= 64 && p.W <= 60 && p.W > 6 && p.n > p.H * 2).sort((u, v) => u.e + u.f - v.e - v.f);
+  const lines = [];
+  for (const p of glyphs) {
+    const mid = (p.e + p.f) / 2;
+    const line = lines.findLast((l) => Math.abs(l.mid - mid) < 11);
+    if (!line) { lines.push({ mid, parts: [p] }); continue; }
+    line.parts.push(p);
+    line.mid += (mid - line.mid) / line.parts.length;
+  }
+  return lines.map((line) => {
+    const heights = line.parts.map((p) => p.H).sort((u, v) => u - v);
+    const size = heights[heights.length >> 1];
+    const words = [];
+    for (const p of line.parts.filter((q) => q.H > size * 0.7 && q.H < size * 1.4).sort((u, v) => u.a - v.a)) {
+      const last = words.at(-1);
+      if (last && p.a - last.b < size * 0.62) Object.assign(last, { b: Math.max(last.b, p.b), e: Math.min(last.e, p.e), f: Math.max(last.f, p.f) });
+      else words.push({ a: p.a, b: p.b, e: p.e, f: p.f });
+    }
+    const far = words.findIndex((q, i) => i >= 7 && q.a - words[i - 1].b > 230);
+    return { mid: line.mid, size, words: far < 0 ? words : words.slice(0, far) };
+  }).filter((r) => r.words.length >= 6 && r.words.length <= 17).sort((u, v) => u.mid - v.mid);
+}
+
+// 숫자 줄만 일정한 크기와 간격으로 다시 늘어놓은 그림
+function sheetOf(canvas, rows) {
+  const T = 46, STEP = 96;
+  const sheet = Object.assign(document.createElement("canvas"), { width: 2400, height: rows.length * STEP + 40 });
+  const ctx = sheet.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, sheet.width, sheet.height);
+  ctx.imageSmoothingQuality = "high";
+  rows.forEach((row, i) => {
+    const k = T / row.size;
+    row.top = 30 + i * STEP - 22;
+    let x = 30;
+    for (const q of row.words) {
+      const sw = q.b - q.a + 7, sh = q.f - q.e + 9;
+      ctx.drawImage(canvas, q.a - 3, q.e - 4, sw, sh, x, 30 + i * STEP + (T - sh * k) / 2, sw * k, sh * k);
+      q.from = x - 29;
+      x += sw * k + 58;
+      q.to = x - 29;
+    }
+  });
+  return sheet;
+}
+
+// 읽은 글자를 오려 붙인 위치로 나눠 원래 낱말로 되돌린다
+function wordsOf(symbols, rows) {
+  return rows.map((row) => row.words.map((q) => symbols.filter(({ bbox }) => {
+    const x = (bbox.x0 + bbox.x1) / 2, y = (bbox.y0 + bbox.y1) / 2;
+    return x >= q.from && x < q.to && y >= row.top && y < row.top + 96;
+  }).sort((u, v) => u.bbox.x0 - v.bbox.x0).map((s) => s.text).join("")));
+}
+
+const LOOKS = { "R8": 1, "R0": 1, "RB": 1, "L1": 1, "L0": 1, "41": 1, "64": 1, "46": 1, "80": 1, "08": 1, "86": 1, "68": 1, "38": 1, "83": 1, "56": 1, "65": 1, "17": 1, "71": 1 };
+
+// 읽은 글자와 기대한 글자의 거리(0이면 같음). 자주 헷갈리는 글자는 싸게 친다.
+function distance(want, got) {
+  let row = Array.from({ length: got.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= want.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= got.length; j++) {
+      const a = want[i - 1], b = got[j - 1];
+      next[j] = Math.min(row[j - 1] + (a === b ? 0 : LOOKS[a + b] ? 0.45 : 1), row[j] + (a === "L" || a === "R" ? 0.5 : 0.9), next[j - 1] + 0.9);
+    }
+    row = next;
+  }
+  return row[got.length] / Math.max(want.length, got.length);
+}
+
+// 한 줄의 낱말마다 거리를 한 번만 계산해 둔다
+function costTable(tokens) {
+  const seen = new Map();
+  return (want) => {
+    let list = seen.get(want);
+    if (!list) seen.set(want, list = tokens.map((t) => (t === "?" ? 0.45 : distance(want, t))));
+    return list;
+  };
+}
+
+// 기대한 칸들을 읽은 낱말에 순서대로 맞춘다. null은 무슨 값이든 되는 칸.
+function align(want, weight, count, costs) {
+  let row = Array.from({ length: count + 1 }, (_, j) => j * 0.7);
+  for (const [c, cell] of want.entries()) {
+    const list = cell === null ? null : costs(cell);
+    const next = [row[0] + 0.8];
+    for (let j = 1; j <= count; j++) next[j] = Math.min(row[j - 1] + (list ? list[j - 1] * weight[c] : 0.05), row[j] + (list ? 0.8 * weight[c] : 0.3), next[j - 1] + 0.7);
+    row = next;
+  }
+  return row[count] / want.length;
+}
+
+// 케겔 표의 세 가지 칸 순서
+const LAYOUTS = [
+  { cells: (v, i) => [i, `${v.l}L`, `${v.r}R`, `${v.n}`, `${v.m}`, `${v.s}`, null, null, `${v.oil}`], weight: [0.3, 1, 1, 1, 0.6, 1, 0, 0, 3] },
+  { cells: (v, i) => [i, `${v.l}L`, `${v.r}R`, `${v.n}`, `${v.s}`, `${v.crossed}`, null, null, null, `${v.oil}`], weight: [0.3, 1, 1, 1, 1, 2, 0, 0, 0, 3] },
+  { cells: (v, i) => [i, `${v.l}L`, `${v.r}R`, `${v.n}`, `${v.m}`, `${v.s}`, null, null, `${v.crossed}`, null, null, null, `${v.oil}`], weight: [0.3, 1, 1, 1, 0.8, 1, 0, 0, 2, 0, 0, 0, 3] },
+];
+
+function readRow(tokens, layout, mics) {
+  const costs = costTable(tokens);
+  const near = (values, form, from, to, keep) => values.map((x) => [x, Math.min(...costs(form(x)).slice(from, to))]).sort((u, v) => u[1] - v[1]).slice(0, keep).map(([x]) => x);
+  const loads = near([0, 1, 2, 3, 4, 5, 6, 7, 8], String, 2, 5, 4), speeds = near(SPEEDS, String, 3, 7, 3);
+  const index = tokens[0];
+  const seen = new Map();
+  for (let l = 1; l <= 18; l++) for (let r = Math.max(1, l - 2); r <= Math.min(18, l + 2); r++) for (const n of loads) for (const m of mics) for (const s of speeds) {
+    const crossed = (41 - l - r) * n;
+    const v = { l, r, n, m, s, crossed, oil: crossed * m };
+    const score = align(layout.cells(v, index), layout.weight, tokens.length, costs) + Math.min(3, Math.abs(l - r)) * 0.02;
+    const id = `${l}/${r}/${n}/${m}`;
+    if (!(seen.get(id)?.score <= score)) seen.set(id, { ...v, score });
+  }
+  const ranked = [...seen.values()].sort((u, v) => u.score - v.score).slice(0, 8);
+  return { ...ranked[0], others: ranked.slice(1) };
+}
+
+export function readRows(lines, mics) {
+  const tokens = lines.map((l, at) => ({ at, t: l.map((w) => w.replace(/[,\s]/g, "").replace(/(?<=\d{2})\.(?=\d{3}$)|(?<=^\d)\.(?=\d{3}$)/, "").replace(/-/g, " ").trim() || "?").join(" ").split(/\s+/) })).filter(({ t }) => t.filter((x) => x !== "?").length >= 5);
+  const tries = LAYOUTS.map((layout) => {
+    const rows = tokens.map(({ t, at }) => ({ ...readRow(t, layout, mics), first: t[0], at, t, tail: layout === LAYOUTS[0] ? 2 : 3 })).filter((r) => r.score < 0.36);
+    return { rows, value: rows.reduce((s, r) => s + 0.36 - r.score, 0) };
+  });
+  return tries.sort((u, v) => v.value - u.value)[0].rows;
+}
+
+// 줄 합이 표의 총량과 다르면, 가장 그럴듯한 다른 해석으로 한두 줄을 바꾸거나 잘못 잡힌 줄을 뺀다
+function reconcile(rows, volume) {
+  const gap = rows.reduce((s, x) => s + x.oil, 0) - Math.round(volume * 1000);
+  if (Math.abs(gap) < 30) return rows;
+  const swaps = rows.flatMap((x, i) => [...x.others.map((o) => ({ i, to: { ...x, ...o }, diff: o.oil - x.oil, price: o.score - x.score })), ...(x.oil ? [{ i, to: null, diff: -x.oil, price: 0.42 - x.score }] : [])]);
+  let best = null;
+  const offer = (list) => {
+    const price = list.reduce((s, w) => s + w.price, 0);
+    if (Math.abs(gap + list.reduce((s, w) => s + w.diff, 0)) < 30 && (!best || price < best.price)) best = { list, price };
+  };
+  for (const [k, a] of swaps.entries()) {
+    offer([a]);
+    for (const b of swaps.slice(k + 1)) if (a.i !== b.i) offer([a, b]);
+  }
+  if (!best) return rows;
+  const change = new Map(best.list.map((w) => [w.i, w.to]));
+  return rows.map((x, i) => (change.has(i) ? change.get(i) && { ...change.get(i), fixed: true } : x)).filter(Boolean);
+}
+
+function headerOf(text) {
+  const t = text.replace(/,/g, ".").replace(/([\dAO]{2})\s*FEET/gi, (m) => m.replace(/A/g, "4").replace(/O/g, "0"));
+  // 소수점을 놓치면 299처럼 읽힌다
+  const pick = (re, lo, hi) => {
+    const m = t.match(re);
+    let v = m ? Number(m[1]) : NaN;
+    while (v > hi && !m[1].includes(".")) v /= 10;
+    return v >= lo && v <= hi ? v : null;
+  };
+  const found = {
+    length: pick(/distance[^\d\n]{0,12}(\d{2})/i, 30, 55),
+    drop: pick(/(?:drop brush|brush drop)[^\d\n]{0,12}(\d{2})/i, 10, 55),
+    volume: pick(/volume[^\d\n]{0,14}(\d{2,4}(?:\.\d+)?)/i, 10, 45),
+    forward: pick(/forward(?: oil total)?[^\d\n]{0,12}(\d{1,2}(?:\.\d+)?)\s*m/i, 1, 40),
+    reverse: pick(/reverse(?: oil total)?[^\d\n]{0,12}(\d{1,2}(?:\.\d+)?)\s*m/i, 1, 40),
+  };
+  if (!found.volume && found.forward && found.reverse) found.volume = Math.round((found.forward + found.reverse) * 100) / 100;
+  return found;
+}
+
+let ready = null;
+const engine = () => ready ??= import(TESSERACT).then((m) => (m.default ?? m).createWorker("eng"));
+
+export async function readPatternPhoto(file, onStep = () => {}) {
+  onStep("사진에서 표를 찾는 중이에요.");
+  const img = await createImageBitmap(file);
+  const page = loadGray(img);
+  const rows = tableRows(blobs(inkOf(page), page.w, page.h));
+  if (!rows.length) return { header: {}, f: [], r: [] };
+  onStep("글자를 읽는 중이에요. 처음에는 조금 걸려요.");
+  const worker = await engine();
+  await worker.setParameters({ tessedit_pageseg_mode: "6", preserve_interword_spaces: "1", tessedit_char_whitelist: "0123456789LR.,- " });
+  const lines = wordsOf((await worker.recognize(sheetOf(page.canvas, rows))).data.symbols, rows);
+  await worker.setParameters({ tessedit_char_whitelist: "" });
+  const firstRow = readRows(lines, [50])[0];
+  const below = firstRow ? rows[firstRow.at].mid - 40 : page.h * 0.4;
+  const above = Math.max(0, below - page.w * 0.48);
+  const top = Object.assign(document.createElement("canvas"), { width: 1300, height: Math.round((below - above) / 2) });
+  top.getContext("2d").drawImage(page.canvas, 0, above, page.w, below - above, 0, 0, top.width, top.height);
+  const head = (await worker.recognize(top)).data.text;
+  const header = headerOf(head);
+  const total = (list) => list.reduce((s, x) => s + x.oil, 0) / 1000;
+  // 보드당 오일량은 대개 한 값이다. 합이 안 맞으면 줄마다 다른 표로 본다.
+  let list = readRows(lines, [50]);
+  if (!header.volume || Math.abs(total(list) - header.volume) > 0.06) {
+    const mixed = readRows(lines, [50, 35, 40, 45, 55, 60]);
+    if (header.volume ? Math.abs(total(mixed) - header.volume) < Math.abs(total(list) - header.volume) : mixed.length > list.length) list = mixed;
+  }
+  if (header.volume) list = reconcile(list, header.volume);
+  // 번호가 다시 1로 돌아가는 곳부터 후진
+  const feet = (row, back) => {
+    let v = Number((row?.t.at(-back) ?? "").replace(/[^\d.]/g, ""));
+    if (v > 55) v /= 10;
+    return v >= 10 && v <= 55 ? Math.round(v) : null;
+  };
+  const turn = list.findIndex((x, i) => i > 0 && Number(x.first) === 1);
+  const forward = turn < 0 ? list : list.slice(0, turn);
+  header.length ??= feet(forward.at(-1), forward.at(-1)?.tail) >= 30 ? feet(forward.at(-1), forward.at(-1).tail) : null;
+  const oiled = turn < 0 ? null : list.slice(turn).find((x) => x.n > 0);
+  header.drop = feet(oiled, (oiled?.tail ?? 0) + 1) ?? header.drop;
+  const settled = header.volume && Math.abs(total(list) - header.volume) < 0.06;
+  const clean = (part) => part.filter((x) => x.n > 0).map(({ l, r, n, m, s, score, fixed }) => ({ l, r, n, m, s, check: Boolean(fixed) || l !== r || score > (settled ? 0.22 : 0.12) }));
+  const f = clean(turn < 0 ? list : list.slice(0, turn)), r = clean(turn < 0 ? [] : list.slice(turn));
+  return { header, f, r };
+}

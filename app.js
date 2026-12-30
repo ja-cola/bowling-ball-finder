@@ -593,7 +593,7 @@ function patternFinder() {
   }).join("") || '<p class="note">찾는 패턴이 없어요. "내 패턴 직접 넣기"로 만들 수 있어요.</p>';
 }
 
-const MAKE_WAYS = [["rows", "한 줄씩"], ["file", "파일"], ["paste", "붙여 넣기"], ["simple", "길이만"]];
+const MAKE_WAYS = [["photo", "사진"], ["rows", "한 줄씩"], ["file", "파일"], ["paste", "붙여 넣기"], ["simple", "길이만"]];
 const ROW_FIELDS = [["l", "왼쪽 시작 보드", 1, 39, 1], ["r", "오른쪽 끝 보드", 1, 39, 1], ["n", "로드 수", 1, 20, 1], ["s", "기계 속도", 10, 30, 4], ["m", "보드당 오일량 (µL)", 5, 100, 1]];
 const TOP_FIELDS = { length: ["패턴 길이 (피트)", 30, 55, 1], drop: ["후진 시작 (피트)", 10, 55, 1], volume: ["총 오일량 (mL)", 10, 40, 0.1], ratio: ["비율 (:1)", 1, 50, 0.1] };
 
@@ -613,15 +613,43 @@ function draftRows(dir, title) {
   const rows = state.draft[dir].map((x, i) => {
     const id = `${dir}.${i}`;
     const open = state.draft.open === id;
-    return `<div class="load${open ? " open" : ""}"><button type="button" class="load-head" data-draft-open="${id}" aria-expanded="${open}"><b>${i + 1}</b> ${x.l}L–${x.r}R <span>${x.n}로드, 속도 ${x.s}, ${x.m}µL</span></button>${open ? `<div class="load-body">${ROW_FIELDS.map(([k, label, ...lim]) => stepper(`${id}.${k}`, label, x[k], ...lim)).join("")}<button type="button" class="ghost danger" data-draft-del="${id}">이 줄 지우기</button></div>` : ""}</div>`;
+    return `<div class="load${open ? " open" : ""}"><button type="button" class="load-head" data-draft-open="${id}" aria-expanded="${open}"><b>${i + 1}</b> ${x.l}L–${x.r}R <span>${x.n}로드, 속도 ${x.s}, ${x.m}µL</span>${x.check ? "<em>확인</em>" : ""}</button>${open ? `<div class="load-body">${ROW_FIELDS.map(([k, label, ...lim]) => stepper(`${id}.${k}`, label, x[k], ...lim)).join("")}<button type="button" class="ghost danger" data-draft-del="${id}">이 줄 지우기</button></div>` : ""}</div>`;
   }).join("");
   return `<section class="loads"><h3>${title}</h3>${rows}<button type="button" class="ghost" data-draft-add="${dir}">+ ${title} 줄 추가</button></section>`;
+}
+
+// 사진에서 읽은 뒤: 표의 총량과 계산값을 나란히 보여 주고, 헷갈린 줄을 알려 준다
+function photoCheck() {
+  const { photo } = state.draft;
+  if (!photo) return "";
+  const { volume } = oilTotals(draftPattern(state.draft));
+  const left = [...state.draft.f, ...state.draft.r].filter((x) => x.check).length;
+  const same = photo.volume && Math.abs(photo.volume - volume) < 0.06;
+  const total = !photo.volume ? `계산한 총 오일량은 <b>${volume}mL</b>예요. 표에 적힌 값과 같은지 봐 주세요.` : same ? `총 오일량이 표와 같아요(<b>${volume}mL</b>).` : `<b>표는 ${photo.volume}mL인데 계산은 ${volume}mL예요.</b> 잘못 읽은 줄이 있어요.`;
+  return `<div class="photo-check${same ? " good" : ""}" id="photo-check"><p>${total} ${left ? `<b>"확인"이 붙은 ${left}줄</b>을 사진과 비교해 주세요.` : ""}</p><details><summary>사진 보기</summary><img src="${photo.url}" alt="올린 패턴표"></details></div>`;
+}
+
+async function readPhoto(file) {
+  const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
+  try {
+    const { readPatternPhoto } = await import("./photo.js?v=20261230x");
+    const { header, f, r } = await readPatternPhoto(file, say);
+    if (f.length + r.length < 2) { say("표를 찾지 못했어요. 표가 크게 나오게 잘라서 다시 올리거나, 한 줄씩 넣어 주세요."); return; }
+    const length = header.length ?? 43;
+    Object.assign(state.draft, { f, r, length, drop: header.drop ?? length - 5, way: "rows", open: "", photo: { url: URL.createObjectURL(file), volume: header.volume, guessed: [!header.length && "패턴 길이", !header.drop && "후진 시작"].filter(Boolean) } });
+    $("#maker").innerHTML = makerBody();
+    $("#maker").scrollTop = 0;
+    if (state.draft.photo.guessed.length) $("#np-error").textContent = `${state.draft.photo.guessed.join(", ")}은 사진에서 못 읽었어요. 표를 보고 맞춰 주세요.`;
+  } catch {
+    say("사진을 읽지 못했어요. 인터넷 연결을 확인하고 다시 해 보세요.");
+  }
 }
 
 function makerBody() {
   const d = state.draft;
   const way = {
-    rows: () => `<p class="note">패턴표를 보고 그대로 맞추세요. 2L–2R이면 왼쪽 2, 오른쪽 2예요. 거리는 로드와 속도로 자동 계산돼요.</p>${topStep("length")}${topStep("drop")}${draftRows("f", "전진")}${draftRows("r", "후진")}<div class="draft-result" id="draft-result">${draftResult()}</div>`,
+    photo: () => '<p class="note">패턴표 전체가 반듯하고 또렷하게 나온 사진이나 캡처가 좋아요. 사진은 어디에도 보내지 않고 이 기기 안에서만 읽어요.</p><label class="photo-pick">패턴표 사진 고르기<input id="np-photo" type="file" accept="image/*"></label><p id="photo-step" class="note" aria-live="polite"></p>',
+    rows: () => `${photoCheck()}<p class="note">패턴표를 보고 그대로 맞추세요. 2L–2R이면 왼쪽 2, 오른쪽 2예요. 거리는 로드와 속도로 자동 계산돼요.</p>${topStep("length")}${topStep("drop")}${draftRows("f", "전진")}${draftRows("r", "후진")}<div class="draft-result" id="draft-result">${draftResult()}</div>`,
     file: () => '<p class="note">대한볼링협회나 프로볼링협회 게시판에서 받은 txt 파일을 그대로 올리면 돼요.</p><input id="np-file" type="file" accept=".txt,text/plain" aria-label="정비 기계 파일">',
     paste: () => '<p class="note">Kegel, CarryDown, Pinlocity의 전진·후진 표를 복사해 넣으세요.</p><textarea id="np-loads" rows="9" spellcheck="false" aria-label="로드 표" placeholder="2L 2R 4 50 18 0 → 8\n7L 7R 3 50 18 8 → 15"></textarea>',
     simple: () => `<p class="note">로드 표가 없을 때만 쓰세요. 추천은 나오지만 오일 모양은 안 그려져요.</p>${topStep("length")}${topStep("volume")}${topStep("ratio")}`,
@@ -629,20 +657,21 @@ function makerBody() {
   return `<div class="maker-top"><h2>내 패턴 만들기</h2><button type="button" data-act="maker-close" aria-label="닫기">×</button></div>
     <label class="maker-name">패턴 이름<input id="np-name" type="text" maxlength="40" autocomplete="off" value="${esc(d.name)}" placeholder="예: 우리 볼링장 하우스"></label>
     <div class="seg" role="group" aria-label="넣는 방법">${MAKE_WAYS.map(([k, label]) => `<button type="button" data-way="${k}" aria-pressed="${d.way === k}">${label}</button>`).join("")}</div>
-    ${way}<div class="maker-foot"><p id="np-error" role="alert"></p>${d.way === "file" ? "" : '<button type="button" class="primary" data-act="maker-save">저장하고 이 패턴 쓰기</button>'}</div>`;
+    ${way}<div class="maker-foot"><p id="np-error" role="alert"></p>${["file", "photo"].includes(d.way) ? "" : '<button type="button" class="primary" data-act="maker-save">저장하고 이 패턴 쓰기</button>'}</div>`;
 }
 
 function openMaker() {
-  state.draft ??= { name: "", way: "rows", open: "f.0", length: 43, drop: 35, volume: "", ratio: "", f: [{ ...NEW_ROW }], r: [{ ...NEW_ROW, l: 10, r: 10 }] };
+  state.draft ??= { name: "", way: "photo", open: "f.0", length: 43, drop: 35, volume: "", ratio: "", f: [{ ...NEW_ROW }], r: [{ ...NEW_ROW, l: 10, r: 10 }] };
   $("#maker").innerHTML = makerBody();
   $("#maker").showModal();
 }
 
 function setDraft(path, value) {
   const [dir, i, key] = path.split(".");
-  if (key) state.draft[dir][Number(i)][key] = value;
+  if (key) Object.assign(state.draft[dir][Number(i)], { [key]: value, check: false });
   else state.draft[dir] = value;
   if ($("#draft-result")) $("#draft-result").innerHTML = draftResult();
+  if ($("#photo-check")) $("#photo-check > p").innerHTML = photoCheck().match(/<p>(.*?)<\/p>/s)[1];
   if (key) $(`[data-draft-open="${dir}.${i}"]`).innerHTML = (({ l, r, n, s, m }) => `<b>${Number(i) + 1}</b> ${l}L–${r}R <span>${n}로드, 속도 ${s}, ${m}µL</span>`)(state.draft[dir][Number(i)]);
 }
 
@@ -666,7 +695,11 @@ function onMakerClick(e) {
     return;
   }
   if (way) d.way = way;
-  else if (draftOpen) d.open = d.open === draftOpen ? "" : draftOpen;
+  else if (draftOpen) {
+    const [dir, i] = draftOpen.split(".");
+    if (d.open === draftOpen) d[dir][Number(i)].check = false;
+    d.open = d.open === draftOpen ? "" : draftOpen;
+  }
   else if (draftAdd) {
     d[draftAdd].push({ ...(d[draftAdd].at(-1) ?? NEW_ROW) });
     d.open = `${draftAdd}.${d[draftAdd].length - 1}`;
@@ -682,6 +715,7 @@ function onMakerClick(e) {
 
 function onMakerInput({ target: el }) {
   if (el.id === "np-name") state.draft.name = el.value;
+  else if (el.id === "np-photo") { if (el.files[0]) readPhoto(el.files[0]); }
   else if (el.id === "np-file") el.files[0]?.text().then((text) => saveMine(parseMachineFile(text)));
   else if (el.dataset.draft) setDraft(el.dataset.draft, el.value === "" ? "" : Number(el.value));
 }
