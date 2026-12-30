@@ -43,22 +43,25 @@ const state = {
   lane: { ...LANE_DEFAULT, ...JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}"), ...JSON.parse(localStorage.getItem(LANE_KEY) || "{}") },
 };
 
+const isPolished = (finish) => /polish|compound|gloss|ポリッシュ|コンパウンド/i.test(finish ?? "");
+
 function surface(finish) {
   if (!finish) return null;
   const grits = (finish.match(/\d{3,4}/g) || []).map(Number).filter((n) => n >= 180 && n <= 6000);
-  const polished = /polish|compound|ポリッシュ|コンパウンド/i.test(finish);
+  const polished = isPolished(finish);
   if (polished) return 0.15;
   if (!grits.length) return null;
   return clamp((4000 - grits[grits.length - 1]) / 3500, 0, 1);
 }
 
+// 비중은 USBC 공 움직임 연구(2008)의 영향 순서를 따른다: 표면 거칠기와 마찰, 오일 흡수, RG, 디퍼렌셜, 매스바이어스
 function hookParts(b) {
   return [
     [`외피 ${b.cover || "미확인"}`, COVER_BASE[b.cover] ?? 5.5],
-    [`디퍼렌셜 ${b.diff.toFixed(3)}`, (b.diff - 0.04) * 60],
-    [`RG ${b.rg.toFixed(3)}`, (2.52 - b.rg) * 8],
-    ...((b.mb ?? 0) >= 0.012 ? [[`매스바이어스 ${b.mb.toFixed(3)}`, 0.3]] : []),
-    ...(b.rough !== null ? [["표면 마감", (b.rough - 0.4) * 1.2]] : []),
+    [`디퍼렌셜 ${b.diff.toFixed(3)}`, (b.diff - 0.04) * 45],
+    [`RG ${b.rg.toFixed(3)}`, (2.52 - b.rg) * 15],
+    ...((b.mb ?? 0) >= 0.012 ? [[`매스바이어스 ${b.mb.toFixed(3)}`, 0.1]] : []),
+    ...(b.rough !== null ? [["표면 마감", (b.rough - 0.4) * 2.4]] : []),
   ];
 }
 
@@ -85,7 +88,7 @@ function laneMath(plan, line, ball) {
       <div><dt>꺾이는 곳: 길이 ${plan.length} − 31</dt><dd>${plan.board}번</dd></div>
       ${moved ? `<div><dt>오일 경계 ${line.wall}번 쪽으로 옮김</dt><dd>${line.breakBoard}번</dd></div>` : ""}
       <div><dt>겨냥할 곳: 꺾이는 곳 + 5, ${ball ? "공의 세기" : "내 투구"}로 ${signed(aim, 1)}</dt><dd>${line.arrow}번</dd></div>
-      <div class="total"><dt>서는 곳: 파울 라인의 공 위치 ${line.lay} + 발과 공 사이 ${footGap()}</dt><dd>${line.stand}번</dd></div></dl>
+      <div class="total"><dt>서는 곳: 파울 라인의 공 위치 ${line.lay} + 발과 공 사이 ${footGap()}${walkDrift() ? ` + 비스듬히 걷는 만큼 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
     <p class="note">볼링에서 널리 쓰는 경험 법칙을 숫자로 옮긴 것이고, 기준값과 더하는 정도는 이 페이지가 정했어요. 레인 재질, 축 회전, 지공에 따라 실제는 달라지니 출발점으로 쓰세요.</p></section>`;
 }
 
@@ -242,7 +245,7 @@ function bagGaps() {
 
 function surfaceGuide(b) {
   if (b.cover === "폴리에스터" || !b.cover || b.cover === "기타") return "";
-  const polished = /polish|compound|ポリッシュ|コンパウンド/i.test(b.finish);
+  const polished = isPolished(b.finish);
   const earlier = polished ? "광택을 걷어내고 3000방쯤으로 문지르기. 더 일찍 잡게 하려면 2000방" : b.rough === null ? "지금 표면보다 낮은 번호(거친) 패드로 문지르기" : b.rough >= 0.8 ? "이미 거친 표면이에요. 닳아서 매끈해졌으면 같은 번호로 다시 문지르기" : b.rough >= 0.55 ? "1000방처럼 번호가 더 낮은 패드로 문지르기" : "2000방이나 1000방처럼 번호가 낮은 패드로 문지르기";
   const longer = polished ? "이미 광택 표면이에요. 광택이 죽었으면 광택제로 다시 내기" : "4000방처럼 번호가 높은 패드로 문지르기. 더 길게 보내려면 광택 내기";
   const rows = [["출고 상태", b.finish || "자료 없음"], ["더 일찍 구르게", earlier], ["더 길게 보내기", longer]];
@@ -424,16 +427,21 @@ const isLeft = () => state.profile.hand === "left";
 // 미끄러지는 발 안쪽과 공 가운데 사이의 보드 수
 const footGap = () => Number(state.profile.gap) || 7;
 const POCKET = 17.5;
+// 어프로치(약 15피트)를 겨냥 쪽으로 걸어 들어가면 시작한 자리와 파울 라인의 자리가 다르다. 똑바로 걸으면 0
+const walkDrift = () => (state.profile.walk === "straight" ? 0 : 1);
+const standOf = (lay, arrow) => lay + footGap() + walkDrift() * (lay - arrow);
+const layOf = (stand, arrow) => (stand - footGap() + walkDrift() * arrow) / (1 + walkDrift());
 
-const tuneKey = () => [lineKey(), state.lane.ball, state.lane.length, state.lane.speed, state.lane.rpm, footGap()].join("|");
+const tuneKey = () => [lineKey(), state.lane.ball, state.lane.length, state.lane.speed, state.lane.rpm, footGap(), walkDrift()].join("|");
 const tuneNow = () => (state.tune?.key === tuneKey() ? state.tune : { key: tuneKey(), stand: 0, arrow: 0 });
 
 // 서는 곳과 겨냥을 옮긴 만큼 꺾이는 곳과 핀 도착점이 얼마나 움직이는지. 꺾인 뒤 휘는 양은 같다고 본다
 function tuneLine(line, plan) {
   const { stand, arrow } = tuneNow();
   const reach = (plan.length - 15) / 15;
-  const off = arrow * (1 + reach) - stand * reach;
-  return { ...line, stand: line.stand + stand, lay: line.lay + stand, arrow: line.arrow + arrow, breakBoard: Math.round((line.breakBoard + off) * 2) / 2, off, perBoard: reach, tuned: Boolean(stand || arrow) };
+  const lay = (stand + walkDrift() * arrow) / (1 + walkDrift());
+  const off = arrow * (1 + reach) - lay * reach;
+  return { ...line, stand: line.stand + stand, lay: line.lay + lay, arrow: line.arrow + arrow, breakBoard: Math.round((line.breakBoard + off) * 2) / 2, off, perBoard: reach / (1 + walkDrift()), tuned: Boolean(stand || arrow) };
 }
 
 function tuneBar(line) {
@@ -445,7 +453,8 @@ function tuneBar(line) {
   return `<div class="tune">${step("stand", "서는 곳", line.stand, 1)}${step("arrow", "겨냥", line.arrow, 0.5)}<p aria-live="polite" class="${Math.abs(off) <= 1 ? "" : "miss"}">${text}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button>' : ""}</p></div>`;
 }
 
-const stanceNote = (line) => `<section class="stance"><h2>스탠스 조절</h2><p class="note">레인 그림 위의 −, +로 서는 곳과 겨냥을 옮겨 보세요. 이 패턴에서는 겨냥을 그대로 두고 1보드 옮겨 서면 핀 쪽에서 ${line.perBoard.toFixed(1)}보드쯤 반대로 움직여요. 실제로 쳤을 때 두껍게 맞으면 ${isLeft() ? "오른쪽" : "왼쪽"}으로, 얇게 맞으면 ${handSide()}으로 옮겨 서면 돼요.</p>
+const stanceNote = (line) => `<section class="stance"><h2>스탠스 조절</h2><p class="note">레인 그림 위의 −, +로 서는 곳과 겨냥을 옮겨 보세요. 서는 곳은 어프로치에서 출발할 때 미끄러지는 발 안쪽이 놓이는 보드예요. 이 패턴에서는 겨냥을 그대로 두고 1보드 옮겨 서면 꺾이는 곳이 ${line.perBoard.toFixed(1)}보드쯤 반대로 움직여요. 실제로 쳤을 때 두껍게 맞으면 ${isLeft() ? "오른쪽" : "왼쪽"}으로, 얇게 맞으면 ${handSide()}으로 옮겨 서면 돼요.</p>
+  <div class="hand walk" role="group" aria-label="걸어 들어가는 방향">${[["angle", "겨냥 쪽으로 걷기"], ["straight", "똑바로 걷기"]].map(([k, t]) => `<button type="button" data-walk="${k}" aria-pressed="${(k === "straight") === !walkDrift()}">${t}</button>`).join("")}</div>
   <label class="gap">발과 공 사이 (보드)<input id="me-gap" type="number" inputmode="decimal" min="2" max="14" step="0.5" value="${footGap()}"><small>미끄러지는 발 안쪽에서 공 가운데까지예요. 보통 6~8이고 모르면 7로 두세요.</small></label></section>`;
 
 function onTune(value) {
@@ -468,13 +477,13 @@ const lineKey = () => `${isLeft() ? "L" : "R"}|${state.lane.preset === "custom" 
 function lineToUse(plan, ball) {
   const calc = lineFor(plan, ball);
   const saved = state.lines.find((x) => x.key === lineKey() && x.ball === (ball?.id ?? ""));
-  if (saved) return { ...calc, calc, saved, stand: saved.stand, arrow: saved.arrow, breakBoard: saved.breakBoard, lay: saved.stand - footGap() };
+  if (saved) return { ...calc, calc, saved, stand: saved.stand, arrow: saved.arrow, breakBoard: saved.breakBoard, lay: layOf(saved.stand, saved.arrow) };
   const count = state.lines.length;
   if (!count) return { ...calc, calc };
   // 저장한 라인이 적을 때는 조금만 옮긴다
   const shift = (field) => clamp(Math.round(state.lines.reduce((sum, x) => sum + x[field] - x.calc[field], 0) / (count + 1) * 2) / 2, -6, 6);
   const stand = clamp(calc.stand + shift("stand"), 5, 39), arrow = clamp(calc.arrow + shift("arrow"), 2, 35);
-  return { ...calc, calc, count, stand, arrow, lay: stand - footGap(), moved: { stand: stand - calc.stand, arrow: arrow - calc.arrow } };
+  return { ...calc, calc, count, stand, arrow, lay: layOf(stand, arrow), moved: { stand: stand - calc.stand, arrow: arrow - calc.arrow } };
 }
 
 function myLineBox(line, ball) {
@@ -684,7 +693,7 @@ function suggestions(text, attr = "ball", skipId = "") {
 // 오른쪽부터 센 보드마다 전진과 후진에 뿌린 양의 합. 0번은 비워 둔다.
 function boardTotals(rows) {
   const totals = new Array(40).fill(0);
-  for (const [l, r, amount] of rows) for (let n = r; n <= 40 - l; n++) totals[n] += amount;
+  for (const [l, r, amount] of rows) for (let n = r; n <= 40 - l; n++) totals[isLeft() ? 40 - n : n] += amount;
   return totals;
 }
 
@@ -698,7 +707,7 @@ function lineFor(plan, ball) {
   const delta = ball ? ball.hook - plan.target : -plan.bowlerNeed;
   const { rows, known } = oilRows();
   let breakBoard = clamp(plan.board, 3, 18);
-  const totals = known ? (isLeft() ? boardTotals(rows).reverse() : boardTotals(rows)) : null;
+  const totals = known ? boardTotals(rows) : null;
   const middle = known ? meanOf(totals, 18, 22) : 0;
   let wall = null;
   if (known) {
@@ -710,7 +719,7 @@ function lineFor(plan, ball) {
   }
   const arrow = half(breakBoard + 5 + 5 * Math.tanh(delta / 2.5));
   const lay = half(arrow + ((arrow - breakBoard) * 15) / (plan.length - 15));
-  return { breakBoard, arrow, lay, stand: Math.min(half(lay + footGap()), 39), delta, wall };
+  return { breakBoard, arrow, lay, stand: Math.min(half(standOf(lay, arrow)), 39), delta, wall };
 }
 
 // 패턴표 아래쪽 막대그래프: 보드마다 전진과 후진에 뿌린 양의 합
@@ -833,7 +842,7 @@ function laneResults() {
     <p class="note">${isLeft() ? "왼손" : "오른손"} 기준이에요. 보드는 ${handSide()} 거터부터 세요. ${line.saved ? "직접 저장한 라인이에요." : "계산으로 잡은 출발점이니 두세 번 던져 보고 옮기세요."}</p>
     <div class="meter" role="img" aria-label="목표 꺾임 정도 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
     <dl class="traits">
-      <div><dt>레인</dt><dd>${lane}${flat} 길이로만 보면 ${plan.board}번 보드 근처에서 꺾여요(31의 법칙). 바깥 오일이 얇은 패턴은 거기서 더 바깥으로 잡았어요.</dd></div>
+      <div><dt>레인</dt><dd>${lane}${flat} 길이로만 보면 ${plan.board}번 보드 근처에서 오일을 벗어나요(31의 법칙). 눈에 보이게 꺾이는 건 거기서 몇 피트 더 가서예요. 바깥 오일이 얇은 패턴은 거기서 더 바깥으로 잡았어요.</dd></div>
       ${line.wall === null ? "" : `<div><dt>오일 경계</dt><dd>${line.wall > 3 ? `${handSide()} ${line.wall}번 보드예요. 그보다 바깥은 오일이 가운데의 60%보다 적어요.` : "뚜렷한 경계가 없어요. 바깥까지 오일이 고르게 깔려 있어요."}</dd></div>`}
       <div><dt>투구</dt><dd>${style}</dd></div>
     </dl></div></div>
@@ -903,7 +912,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261230z21");
+    const { readPatternPhoto } = await import("./photo.js?v=20261230z22");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1177,7 +1186,7 @@ function spareLine(pins) {
   }
   const arrow = target <= 14.5 ? 20 : 15, k = 15 / pinFt(front);
   const lay = (arrow - target * k) / (1 - k);
-  return { front, target, arrow, lay, stand: clamp(Math.round((lay + footGap()) * 2) / 2, 1, 39), tip };
+  return { front, target, arrow, lay, stand: clamp(Math.round(standOf(lay, arrow) * 2) / 2, 1, 39), tip };
 }
 
 function spareResult() {
@@ -1401,6 +1410,13 @@ $("#detail").addEventListener("click", (e) => {
   if (mine) { onMyLine(mine.dataset.act); return; }
   const savedLine = e.target.closest("[data-line]");
   if (savedLine) { openLine(state.lines[Number(savedLine.dataset.line)]); return; }
+  const walk = e.target.closest("[data-walk]");
+  if (walk) {
+    state.profile.walk = walk.dataset.walk;
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
+    refreshLane();
+    return;
+  }
   const hand = e.target.closest("[data-hand]");
   if (hand) {
     state.profile.hand = hand.dataset.hand;
@@ -1566,6 +1582,7 @@ async function unpackRecords(code) {
   const p = data.profile ?? {}, profile = {};
   for (const [key, lo, hi] of [["speed", 15, 36], ["rpm", 100, 650], ["gap", 2, 14]]) if (numIn(p[key], lo, hi)) profile[key] = numIn(p[key], lo, hi);
   if (p.hand === "left" || p.hand === "right") profile.hand = p.hand;
+  if (p.walk === "angle" || p.walk === "straight") profile.walk = p.walk;
   const keys = (list) => (list ?? []).filter((k) => known.has(k));
   return { bag: balls(data.bag), wish: balls(data.wish), lines, profile, patterns: { mine, hidden: keys(data.patterns?.hidden), added: keys(data.patterns?.added) } };
 }
