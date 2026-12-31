@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z135";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z136";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -971,6 +971,8 @@ function drawTune(pressed) {
   const was = { stand: tuneShown("stand"), arrow: tuneShown("arrow"), x: shoeX() };
   // 공 사진이 깜빡이지 않게 달라진 칸만 바꾼다
   const box = $("#lane-out"), next = document.createElement("div");
+  // 버튼을 누른 직후 다른 화면으로 넘어갔으면 그릴 곳이 없다
+  if (!box) return;
   next.innerHTML = laneResults();
   const olds = [...box.children], news = [...next.children];
   if (olds.length === news.length) olds.forEach((el, i) => { if (!el.isEqualNode(news[i])) el.replaceWith(news[i]); });
@@ -1780,7 +1782,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z135");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z136");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2374,7 +2376,7 @@ function animateLane(before) {
 async function load() {
   const el = $("#detail");
   document.body.dataset.view = "detail";
-  el.innerHTML = '<div class="empty"><p>공 목록을 불러오고 있어요</p></div>';
+  el.innerHTML = `<div class="empty loading"><p>공 목록을 불러오고 있어요</p><div class="skel" aria-hidden="true">${"<i></i>".repeat(8)}</div></div>`;
   try {
     // 자료 다섯 개를 한꺼번에 받는다. index.html이 미리 받기 시작한다
     const side = Promise.all(["data/cores.json", "data/patterns.json", "data/photos.json", "data/fixes.json"].map((url) => fetch(url).then((r) => (r.ok ? r.json() : null), () => null)));

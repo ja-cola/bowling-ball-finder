@@ -838,11 +838,9 @@ section:has(> .fold), .fold > summary h2 { scroll-margin-top: 150px; }
 .rv-marks { grid-template-columns: 1fr 1fr; margin-top: 8px; }
 .rv-steps button, .rv-marks button { min-height: 46px; padding: 0 4px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .rv-marks button { min-height: 52px; background: var(--action); color: #fff; font-size: 16px; }
-.shoe-body { stroke: #fff; stroke-width: 0.7; }
-.shoe-left .shoe-body { fill: #ff4d5e; }
-.shoe-right .shoe-body { fill: #3f8cff; }
-.shoe-toe { fill: #fff; }
-.shoe-lace { stroke: #fff; stroke-width: 0.8; stroke-linecap: round; }
+.shoe-body { fill: #f5f5f7; stroke: #f5f5f7; stroke-width: 0.7; }
+.shoe-toe { fill: #c7c7cc; }
+.shoe-lace { stroke: #1d1d1f; stroke-width: 0.8; stroke-linecap: round; }
 .shoe-in { fill: #1d1d1f; }
 .stance-stick { stroke: var(--action); stroke-width: 1.8; stroke-linecap: round; }
 .stance-tip { fill: var(--action); }
@@ -1240,7 +1238,6 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 [data-theme="light"] :is(.bag-lines button[aria-pressed="true"] small, .lane-form .picked small, .ways button[aria-pressed="true"]) { color: #c7c7cc; }
 [data-theme="light"] .picked .picked-go { color: #7cc0ff; }
 [data-theme="light"] .r1 h3 i { box-shadow: 0 0 0 1.5px #8e8e93; }
-[data-theme="light"] .shoe-body, [data-theme="light"] .shoe-lace { stroke: #c7c7cc; }
 [data-theme="light"] :is(.weights, .core-img.zoom, .core-img:hover) { box-shadow: 0 16px 44px rgba(0, 0, 0, 0.22); }
 /* 브랜드 로고는 어두운 바탕용 그림이다. 흰 글자로 된 로고는 화이트 모드에서 밝기만 뒤집어(색은 그대로) 보이게 한다 */
 [data-theme="light"] .brand-flash:is([src*="900-global"], [src*="brunswick"], [src*="ebonite"], [src*="legends"], [src*="lord-field"], [src*="radical"], [src*="track"], [src*="lane-masters"]) { filter: invert(1) hue-rotate(180deg); }
@@ -1292,3 +1289,24 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 /* 굴러가는 공: 구속만큼 긴 꼬리, 회전수만큼 긴 회전 자국 */
 .roll-trail { fill: none; stroke: #101014; stroke-opacity: 0.3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .roll-streak { fill: none; stroke: #d70015; stroke-opacity: 0.75; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* 신발: 블랙 모드에선 흰색, 화이트 모드에선 검은색 */
+[data-theme="light"] .shoe-body { fill: #1d1d1f; stroke: #1d1d1f; }
+[data-theme="light"] .shoe-toe { fill: #48484a; }
+[data-theme="light"] .shoe-lace { stroke: #f5f5f7; }
+[data-theme="light"] .shoe-in { fill: #8e8e93; }
+/* 디테일 */
+.specs dd, .tile .spec, .weights, .tune-step b, .traits dd, .vs td { font-variant-numeric: tabular-nums; }
+.sale::before, .status[data-status="판매 중"]::before, .status[data-status="출시 예정"]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: middle; translate: 0 -1px; }
+@media (hover: hover) {
+  .tile:hover, .card:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(0, 0, 0, 0.45); }
+  [data-theme="light"] .tile:hover, [data-theme="light"] .card:hover { box-shadow: 0 14px 30px rgba(0, 0, 0, 0.12); }
+  .tile:active, .card:active { transform: scale(0.97); box-shadow: none; }
+}
+.tile, .card { transition: background-color 0.2s, filter 0.2s, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s; }
+[data-theme="light"] .ball.big { filter: drop-shadow(0 24px 26px rgba(0, 0, 0, 0.2)); }
+[data-theme="light"] .tile .ball, [data-theme="light"] .card .ball { filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.16)); }
+/* 불러오는 동안: 글자만 두지 않고 카드 자리를 미리 보여 준다 */
+.empty.loading { padding-top: 6vh; }
+.skel { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.skel i { height: 230px; border-radius: 14px; background: linear-gradient(100deg, var(--surface) 30%, var(--surface-2) 50%, var(--surface) 70%) 0 0 / 300% 100%; animation: skel 1.3s linear infinite; }
+@keyframes skel { from { background-position: 100% 0; } to { background-position: 0 0; } }
