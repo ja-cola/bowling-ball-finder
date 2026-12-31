@@ -1,7 +1,9 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z176";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z177";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z176";
+const APP_V = "20261231z177";
+// 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
+window.ballogStep = "프로그램 시작";
 {
   const pageV = document.querySelector('script[src*="app.js?v="]')?.src.match(/v=(\w+)/)?.[1];
   // 새로 받은 주소(?fresh=)에서는 되풀이하지 않는다. 표식을 저장하지 못하는 브라우저에서도 한 번으로 끝난다
@@ -461,7 +463,7 @@ function bagGaps() {
     const picks = state.balls.filter((b) => b.tier === tier && b.status === "판매 중" && (tier !== "미드" || b.cover !== "우레탄") && !lines.has(b.brand + b.line) && lines.add(b.brand + b.line)).slice(0, 3);
     return `<div class="role missing"><h3>${tier} <b>비어 있어요</b></h3><p class="note">${use}이에요.</p>${grid(picks, null)}</div>`;
   }).join("");
-  return `<section><h2>빈자리 찾기</h2>${rows}${tip("roles", "꼭 네 가지를 다 갖출 필요는 없어요.", `지금 파는 공 중 최근 것을 보여 드려요. 등급은 제조사나 판매처가 나눈 것만 써요.${unknown ? ` 등급을 못 찾은 ${unknown}개는 빼고 봤어요.` : ""}`)}</section>`;
+  return `<section><h2>빈자리 찾기</h2>${rows}${tip("roles", "꼭 네 가지를 다 갖출 필요는 없어요.", `지금 파는 공 중 최근 것을 보여 드려요. 등급은 근거가 있는 것만 써요(제조사나 판매처의 분류, 같은 시리즈 기준).${unknown ? ` 등급을 못 찾은 ${unknown}개는 빼고 봤어요.` : ""}`)}</section>`;
 }
 
 function surfaceGuide(b) {
@@ -1938,7 +1940,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z176");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z177");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2572,11 +2574,14 @@ async function load() {
   try {
     // 자료 다섯 개를 한꺼번에 받는다. index.html이 미리 받기 시작한다
     const side = Promise.all(["data/cores.json", "data/patterns.json", "data/photos.json", "data/fixes.json"].map((url) => fetch(url).then((r) => (r.ok ? r.json() : null), () => null)));
+    window.ballogStep = "공 자료 받는 중";
     const res = await fetch("data/list.json");
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     state.exported = data.exported;
+    window.ballogStep = "나머지 자료 받는 중";
     const [cores, presets, circles, fixes] = await side;
+    window.ballogStep = "자료 정리 중";
     state.circles = circles ?? {};
     // 노션 도감에 아직 옮기지 못한 권장 레인, 외피, 판매 상태
     for (const b of data.balls) {
@@ -2616,12 +2621,16 @@ async function load() {
     else fill.then(() => { if (/[#&](b|vs)=/.test(location.hash)) render(); });
     prepare(data.balls, cores ?? {});
     preparePatterns(presets ?? []);
-  } catch {
-    el.innerHTML = '<div class="empty"><h2>공 목록을 불러오지 못했어요</h2><p>연결을 확인한 뒤 다시 시도하세요.</p><button type="button" class="primary" id="retry">다시 시도</button></div>';
+  } catch (err) {
+    window.ballogStep += ` 실패: ${String(err?.message ?? err).slice(0, 80)}`;
+    window.ballogUp = true;
+    el.innerHTML = '<div class="empty"><h2>공 목록을 불러오지 못했어요</h2><p>연결을 확인한 뒤 다시 시도하세요.</p><button type="button" class="primary" id="retry">다시 시도</button><p class="note" id="load-why"></p></div>';
+    $("#load-why").textContent = window.ballogStep;
     $("#retry").addEventListener("click", load);
     return;
   }
   const tally = (key) => [...state.balls.reduce((m, b) => m.set(b[key], (m.get(b[key]) || 0) + 1), new Map())].filter(([v]) => v).sort((a, b) => b[1] - a[1]).map(([v]) => v);
+  window.ballogStep = "첫 화면 그리는 중";
   fillSelect($("#f-brand"), tally("brand"));
   fillSelect($("#f-cover"), tally("cover"));
   const brandRank = (v) => (BRAND_ORDER.indexOf(v) + 1) || BRAND_ORDER.length + 1;
@@ -3428,6 +3437,7 @@ window.addEventListener("hashchange", (e) => {
   for (const done of [move.ready, move.finished]) done.catch((err) => { if (err.name !== "AbortError") throw err; });
 });
 
+window.ballogStep = "화면 준비 끝";
 load();
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
