@@ -28,7 +28,7 @@ export function makeRun(rand = Math.random) {
     add("pin", first, y);
     if (rand() < 0.35) add("pin", clamp(first + (rand() < 0.5 ? -1 : 1) * (0.2 + rand() * 0.25), 0.08, 0.92), y + 0.12);
   };
-  run.update = (dt, wantX) => {
+  const tick = (dt, wantX) => {
     if (run.over) return [];
     const events = [], move = run.speed() * dt;
     run.t += dt; run.dist += move; run.safe = Math.max(0, run.safe - dt);
@@ -58,6 +58,12 @@ export function makeRun(rand = Math.random) {
       }
     }
     run.items = run.items.filter((it) => it.y > -0.5);
+    return events;
+  };
+  // 한 번에 멀리 가면 그 사이에 스친 핀이나 막대를 놓친다. 레인 폭의 0.02씩 잘게 나눠 계산하고, 공도 그 사이를 고르게 옮긴다
+  run.update = (dt, wantX) => {
+    const steps = Math.max(1, Math.ceil((run.speed() * dt) / 0.02)), from = run.x, events = [];
+    for (let i = 1; i <= steps; i += 1) events.push(...tick(dt / steps, from + (wantX - from) * (i / steps)));
     return events;
   };
   return run;
@@ -216,7 +222,7 @@ export function mountGame(root, store = window.localStorage) {
 
   mainBtn.addEventListener("click", () => {
     sound.wake();
-    if (g.phase === "run") { g.phase = "pause"; mainBtn.textContent = "계속"; say.textContent = "잠깐 멈췄어요."; return; }
+    if (g.phase === "run") { g.phase = "pause"; g.hold = 0; g.drag = false; mainBtn.textContent = "계속"; say.textContent = "잠깐 멈췄어요."; return; }
     if (g.phase === "over") ready("");
     g.phase = "run"; g.last = 0; mainBtn.textContent = "멈춤"; say.textContent = "";
   });
@@ -233,13 +239,15 @@ export function mountGame(root, store = window.localStorage) {
     btn.addEventListener("click", () => { g.want = clamp(g.want + Number(btn.dataset.move) * 0.08, 0, 1); });
   }
   const onKey = (e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { g.hold = e.type === "keydown" ? (e.key === "ArrowLeft" ? -1 : 1) : 0; if (g.phase === "run") e.preventDefault(); } };
-  const onHide = () => { if (document.hidden && g.phase === "run") mainBtn.click(); };
+  // 키를 누른 채 다른 창으로 가면 뗀 것을 알 수 없다. 창을 떠날 때 누르던 입력을 푼다
+  const onBlur = () => { g.hold = 0; g.drag = false; };
+  const onHide = () => { onBlur(); if (document.hidden && g.phase === "run") mainBtn.click(); };
   const onResize = () => { box = size(); };
-  window.addEventListener("keydown", onKey); window.addEventListener("keyup", onKey); window.addEventListener("resize", onResize); document.addEventListener("visibilitychange", onHide);
+  window.addEventListener("keydown", onKey); window.addEventListener("keyup", onKey); window.addEventListener("resize", onResize); window.addEventListener("blur", onBlur); document.addEventListener("visibilitychange", onHide);
 
   const loop = (now) => {
     if (!root.isConnected) {
-      window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKey); window.removeEventListener("resize", onResize); document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("keydown", onKey); window.removeEventListener("keyup", onKey); window.removeEventListener("resize", onResize); window.removeEventListener("blur", onBlur); document.removeEventListener("visibilitychange", onHide);
       sound.stop();
       return;
     }
