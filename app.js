@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z86";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z87";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -739,6 +739,52 @@ async function openCard() {
   box.showModal();
 }
 
+// 치는 중에 쓰는 화면. 큰 숫자와 버튼만 한 화면에 모은다
+function playBody() {
+  const plan = lanePlan(state.lane), ball = findBall(state.lane.ball), line = tuneLine(lineToUse(plan, ball), plan, ball), pattern = allPatterns().find((p) => p.k === state.lane.preset)?.name ?? `${plan.length}피트 패턴`;
+  return `<div class="play-top"><p><b>${esc(pattern)}</b>${ball ? `<span>${esc(ball.name)}</span>` : ""}</p><button type="button" data-play="close" aria-label="닫기">×</button></div>
+    ${bagLines(plan, ball)}
+    <div class="play-nums">${tuneStep("stand", "스탠스", line.stand)}${tuneStep("arrow", "에임스팟", line.arrow)}</div>
+    <p class="play-text${Math.abs(line.off) <= 1 && !line.noPocket ? "" : " miss"}" aria-live="polite">${hitText(line)}</p>
+    ${hitBar(line)}
+    <div class="play-foot"><button type="button" class="ghost" data-tune="reset"${line.tuned ? "" : " disabled"}>처음으로</button><button type="button" class="primary" data-act="line-save"${line.tuned ? "" : " disabled"}>이 라인 저장</button></div>`;
+}
+
+function refreshPlay(pressed) {
+  const box = $("#play");
+  if (!box.open) return;
+  const old = [...box.querySelectorAll(".play-nums b")].map((b) => b.textContent), at = box.querySelector(".bag-lines")?.scrollLeft;
+  box.innerHTML = playBody();
+  if (at) box.querySelector(".bag-lines").scrollLeft = at;
+  if (!held && pressed) box.querySelector(pressed)?.focus({ preventScroll: true });
+  if (calmMotion()) return;
+  box.querySelectorAll(".play-nums b").forEach((b, i) => { if (b.textContent !== old[i]) b.animate([{ transform: `translateY(${Number(b.textContent) > Number(old[i]) ? 40 : -40}%)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 200, easing: "ease-out" }); });
+}
+
+// 치는 동안 폰 화면이 꺼지지 않게 잡아 둔다. 다른 앱에 다녀오면 풀리므로 다시 잡는다
+let awake = null;
+async function stayAwake() {
+  if (!navigator.wakeLock || document.visibilityState !== "visible" || !$("#play").open) return;
+  // 배터리가 적으면 폰이 거절한다. 그때는 평소처럼 꺼지게 둔다
+  awake = await navigator.wakeLock.request("screen").catch(() => null);
+}
+document.addEventListener("visibilitychange", stayAwake);
+$("#play").addEventListener("close", () => { awake?.release(); awake = null; });
+$("#play").addEventListener("click", (e) => {
+  const { play, tune, hit, act, quick } = e.target.closest("button")?.dataset ?? {};
+  if (play) $("#play").close();
+  else if (tune) onTune(tune);
+  else if (hit) onHit(hit);
+  else if (act === "line-save") { onMyLine(act); refreshPlay(); }
+  else if (quick) { [...document.querySelectorAll("#detail [data-quick]")].find((b) => b.dataset.quick === quick)?.click(); refreshPlay(); }
+});
+
+function openPlay() {
+  $("#play").innerHTML = playBody();
+  $("#play").showModal();
+  stayAwake();
+}
+
 function onHit(kind) {
   if (kind === "corner") { state.corner = !state.corner; drawTune('[data-hit="corner"]'); return; }
   const plan = lanePlan(state.lane), ball = findBall(state.lane.ball), base = lineToUse(plan, ball), line = tuneLine(base, plan, ball), now = tuneNow();
@@ -752,19 +798,25 @@ function onHit(kind) {
   drawTune(`[data-hit="${kind}"]`);
 }
 
-function tuneBar(line, plan, ball) {
-  const step = (field, label, value, by) => `<div class="tune-step"><button type="button" data-tune="${field},-${by}" aria-label="${label} ${by}보드 줄이기">−</button><span>${label}<b>${value}</b></span><button type="button" data-tune="${field},${by}" aria-label="${label} ${by}보드 늘리기">+</button></div>`;
+const tuneStep = (field, label, value, by = 0.5) => `<div class="tune-step"><button type="button" data-tune="${field},-${by}" aria-label="${label} ${by}보드 줄이기">−</button><span>${label}<b>${value}</b></span><button type="button" data-tune="${field},${by}" aria-label="${label} ${by}보드 늘리기">+</button></div>`;
+
+// 이 라인이 어디에 맞는지 한마디로
+function hitText(line) {
   const inner = isLeft() ? "오른쪽" : "왼쪽", { off } = line;
-  const text = line.saved && !line.tuned ? "내가 저장한 라인이에요." : line.noPocket ? "이 구속과 회전수로는 포켓 라인을 못 찾았어요."
+  return line.saved && !line.tuned ? "내가 저장한 라인이에요." : line.noPocket ? "이 구속과 회전수로는 포켓 라인을 못 찾았어요."
     : line.breakBoard < 1 ? "거터로 빠져요."
     : Math.abs(off) <= 1 ? "포켓에 맞아요."
     : `포켓보다 ${Math.abs(off).toFixed(1)}보드 ${off > 0 ? `${inner}, 두꺼워요.` : `${handSide()}, 얇아요.`}`;
+}
+
+function tuneBar(line, plan, ball) {
+  const text = hitText(line), { off } = line;
   const angle = line.physics && !line.gutter ? ` 입사각 ${line.angle.toFixed(1)}도.` : "";
   const percent = (v) => Math.round(v * 100), now = line.physics ? simulate(plan, ball, line.lay, line.arrow, rollAxis(), line.feel) : null;
   const usual = now && percent(oddsAt(plan, ball, line.lay, line.arrow, line.feel));
   // 추천 라인 240가지(패턴 60개, 투구 4가지)에서 4분의 1은 47%보다 낮고 4분의 1은 53%보다 높았다
   const odds = now ? `<span class="odds">이대로 들어가면 스트라이크 <b>${now.gutter ? 0 : percent(strikeChance(now.hit, now.angle))}%</b><small>조금씩 빗나가는 것까지 넣으면 ${usual}%쯤, ${usual >= 53 ? "높은 편" : usual >= 47 ? "보통" : "낮은 편"}</small></span>` : "";
-  return `<div class="tune">${step("stand", "스탠스", line.stand, 0.5)}${step("arrow", "에임스팟", line.arrow, 0.5)}<p aria-live="polite" class="${Math.abs(off) <= 1 && !line.noPocket ? "" : "miss"}">${text}${angle}${odds}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button><button type="button" data-act="line-save">이 라인 저장</button>' : ""}</p></div>`;
+  return `<div class="tune">${tuneStep("stand", "스탠스", line.stand)}${tuneStep("arrow", "에임스팟", line.arrow)}<p aria-live="polite" class="${Math.abs(off) <= 1 && !line.noPocket ? "" : "miss"}">${text}${angle}${odds}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button><button type="button" data-act="line-save">이 라인 저장</button>' : ""}</p></div>`;
 }
 
 const ROLL_NOTES = {
@@ -866,7 +918,8 @@ function drawTune(pressed) {
   if (olds.length === news.length) olds.forEach((el, i) => { if (!el.isEqualNode(news[i])) el.replaceWith(news[i]); });
   else box.replaceChildren(...next.childNodes);
   watchLane();
-  if (!held) document.querySelector(pressed)?.focus({ preventScroll: true });
+  refreshPlay(pressed);
+  if (!held && !$("#play").open) document.querySelector(pressed)?.focus({ preventScroll: true });
   if (calmMotion()) return;
   for (const field of ["stand", "arrow"]) rollNumber(field, was[field]);
   const mark = document.querySelector(".stance-mark");
@@ -1382,7 +1435,7 @@ function laneDiagram(plan, line, ball) {
     ${stanceMark(line.stand)}
     ${ROLL_PARTS}
   </svg>
-  <button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>${wayBar(line)}${hitBar(line)}${line.noPocket ? "" : '<button type="button" class="card-open" data-act="card">이 라인 그림으로 보내기</button>'}
+  <button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>${line.noPocket ? "" : '<button type="button" class="play-open" data-act="play">치면서 맞추기</button>'}${wayBar(line)}${line.noPocket ? "" : '<button type="button" class="card-open" data-act="card">이 라인 그림으로 보내기</button>'}
   <figcaption>${known ? `진할수록 오일이 많아요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""}` : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b>"} 아래는 보드 번호, 오른쪽은 거리(피트), 점은 브레이크 스팟이에요. 확률은 USBC 핀 실험으로 낸 어림값이고, 실제 기록은 200점 볼러가 50%, PBA 선수가 58%쯤이에요.</figcaption></figure>`;
 }
 
@@ -1580,6 +1633,7 @@ function laneResults() {
     <h2>${ball ? esc(ball.name) + "로 칠 때" : "이 패턴의 기본 라인"}</h2>
     ${ball ? "" : `<p class="note">공을 안 골라서, 이 레인에 맞는 세기의 공으로 계산했어요.</p>`}
     ${fit ? `<p class="verdict">${fit}</p><p class="note">HOOK ${ball.hook.toFixed(1)}, 이 레인에 맞는 점수는 ${plan.target.toFixed(1)}이에요.</p>` : `<p class="note">${unknown ? `"${esc(state.lane.ball)}"라는 공을 못 찾았어요. 이름을 다시 확인해 주세요. 지금은 기본 라인이에요.` : "위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요."}</p>`}
+    <details class="fold why" data-keep="why"${state.open.why ?? matchMedia("(min-width: 901px)").matches ? " open" : ""}><summary><h2>이 레인 자세히</h2></summary>
     <p class="note">${isLeft() ? "왼손" : "오른손"} 기준이에요. 보드는 ${handSide()} 거터부터 세요. ${line.saved ? "직접 저장한 라인이에요." : "계산한 값이니 쳐 보고 조금씩 옮기세요."}</p>
     <div class="meter" role="img" aria-label="맞는 HOOK 점수 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
     <dl class="traits">
@@ -1587,7 +1641,7 @@ function laneResults() {
       ${line.physics && !line.gutter ? `<div><dt>입사각</dt><dd>${line.angle.toFixed(1)}도로 들어가요. ${line.angle < 3 ? "작은 편이라 정확히 맞아야 스트라이크가 나요." : line.angle < 4.5 ? "무난한 각이에요." : "큰 편이라 조금 빗나가도 스트라이크가 잘 나요."} 6도에 가까울수록 좋아요.</dd></div>` : ""}${line.noPocket ? '<div><dt>주의</dt><dd>지금 구속과 회전수로는 포켓에 잘 들어가는 라인을 못 찾았어요. 더 약한 공을 쓰거나 구속을 올려 보세요. 아래 라인은 길이로만 잡은 어림값이에요.</dd></div>' : ""}
       ${line.wall === null ? "" : `<div><dt>오일 경계</dt><dd>${line.wall > 3 ? `${handSide()} ${line.wall}번 보드예요. 그 바깥은 오일이 적어요.` : "뚜렷한 경계가 없어요. 바깥까지 오일이 고르게 깔려 있어요."}</dd></div>`}
       <div><dt>투구</dt><dd>${style}</dd></div>
-    </dl></div></div>
+    </dl></details></div></div>
     <nav class="jump" aria-label="이 화면에서 바로 가기">${LANE_JUMPS.map(([to, name]) => `<button type="button" data-go="${to}">${name}</button>`).join("")}<a href="#spare">스페어</a></nav>
     ${fold("wear", wearNote(line, ball))}
     ${fold("stance", stanceNote(line))}
@@ -1657,7 +1711,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z86");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z87");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1840,7 +1894,7 @@ function onPatternInput(el) {
   return true;
 }
 
-const LANE_JUMPS = [[".lane-view", "레인"], [".stance", "스탠스"], ["#roll-sec", "롤 비교"], [".my-line", "내 라인"], ["#fit-sec", "맞는 공"], ["#oil-sec", "오일량"], [".method", "계산"]];
+const LANE_JUMPS = [[".lane-view", "레인"], ["#wear-sec", "게임 뒤"], [".stance", "스탠스"], ["#roll-sec", "롤 비교"], [".my-line", "내 라인"], ["#fit-sec", "맞는 공"], ["#oil-sec", "오일량"], [".method", "계산"]];
 const setupText = () => esc([`${state.lane.speed}km/h`, `${state.lane.rpm} RPM`, isLeft() ? "왼손" : "오른손", ROLLS.find(([deg]) => deg === rollAxis())?.[1] ?? "중간", findBall(state.lane.ball)?.name].filter(Boolean).join(", "));
 
 // 레인 그림이 보이는 동안에는 같은 숫자가 있는 아래쪽 막대를 숨긴다
@@ -2226,8 +2280,7 @@ $("#detail").addEventListener("click", (e) => {
   }
   if (e.target.closest('[data-act="patterns-open"]')) { const list = $(".pattern-more"); list.open = !list.open; return; }
   if (e.target.closest('[data-act="card"]')) { openCard(); return; }
-  const hit = e.target.closest("[data-hit]");
-  if (hit) { onHit(hit.dataset.hit); return; }
+  if (e.target.closest('[data-act="play"]')) { openPlay(); return; }
   const mates = e.target.closest("[data-mates]");
   if (mates) {
     state.profile.mates = Number(mates.dataset.mates);
