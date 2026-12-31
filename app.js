@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z232";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z233";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z232";
+const APP_V = "20261231z233";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -496,7 +496,7 @@ function myPage() {
     + (seen.length ? myPart("my-seen", "최근 본 공", grid(seen, null)) : "")
     + bagGaps()
     + `<section class="my-part"><h2>백업하고 보내기</h2><p class="note">기록은 이 브라우저에만 있어요. 폰을 바꿀 땐 백업 링크를 쓰세요.</p>
-      <div class="my-actions"><button type="button" class="primary" data-act="backup">내 기록 백업</button>${state.bag.size ? '<button type="button" class="ghost" data-act="share">볼링백만 보내기</button>' : ""}<button type="button" class="ghost" data-act="intro">사용법 다시 보기</button></div><output id="share-out"></output></section>`;
+      <div class="my-actions"><button type="button" class="primary" data-act="backup">내 기록 백업</button>${state.bag.size ? '<button type="button" class="ghost" data-act="share">My Bag 공 목록 보내기</button>' : ""}<button type="button" class="ghost" data-act="intro">사용법 다시 보기</button></div><output id="share-out"></output></section>`;
 }
 
 function bagGaps() {
@@ -1086,7 +1086,7 @@ function wearNote(line, ball) {
 }
 
 const stanceNote = (line) => `<section class="stance"><h2>스탠스 조절</h2><p class="note">−, +로 옮겨 보세요. 스탠스는 출발할 때 ${isLeft() ? "오른발" : "왼발"} 안쪽의 보드예요. 여기서 1보드 안쪽에 서면 ${line.perBoard === null ? "공이 거터로 갈 수 있어요" : Math.abs(line.perBoard) < 0.3 ? "핀 쪽에서는 거의 같은 곳으로 와요. 조금 빗나가도 괜찮은 자리예요" : `핀 쪽에서 ${Math.abs(line.perBoard).toFixed(1)}보드쯤 ${line.perBoard < 0 ? "바깥" : "안"}쪽으로 가요`}. 두껍게 맞으면 ${isLeft() ? "오른쪽" : "왼쪽"}으로, 얇게 맞으면 ${handSide()}으로 옮기세요.</p>
-  <p class="note">스텝과 퍼스널 넘버는 맨 위 내 투구의 "바꾸기"에서 바꿔요.</p></section>`;
+  <p class="note">스텝과 퍼스널 넘버는 맨 위 구속·회전수 줄의 "바꾸기"에서 바꿔요.</p></section>`;
 
 function onTune(value) {
   if (value === "reset") state.tune = null;
@@ -1361,6 +1361,8 @@ function setLine(line) {
     for (const key of THROW) { if (state.profile[key] !== set[key]) continue; if (was[key] === undefined) delete state.profile[key]; else state.profile[key] = was[key]; }
     localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
     render();
+    // 치면서 맞추기 창이 열려 있으면 그 안의 숫자도 되돌린 투구로 다시 계산한다
+    if ($("#play").open) refreshPlay();
   });
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
 }
@@ -1828,7 +1830,7 @@ function fitScore(b, plan, target, want, owned) {
     ["공 세기", want.use === "control" ? 35 : 50, Math.exp(-(((b.hook - target) / 0.9) ** 2) / 2)],
     ["꺾이는 모양", want.use === "control" ? 40 : 25, b.cover in COVER_SHAPE ? 1 - Math.min(1, Math.abs(shape - like) / 1.2) : 0.4],
     ["회사 권장 레인", 10, level === null ? null : clamp(1 - Math.abs(level - (PICK_LEVEL[want.oil] - (want.use === "dry" ? 1 : 0))) / 2, 0, 1)],
-    ["가방 빈자리", 10, gap === null ? null : Math.min(1, gap / 1.2)],
+    ["My Bag 빈자리", 10, gap === null ? null : Math.min(1, gap / 1.2)],
     ["최근 나온 공", 5, clamp((5 - years) / 3, 0, 1)],
   ].filter(([, , v]) => v !== null);
   const total = parts.reduce((sum, [, w]) => sum + w, 0);
@@ -1868,7 +1870,7 @@ function pickResults() {
       ${spare ? "" : `<dl class="fit">${fits.get(top.id).parts.map(([name, , v]) => `<div><dt>${name}</dt><dd><i style="width:${Math.round(v * 100)}%"></i></dd></div>`).join("")}</dl>`}
       ${top.hasSpec ? `<button type="button" class="ghost" data-pick-lane="${esc(top.label)}">이 공으로 라인 보기</button>` : '<p class="note">스펙 자료가 없는 공이라 라인 계산은 못 해요.</p>'}</section>
     ${section("이 공들도 맞아요", grid(rest, spare ? null : { fits }), spare ? "최근에 나온 순서예요." : "조건에 맞는 정도를 100점으로 매긴 순서예요.")}
-    ${tip("pick-why", "사기 전에 프로샵에 한 번 물어보세요.", `지금 파는 공만 골랐어요.${owned.length ? " 가방에 있는 공은 뺐어요." : ""}${skipped ? ` 내 볼링공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_SHORT}`} ${spare ? "" : `추천 점수 비율(${want.use === "control" ? "세기 35, 모양 40" : "세기 50, 모양 25"}, 나머지 25)도 임의로 정했어요. `}`)}`;
+    ${tip("pick-why", "사기 전에 프로샵에 한 번 물어보세요.", `지금 파는 공만 골랐어요.${owned.length ? " My Bag에 있는 공은 뺐어요." : ""}${skipped ? ` 내 볼링공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_SHORT}`} ${spare ? "" : `추천 점수 비율(${want.use === "control" ? "세기 35, 모양 40" : "세기 50, 모양 25"}, 나머지 25)도 임의로 정했어요. `}`)}`;
 }
 
 // 받침이 있으면 앞의 조사. 숫자는 읽는 소리(영일이삼…)로 본다
@@ -2103,7 +2105,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z232", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z233", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2617,7 +2619,7 @@ function placeName(hash) {
   const known = { "#bag": "My Bag으로", "#pick": "추천으로", "#lane": "오일 패턴으로", "#spare": "스페어로" }[hash];
   if (known) return known;
   if (hash.startsWith("#vs=")) return "공 비교로";
-  if (hash.startsWith("#bag=")) return "받은 볼링백으로";
+  if (hash.startsWith("#bag=")) return "받은 My Bag으로";
   const ball = hash.startsWith("#b=") && state.byId.get(new URLSearchParams(hash.slice(1)).get("b"));
   return ball ? `${ball.name} 화면으로` : null;
 }
@@ -2656,7 +2658,7 @@ function render() {
   for (const el of document.querySelectorAll(".brandbar, .filters")) el.hidden = state.tab === "bag";
   if (state.tab === "bag") $("#filter-panel").hidden = true;
   $("#filter-toggle").setAttribute("aria-expanded", String(!$("#filter-panel").hidden));
-  $("#headline").innerHTML = state.shared ? `받은 볼링백. <span>공 ${state.shared.size}개예요. 담으면 My Bag에 더해져요.</span>` : state.tab === "bag" ? "My Bag." : "Lookin' for?";
+  $("#headline").innerHTML = state.shared ? `받은 My Bag. <span>공 ${state.shared.size}개예요. 담으면 My Bag에 더해져요.</span>` : state.tab === "bag" ? "My Bag." : "Lookin' for?";
   renderList();
   if (hash === "#lane") { renderLane(); window.scrollTo(0, 0); } else if (hash === "#pick") { renderPick(); window.scrollTo(0, 0); } else if (hash === "#spare") { renderSpare(); window.scrollTo(0, 0); } else if (hash === "#game") { renderGame(); window.scrollTo(0, 0); } else if (params.has("save")) { renderRestore(params.get("save")); window.scrollTo(0, 0); } else if (params.has("vs")) { renderCompare(params.get("vs").split(",")); window.scrollTo(0, 0); } else renderDetail();
   if (document.body.dataset.view === "list") {
@@ -3174,7 +3176,7 @@ function onCare({ games, care }) {
   };
   keep(note);
   // 되돌릴 때는 그 손질만 무른다. 그 사이 더한 게임 수와 적은 메모는 그대로 둔다
-  if (care) toast(`${CARE.find(([key]) => key === care)[1]} 게임 수를 다시 세요`, () => {
+  if (care) toast(`${CARE.find(([key]) => key === care)[1]} 기록했어요. 0게임부터 다시 셀게요`, () => {
     // 손질 뒤 더하거나 뺀 게임 수는 전체 게임 수의 변화로 센다(손질한 칸은 0에서 더 내려가지 못해 뺀 것이 안 남는다)
     const now = { ...state.notes[id] }, at = before?.[`${care}At`];
     now[care] = now[`${care}Was`] ?? before?.[care] ?? 0;
@@ -3255,7 +3257,7 @@ async function renderRestore(code) {
     el.innerHTML = '<header class="lane-head"><h1>기록 불러오기</h1><p class="lead">링크가 잘렸거나 잘못됐어요. 백업한 링크를 끝까지 복사했는지 확인해 주세요.</p></header><a class="ghost" href="#bag">My Bag으로</a>';
     return;
   }
-  const facts = [["볼링백", `${got.bag.length}개`], ["찜", `${got.wish.length}개`], ["내 라인", `${got.lines.length}개`], ["지공 메모", `${Object.keys(got.notes).length}개`], ["직접 만든 패턴", `${got.patterns.mine.length}개`], ["구속, 회전수", got.profile.speed && got.profile.rpm ? `${got.profile.speed}km/h, ${got.profile.rpm} RPM` : "없음"]];
+  const facts = [["My Bag", `${got.bag.length}개`], ["찜", `${got.wish.length}개`], ["내 라인", `${got.lines.length}개`], ["지공 메모", `${Object.keys(got.notes).length}개`], ["직접 만든 패턴", `${got.patterns.mine.length}개`], ["구속, 회전수", got.profile.speed && got.profile.rpm ? `${got.profile.speed}km/h, ${got.profile.rpm} RPM` : "없음"]];
   el.innerHTML = `<header class="lane-head"><h1>기록 불러오기</h1><p class="lead">이 링크에 들어 있는 기록이에요. 이 기기에만 있는 기록은 그대로 둬요.</p></header>
     <dl class="traits">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
     <p class="note">같은 라인이 양쪽에 있으면 스탠스 숫자는 링크의 것으로 바뀌고, 점수는 합쳐요. 공 관리 게임 수는 더 큰 쪽(손질은 더 나중 쪽)을 남겨요.</p>
