@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z76";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z77";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -212,7 +212,8 @@ function filtered() {
   const power = $("#f-power").value, sort = $("#f-sort").value;
   const inPower = (b) => !power || b.tier === power;
   state.guess = false;
-  if (inBag) return state.balls.filter((b) => (state.shared || state.bag).has(b.id));
+  // 가방은 칠 때 고르는 순서대로, 센 공부터
+  if (inBag) return state.balls.filter((b) => (state.shared || state.bag).has(b.id)).sort((x, y) => (y.hook ?? -1) - (x.hook ?? -1));
   const source = LISTS[state.feed] ? LISTS[state.feed]().map((id) => state.byId.get(id)).filter(Boolean) : state.balls;
   const found = searchBalls(source, text);
   state.guess = found.guess;
@@ -337,7 +338,7 @@ function myProfile() {
       ${seg("hand", isLeft() ? "left" : "right", [["right", "오른손"], ["left", "왼손"]], "던지는 손")}<span class="set-title">공 회전 방향</span>${seg("axis", rollAxis(), ROLLS, "공 회전 방향")}<span class="set-title">스텝</span>${seg("walk", walkDrift() ? "angle" : "straight", WALKS, "걸어 들어가는 방향")}${gapField()}
       <p class="note" id="me-note">${profileNote()}</p>${rpmMeter()}</details>
     <div class="my-counts">${counts.map(([to, name, n]) => `<button type="button" ${n || to === "#my-balls" ? "data-go" : "data-make"}="${to}"><b>${n}</b>${name}</button>`).join("")}</div>
-    <h2 class="my-title" id="my-balls">내 볼링공</h2>`;
+    <div class="my-head"><h2 class="my-title" id="my-balls">내 볼링공</h2>${bagBalls().length > 1 ? `<a class="head-link" href="#vs=${[...bagBalls()].sort((a, b) => b.hook - a.hook).slice(0, 2).map((b) => b.id).join(",")}">내 공끼리 비교</a>` : ""}</div>`;
 }
 
 function myPage() {
@@ -755,6 +756,14 @@ const lineKey = () => `${isLeft() ? "L" : "R"}|${state.lane.preset === "custom" 
 function lineToUse(plan, ball) {
   const calc = lineFor(plan, ball);
   const saved = state.lines.find((x) => x.key === lineKey() && x.ball === (ball?.id ?? ""));
+  // 계산으로도 포켓에 들어가는 라인이면 각도와 확률까지 보여 준다. 계산과 어긋나면 직접 쳐 본 쪽을 믿고 계산값은 숨긴다
+  if (saved && calc.physics) {
+    const lay = layOf(saved.stand, saved.arrow), now = simulate(plan, ball, lay, saved.arrow);
+    if (!now.gutter && Math.abs(now.hit - POCKET) <= 1 && Math.abs(now.breakBoard - saved.breakBoard) <= 1) {
+      const ways = calc.ways.map((x) => ({ ...x, stand: x.stand + calc.stand - saved.stand, arrow: x.arrow + calc.arrow - saved.arrow }));
+      return { ...calc, ...now, calc, saved, stand: saved.stand, arrow: saved.arrow, breakBoard: saved.breakBoard, lay, ways };
+    }
+  }
   if (saved) return { ...calc, calc, saved, physics: false, stand: saved.stand, arrow: saved.arrow, breakBoard: saved.breakBoard, lay: layOf(saved.stand, saved.arrow) };
   const count = state.lines.length;
   if (!count) return { ...calc, calc };
@@ -1452,7 +1461,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z76");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z77");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1658,7 +1667,7 @@ function renderLane() {
   const field = (id, label, hint, attrs) => `<label>${label}<input id="lane-${id}" inputmode="decimal" value="${esc(v[id])}" ${attrs}><small>${hint}</small></label>`;
   el.innerHTML = `
     <a class="back" href="#">목록으로</a>
-    <header class="lane-head"><h1>오일 패턴</h1>
+    <header class="lane-head"><h1>오일 패턴</h1><a class="head-link" href="#spare">스페어 치는 법</a>
       <p class="lead">패턴을 고르면 어디 서서 어디를 볼지 나와요.</p></header>
     <form class="lane-form" id="lane-form">
       <div class="wide" id="pattern-box">${patternBox()}</div>

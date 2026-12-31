@@ -980,3 +980,10 @@ button.picked { position: relative; width: 100%; border: 0; font: inherit; text-
   #lane-out .lane-fig > :not(.lane-svg) { grid-column: 2; margin: 0; }
   #lane-out .lane-fig { scroll-margin-top: 12px; }
 }
+.head-link { display: inline-flex; align-items: center; flex: none; min-height: 44px; padding: 0 16px; border-radius: 22px; background: var(--surface); color: var(--link); font-size: 15px; font-weight: 600; }
+.lane-head:has(.head-link) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; }
+.lane-head:has(.head-link) .lead { grid-column: 1 / -1; }
+.my-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin-top: 18px; }
+.my-head .my-title { width: auto; margin: 0; }
+.my-card > summary h2 { flex: none; white-space: nowrap; }
+.my-card > summary span { text-align: right; word-break: keep-all; }
