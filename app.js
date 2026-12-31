@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z106";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z107";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1622,7 +1622,9 @@ function renderPick() {
 }
 
 function markPick() {
-  for (const btn of document.querySelectorAll(".pick-form [data-pick]")) if (btn.dataset.pick in state.pick) btn.setAttribute("aria-pressed", state.pick[btn.dataset.pick] === btn.dataset.value);
+  // 기준 공은 저장된 값이 아니라 실제로 쓰는 공으로 표시한다(저장한 공에 스펙이 없으면 가방의 공을 대신 쓴다)
+  const now = { ...state.pick, base: pickBase()?.id ?? "" };
+  for (const btn of document.querySelectorAll(".pick-form [data-pick]")) if (btn.dataset.pick in now) btn.setAttribute("aria-pressed", now[btn.dataset.pick] === btn.dataset.value);
   for (const el of document.querySelectorAll('[data-ask="oil"], [data-ask="move"], .pick-more .profile')) el.hidden = state.pick.use === "spare" || (state.pick.use === "control" && el.dataset.ask === "move");
 }
 
@@ -1761,7 +1763,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z106");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z107");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
