@@ -1283,7 +1283,8 @@ details[open]::details-content { block-size: auto; opacity: 1; }
   #play::backdrop { background: rgba(0, 0, 0, 0.62); }
   .play-nums { grid-template-columns: 1fr 1fr; }
   #play .bag-lines { margin: 0 -26px; padding-inline: 26px; }
-  .play-foot { position: static; margin: 4px -26px 0; padding: 14px 26px 22px; border-radius: 0 0 28px 28px; background: none; }
+  /* 화면이 낮아 카드 안을 스크롤해야 할 때도 저장 버튼은 늘 보이게 */
+  .play-foot { position: sticky; bottom: 0; margin: auto -26px 0; padding: 14px 26px 22px; border-radius: 0 0 28px 28px; background: var(--bg); }
 }
 /* 화이트 모드의 거터: 검은 띠가 아니라 밝은 홈으로 */
 [data-theme="light"] .lane-gutter { fill: #dcdce1; }
