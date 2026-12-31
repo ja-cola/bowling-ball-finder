@@ -81,7 +81,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--action);
 .spec { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 10px; font-size: 14px; color: var(--ink-3); }
 .sale { position: absolute; top: 16px; left: 20px; font-size: 14px; font-weight: 600; color: var(--ok); }
 .more { display: block; margin: 36px auto 0; min-width: 200px; min-height: 44px; padding: 0 22px; border: 0; background: var(--action); color: var(--on-action); border-radius: 980px; font-size: 19px; cursor: pointer; }
-.more:hover { filter: brightness(1.1); }
+.more:hover { filter: brightness(0.9); }
 
 .ball { width: 56px; height: 56px; flex: none; border-radius: 50%; object-fit: cover; background: var(--surface-2); }
 .ball.none { display: inline-block; border: 1px solid var(--line); }
@@ -104,7 +104,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--action);
 .lead { text-align: center; margin-inline: auto; }
 .primary, .ghost { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; cursor: pointer; font-size: 19px; }
 .primary { min-width: 190px; padding: 0 22px; border: 1px solid var(--action); background: var(--action); color: var(--on-action); border-radius: 980px; }
-.primary:hover { filter: brightness(1.1); }
+.primary:hover { filter: brightness(0.9); }
 .primary[aria-pressed="true"] { background: none; color: var(--link); border-color: var(--link); }
 .ghost { border: 0; background: none; color: var(--link); padding: 0; }
 .ghost:hover { text-decoration: underline; }
