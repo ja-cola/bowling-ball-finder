@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z102";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z103";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -583,7 +583,7 @@ function renderDetail() {
     ${body}
     ${fold("surface", surfaceGuide(b))}
     ${fold("facts", `<section><h2>스펙</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
-      <p class="note">RG와 Diff는 15파운드 기준이에요.${state.weights[b.id] ? " 위쪽 숫자를 누르면 다른 무게도 나와요." : ""} 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.</p></section>`)}
+      <p class="note" id="facts-note">${factsNote(b)}</p></section>`)}
     <section class="method"><h2>어떻게 계산했나요</h2>
       ${b.hook === null ? "" : `<h3>이 공의 HOOK 점수</h3>${tip("hook-fit", "얼마나 정확한가요", `회사가 권장 레인을 밝힌 공 ${LANE_CHECKED}개와 견주면 센 공과 약한 공의 순서가 꽤 비슷했어요(상관계수 0.76, 1이면 똑같아요). 맞힌 비율은 아니에요. 다르게 나오는 공도 있어서, 그 공들은 회사 말을 절반 반영했어요.`)}${sumTable(hookParts(b), "HOOK 점수", b.hook)}<h3>비슷한 공</h3>`}
       ${tip("sim-how", "어떻게 비교하나요", `두 공의 RG 차이(0.03을 한 단위로), Diff 차이(0.008), 매스바이어스 차이(0.008), 외피 종류, 코어의 대칭 여부, 표면 마감의 거칠기를 모두 합쳐서 얼마나 다른지 계산해요. 다른 점이 없으면 100%이고, 많이 다를수록 낮아져요. 사람이 고른 게 아니라 모든 공을 같은 공식으로 계산했어요. 자료는 볼링공 도감(${esc(state.exported)} 기준, ${state.balls.length.toLocaleString("ko-KR")}개)에서 가져왔어요. 스펙이 없는 공은 계산에서 빠져요.`)}</section>`;
@@ -1757,7 +1757,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z102");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z103");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2149,6 +2149,8 @@ function closeSpecs(keep) {
   for (const el of document.querySelectorAll(".spec-box.open")) if (el !== keep) { el.classList.remove("open"); el.setAttribute("aria-expanded", "false"); }
 }
 
+const factsNote = (b) => `RG와 Diff는 15파운드 기준이에요.${state.weights[b.id] ? " 위쪽 숫자를 누르면 다른 무게도 나와요." : ""} 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.`;
+
 function currentId() {
   return new URLSearchParams(location.hash.slice(1)).get("b") || "";
 }
@@ -2298,6 +2300,7 @@ async function load() {
       state.weights = weights;
       const box = $(".hero .spec-box"), ball = state.byId?.get(state.shownId);
       if (box && ball) box.outerHTML = specBlock(ball);
+      if (ball && $("#facts-note")) $("#facts-note").textContent = factsNote(ball);
     });
     const fill = fetch("data/rest.json").then((r) => (r.ok ? r.json() : {}), () => ({})).then((rest) => {
       for (const b of data.balls) {
