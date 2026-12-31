@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z99";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z100";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -60,7 +60,7 @@ const state = {
 // 처음에는 한 줄만 보이고, 흐린 '자세히'를 누르면 나머지가 나온다. 문장이 아니라 제목이면 제목째 흐리게 둔다
 const tip = (key, line, more) => `<details class="tip" data-keep="${key}"${state.open[key] ? " open" : ""}><summary>${line.endsWith(".") ? line : `<span>${line}</span>`} <i></i></summary><p>${more}</p></details>`;
 
-const isPolished = (finish) => /polish|compound|gloss|ポリッシュ|コンパウンド/i.test(finish ?? "");
+const isPolished = (finish) => /polish|compound|gloss|power\s*edge|ポリッシュ|コンパウンド/i.test(finish ?? "");
 
 function surface(finish) {
   if (!finish) return null;
@@ -121,9 +121,9 @@ function physicsMath(line, plan) {
   const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
   const launch = Math.atan2((line.lay - line.arrow) * 0.02703, 4.572) * 180 / Math.PI;
   return `<h3>추천 라인</h3>${tip("how-line", "어떻게 고르나요", "오일 양으로 보드마다 마찰을 정하고, 공이 미끄러지다 구르는 움직임을 계산해요. 에임스팟이 1보드쯤 빗나가도 스트라이크가 잘 나오는 라인을 골라요. 스트라이크 확률은 공이 핀에 닿는 자리와 각도로 USBC 핀 실험에서 찾은 값이에요.")}
-    <dl class="sum">${row("파울 라인에서 공 놓는 곳", `${line.lay}번`)}${row(`15피트에서 에임스팟(출발각 ${launch.toFixed(1)}도)`, `${line.arrow}번`)}${row(`오일을 벗어나는 곳(31의 법칙으로는 ${plan.board}번)`, `${line.exit.toFixed(1)}번`)}${row(`가장 바깥으로 가는 곳, ${Math.round(line.breakFt)}피트`, `${line.breakBoard}번`)}${row("곧게 갔을 때보다 꺾인 양", `${line.hook.toFixed(1)}보드`)}${row(`핀에 맞는 곳(입사각 ${line.angle.toFixed(1)}도)`, `${line.hit.toFixed(1)}번`)}
+    <dl class="sum">${row("파울 라인에서 공 놓는 곳", `${line.lay}번`)}${row(`15피트에서 에임스팟(출발각 ${launch.toFixed(1)}도)`, `${line.arrow}번`)}${row(`오일을 벗어나는 곳${plan.board >= 1 ? `(31의 법칙으로는 ${plan.board}번)` : ""}`, `${line.exit.toFixed(1)}번`)}${row(`가장 바깥으로 가는 곳, ${Math.round(line.breakFt)}피트`, `${line.breakBoard}번`)}${row("곧게 갔을 때보다 꺾인 양", `${line.hook.toFixed(1)}보드`)}${row(`핀에 맞는 곳(입사각 ${line.angle.toFixed(1)}도)`, `${line.hit.toFixed(1)}번`)}
       <div class="total"><dt>스탠스: 공 놓는 곳 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 드리프트 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
-    ${tip("how-check", "얼마나 정확한가요", "로봇 실험과 비교하면 꺾인 양은 12.2보드(실제 11.5), 입사각은 4.26도(실제 4.11)예요. 평평한 패턴에서는 2.6보드쯤 차이 났어요. 레인 재질과 지공은 넣지 못했으니 쳐 보면서 맞추세요.")}
+    ${tip("how-check", "얼마나 정확한가요", "로봇 실험과 비교하면 꺾인 양은 11.5보드(실제 12.2), 입사각은 4.11도(실제 4.26)예요. 평평한 패턴에서는 2.6보드쯤 차이 났어요. 레인 재질과 지공은 넣지 못했으니 쳐 보면서 맞추세요.")}
     <ul class="papers">${PAPERS.map(([name, url]) => `<li><a href="${url}" target="_blank" rel="noopener">${name}</a></li>`).join("")}</ul>`;
 }
 
@@ -134,7 +134,7 @@ function laneMath(plan, line, ball) {
   return `<section class="method"><h2>어떻게 계산했나요</h2>
     <h3>이 레인에 맞는 공의 세기</h3>${sumTable(parts, "맞는 HOOK 점수", plan.target)}<p class="note">${HOOK_SHORT}</p>
     ${line.physics ? physicsMath(line, plan) : `<h3>추천 라인</h3><dl class="sum">
-      <div><dt>브레이크 스팟: 길이 ${plan.length} − 31</dt><dd>${plan.board}번</dd></div>
+      <div><dt>브레이크 스팟: 길이 ${plan.length} − 31</dt><dd>${plan.board >= 1 ? `${plan.board}번` : "레인 밖"}</dd></div>
       ${moved ? `<div><dt>오일 경계 ${line.wall}번 쪽으로 옮김</dt><dd>${line.breakBoard}번</dd></div>` : ""}
       <div><dt>에임스팟: 브레이크 스팟 + 5, ${ball ? "공의 세기" : "내 투구"}로 ${signed(aim, 1)}</dt><dd>${line.arrow}번</dd></div>
       <div class="total"><dt>스탠스: 파울 라인의 공 위치 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 드리프트 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
@@ -585,7 +585,7 @@ function renderDetail() {
     ${fold("facts", `<section><h2>스펙</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       <p class="note">RG와 Diff는 15파운드 기준이에요. 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.</p></section>`)}
     <section class="method"><h2>어떻게 계산했나요</h2>
-      ${b.hook === null ? "" : `<h3>이 공의 HOOK 점수</h3>${tip("hook-fit", "얼마나 정확한가요", `회사가 권장 레인을 밝힌 공 ${LANE_CHECKED}개로 맞춰 보니 0.72만큼 맞았어요(1이면 똑같은 것). 대체로 맞지만 다르게 나오는 공도 있어서, 그 공들은 회사 말을 절반 반영했어요.`)}${sumTable(hookParts(b), "HOOK 점수", b.hook)}<h3>비슷한 공</h3>`}
+      ${b.hook === null ? "" : `<h3>이 공의 HOOK 점수</h3>${tip("hook-fit", "얼마나 정확한가요", `회사가 권장 레인을 밝힌 공 ${LANE_CHECKED}개와 견주면 센 공과 약한 공의 순서가 꽤 비슷했어요(상관계수 0.76, 1이면 똑같아요). 맞힌 비율은 아니에요. 다르게 나오는 공도 있어서, 그 공들은 회사 말을 절반 반영했어요.`)}${sumTable(hookParts(b), "HOOK 점수", b.hook)}<h3>비슷한 공</h3>`}
       ${tip("sim-how", "어떻게 비교하나요", `두 공의 RG 차이(0.03을 한 단위로), Diff 차이(0.008), 매스바이어스 차이(0.008), 외피 종류, 코어의 대칭 여부, 표면 마감의 거칠기를 모두 합쳐서 얼마나 다른지 계산해요. 다른 점이 없으면 100%이고, 많이 다를수록 낮아져요. 사람이 고른 게 아니라 모든 공을 같은 공식으로 계산했어요. 자료는 볼링공 도감(${esc(state.exported)} 기준, ${state.balls.length.toLocaleString("ko-KR")}개)에서 가져왔어요. 스펙이 없는 공은 계산에서 빠져요.`)}</section>`;
   addJumps(el);
   if (state.shownId !== b.id) window.scrollTo(0, 0);
@@ -611,13 +611,13 @@ const tuneNow = () => (state.tune?.key === tuneKey() ? state.tune : { key: tuneK
 
 // 서는 곳과 겨냥을 옮긴 만큼 꺾이는 곳과 핀 도착점이 얼마나 움직이는지. 꺾인 뒤 휘는 양은 같다고 본다
 function tuneLine(line, plan, ball) {
-  const { stand, arrow, feel = line.feel ?? 1, zero = 0 } = tuneNow();
+  const { stand, arrow, feel = line.feel ?? 1, zero = 0, shift = 0 } = tuneNow();
   if (line.physics) {
-    const at = (ds, da) => simulate(plan, ball, layOf(line.stand + ds, line.arrow + da), line.arrow + da, rollAxis(), feel);
+    const at = (ds, da) => simulate(plan, ball, layOf(line.stand + ds, line.arrow + da), line.arrow + da, rollAxis(), feel, shift);
     const start = at(0, 0), next = at(1, 0), perBoard = start.gutter || next.gutter ? null : next.hit - start.hit;
-    if (!stand && !arrow && feel === (line.feel ?? 1)) return { ...line, off: start.gutter ? 99 : start.hit - POCKET, perBoard, tuned: false };
+    if (!stand && !arrow && !shift && feel === (line.feel ?? 1)) return { ...line, off: start.gutter ? 99 : start.hit - POCKET, perBoard, tuned: false };
     const now = at(stand, arrow);
-    return { ...line, ...now, feel, stand: line.stand + stand, arrow: line.arrow + arrow, lay: layOf(line.stand + stand, line.arrow + arrow), off: now.gutter ? 99 : now.hit - POCKET, perBoard, tuned: true };
+    return { ...line, ...now, feel, shift, stand: line.stand + stand, arrow: line.arrow + arrow, lay: layOf(line.stand + stand, line.arrow + arrow), off: now.gutter ? 99 : now.hit - POCKET, perBoard, tuned: true };
   }
   const reach = (plan.length - 15) / 15;
   const lay = (stand + walkDrift() * arrow) / (1 + walkDrift());
@@ -685,23 +685,22 @@ function hitBar(line) {
 // 맞은 모양을 보고 이 레인이 공을 얼마나 잡는지 다시 맞춘 다음, 포켓으로 돌아오는 가장 작은 이동을 찾는다.
 // 옮기는 규칙은 USBC를 따른다: 빗나간 쪽으로 서고 에임은 그대로, 많이 옮길 때는 발 2보드에 에임 1보드
 function moveFor(miss, plan, ball, line) {
-  const dir = Math.sign(miss), run = (f, s, a) => simulate(plan, ball, layOf(s, a), a, rollAxis(), f);
-  if (line.physics) {
-    const real = feelFor(plan, ball, line.stand, line.arrow, POCKET + miss);
-    if (real) {
-      let move = null;
-      for (const ds of [0.5, 1, 1.5, 2, 3, 4, 5, 6]) for (const da of [0, ds / 2]) {
-        const s = line.stand + dir * ds, a = line.arrow + dir * da;
-        if (da % 0.5 || s < 1 || s > 39 || a < 1) continue;
-        const r = run(real, s, a);
-        if (r.gutter) continue;
-        const cost = Math.abs(r.hit - POCKET) + ds * 0.06 + (da ? 0.15 : 0) + (ds % 1 || da % 1 ? 0.15 : 0) + (r.angle < 3 ? 0.4 : 0);
-        if (!move || cost < move.cost) move = { cost, ds: dir * ds, da: dir * da, off: Math.abs(r.hit - POCKET) };
-      }
-      if (move && move.off <= 1) return { ...move, feel: real };
-    }
+  const dir = Math.sign(miss);
+  if (!line.physics) return Math.abs(miss) > 2 ? { ds: dir * 2, da: dir } : { ds: dir, da: 0 };
+  const run = (f, s, a) => simulate(plan, ball, layOf(s, a), a, rollAxis(), f), real = feelFor(plan, ball, line.stand, line.arrow, POCKET + miss), feel = real ?? line.feel ?? 1;
+  const now = run(feel, line.stand, line.arrow), shift = real ? 0 : POCKET + miss - (now.gutter ? now.path.at(-1)[1] : now.hit);
+  let move = null;
+  for (let ds = 0; ds <= 6; ds += 0.5) for (let da = -1; da <= 6; da += 0.5) {
+    const s = line.stand + dir * ds, a = line.arrow + dir * da;
+    if ((!ds && !da) || s < 1 || s > 39 || a < 1 || a > 39) continue;
+    const r = run(feel, s, a);
+    if (r.gutter) continue;
+    const off = Math.abs(r.hit + shift - POCKET), usual = ds && (!da || da === ds / 2);
+    const cost = off + ds * 0.06 + (da ? 0.15 : 0) + (usual ? 0 : 0.3 + Math.abs(da) * 0.05) + (ds % 1 || da % 1 ? 0.15 : 0) + (r.angle < 3 ? 0.4 : 0);
+    if (!move || cost < move.cost) move = { cost, off, ds: dir * ds, da: dir * da, feel, shift };
   }
-  return Math.abs(miss) > 2 ? { ds: dir * 2, da: dir } : { ds: dir, da: 0 };
+  // 어디로 옮겨도 포켓에서 1보드 넘게 벗어나면 옮기지 않는다
+  return move?.off <= 1 ? move : null;
 }
 
 const loadImage = (src) => new Promise((done, fail) => { const img = new Image(); img.onload = () => done(img); img.onerror = fail; img.src = src; });
@@ -831,8 +830,8 @@ function onHit(kind) {
   if (kind === "leave") { state.leaving = !state.leaving; state.leave.clear(); refreshPlay('[data-hit="leave"]'); return; }
   const plan = lanePlan(state.lane), ball = findBall(state.lane.ball), base = lineToUse(plan, ball), line = tuneLine(base, plan, ball), now = tuneNow();
   const [name, miss] = HITS[kind], move = moveFor(miss, plan, ball, line);
-  const next = { ...now, stand: now.stand + move.ds, arrow: now.arrow + move.da, ...(move.feel && { feel: move.feel }) };
-  if (line.stand + move.ds < 1 || line.stand + move.ds > 39) { toast("더 옮길 자리가 없어요. 공을 바꿔 보세요"); return; }
+  if (!move || line.stand + move.ds < 1 || line.stand + move.ds > 39) { toast(`이 공으로는 옮길 자리가 없어요. 더 ${miss > 0 ? "약한" : "센"} 공으로 바꿔 보세요`); return; }
+  const next = { ...now, stand: now.stand + move.ds, arrow: now.arrow + move.da, ...(move.feel && { feel: move.feel, shift: move.shift }) };
   next.said = { why: state.leaving ? `${[...state.leave].sort((a, b) => a - b).join("-")}번이 남았으면` : `${name} 맞았으면`, stand: [line.stand, line.stand + move.ds], arrow: [line.arrow, line.arrow + move.da] };
   state.leaving = false;
   state.tune = next;
@@ -854,8 +853,8 @@ function hitText(line) {
 function tuneBar(line, plan, ball) {
   const text = hitText(line), { off } = line;
   const angle = line.physics && !line.gutter ? ` 입사각 ${line.angle.toFixed(1)}도.` : "";
-  const percent = (v) => Math.round(v * 100), now = line.physics ? simulate(plan, ball, line.lay, line.arrow, rollAxis(), line.feel) : null;
-  const usual = now && percent(oddsAt(plan, ball, line.lay, line.arrow, line.feel));
+  const percent = (v) => Math.round(v * 100), now = line.physics ? simulate(plan, ball, line.lay, line.arrow, rollAxis(), line.feel, line.shift) : null;
+  const usual = now && percent(oddsAt(plan, ball, line.lay, line.arrow, line.feel, line.shift));
   // 추천 라인 240가지(패턴 60개, 투구 4가지)에서 4분의 1은 47%보다 낮고 4분의 1은 53%보다 높았다
   const odds = now ? `<span class="odds">이대로 들어가면 스트라이크 <b>${now.gutter ? 0 : percent(strikeChance(now.hit, now.angle))}%</b><small>조금씩 빗나가는 것까지 넣으면 ${usual}%쯤, ${usual >= 53 ? "높은 편" : usual >= 47 ? "보통" : "낮은 편"}</small></span>` : "";
   return `<div class="tune">${tuneStep("stand", "스탠스", line.stand)}${tuneStep("arrow", "에임스팟", line.arrow)}<p aria-live="polite" class="${Math.abs(off) <= 1 && !line.noPocket ? "" : "miss"}">${text}${angle}${odds}${line.tuned ? ' <button type="button" data-tune="reset">처음으로</button><button type="button" data-act="line-save">이 라인 저장</button>' : ""}</p></div>`;
@@ -893,7 +892,7 @@ function fillBestSpots() {
 // 같은 자리에서 던졌을 때의 세 길과, 롤마다 맞는 자리
 function rollCompare(plan, ball, line) {
   if (!oilRows().known) return "";
-  const spot = ROLLS.map(([deg]) => simulate(plan, ball, line.lay, line.arrow, deg, line.feel));
+  const spot = ROLLS.map(([deg]) => simulate(plan, ball, line.lay, line.arrow, deg, line.feel, line.shift));
   const mine = spot[Math.max(0, ROLLS.findIndex(([deg]) => deg === rollAxis()))];
   const where = (r) => {
     if (r === mine) return "지금 고른 롤이에요.";
@@ -946,8 +945,8 @@ function onTune(value) {
 // 바깥쪽, 추천, 안쪽 가운데 고른 라인으로 옮긴다
 function onWay(value) {
   const [stand, arrow] = value.split(",").map(Number);
-  const { feel } = tuneNow();
-  state.tune = stand || arrow || feel ? { key: tuneKey(), stand, arrow, ...(feel && { feel }) } : null;
+  const { feel, shift } = tuneNow();
+  state.tune = stand || arrow || feel ? { key: tuneKey(), stand, arrow, ...(feel && { feel, shift }) } : null;
   drawTune(`[data-way="${value}"]`);
 }
 
@@ -1103,10 +1102,10 @@ function openLine(line) {
 }
 
 function lanePlan(input) {
-  const length = clamp(Number(input.length) || 40, 30, 52);
+  const length = clamp(Number(input.length) || 40, 30, 55);
   // 길이만 넣은 패턴은 오일양과 비율이 없다
   const known = (v, lo, hi) => (Number(v) > 0 ? clamp(Number(v), lo, hi) : null);
-  const volume = known(input.volume, 12, 35), ratio = known(input.ratio, 1, 15);
+  const volume = known(input.volume, 10, 40), ratio = known(input.ratio, 1, 50);
   const speed = clamp(Number(input.speed) || 26, 15, 36);
   const rpm = clamp(Number(input.rpm) || 300, 100, 650);
   // USBC 투구 로봇 실험(2015)에서 같은 비율로 바꾸면 구속이 회전수보다 4배 넘게 꺾임을 바꿨다. 전진 롤은 덜 꺾인다
@@ -1319,29 +1318,34 @@ const shotOf = (plan, ball, axis) => ({ speed: plan.speed * 1.05, rpm: plan.rpm,
 
 // 정한 자리와 겨냥으로 던졌을 때 공이 가는 길
 // feel: 방금 맞은 걸 보고 알게 된, 이 레인이 계산보다 공을 더 잡는 정도
-function simulate(plan, ball, lay, arrow, axis = rollAxis(), feel = 1) {
+// shift: feel로 설명되지 않아 그대로 더해 두는, 핀에서 어긋난 보드
+function simulate(plan, ball, lay, arrow, axis = rollAxis(), feel = 1, shift = 0) {
   const { pattern } = oilRows(), path = [];
   const shot = shotOf(plan, ball, axis);
   const r = rollOnLane(laneFriction(pattern, plan.length), { ...shot, grip: shot.grip * feel, lay, arrow }, path);
-  return { physics: true, path, gutter: Boolean(r.gutter), hit: r.board, angle: r.angle, exit: r.exit, breakBoard: r.gutter ? 0 : Math.round(r.low), breakFt: r.lowFt, hook: r.gutter ? null : r.board - (lay - (lay - arrow) * 4) };
+  return { physics: true, path: shift ? path.map(([ft, board]) => [ft, board + shift * (ft / 60) ** 2]) : path, gutter: Boolean(r.gutter), hit: r.board + shift, angle: r.angle, exit: r.exit, breakBoard: r.gutter ? 0 : Math.round(r.low), breakFt: r.lowFt, hook: r.gutter ? null : r.board + shift - (lay - (lay - arrow) * 4) };
 }
 
 // 에임이 0.55보드쯤 빗나간다고 보면 추천 라인 240가지의 가운데가 50%로, 평균 200점 볼러의 실제 스트라이크 비율(49.7%)과 맞는다
 const AIM_MISS = 0.55;
-const oddsAt = (plan, ball, lay, arrow, feel = 1) => {
+const oddsAt = (plan, ball, lay, arrow, feel = 1, shift = 0) => {
   const shot = shotOf(plan, ball, rollAxis());
-  return strikeOdds(laneFriction(oilRows().pattern, plan.length), { ...shot, grip: shot.grip * feel, lay, arrow }, AIM_MISS);
+  return strikeOdds(laneFriction(oilRows().pattern, plan.length), { ...shot, grip: shot.grip * feel, lay, arrow }, AIM_MISS, shift);
 };
 
 const lineCache = new Map();
-// 스탠스는 1보드 단위로 보여 준다. 퍼스널 넘버가 7.5처럼 소수라 반올림하면 포켓을 벗어날 때만 0.5를 쓴다
-function standFor(plan, ball, { lay, arrow }, axis) {
-  const near = Math.round(standOf(lay, arrow));
-  const options = [near, near - 0.5, near + 0.5].filter((s) => s >= 1 && s <= 39).map((stand) => {
-    const r = simulate(plan, ball, layOf(stand, arrow), arrow, axis);
-    return { stand, off: r.gutter ? 99 : Math.abs(r.hit - POCKET) };
-  });
-  return options[0].off <= 0.9 ? options[0].stand : options.reduce((a, b) => (b.off < a.off ? b : a)).stand;
+// 찾은 라인을 1보드 단위 스탠스와 에임스팟으로 바꾼다. 반올림한 자리에서 다시 던져 보고 제일 잘 맞는 것을 고르므로, 화면의 숫자와 확률이 같은 공을 말한다
+function roundLine(plan, ball, line, axis, mu, shot) {
+  let best = null;
+  for (const da of [0, -1, 1]) for (const ds of [0, -1, 1, -0.5, 0.5]) {
+    const arrow = line.arrow + da, stand = Math.round(standOf(line.lay, arrow)) + ds, lay = layOf(stand, arrow);
+    if (stand < 1 || stand > 39 || arrow < 1) continue;
+    const r = simulate(plan, ball, lay, arrow, axis), off = Math.abs(r.hit - POCKET);
+    if (r.gutter || r.breakBoard < 2 || off > 1) continue;
+    const score = strikeOdds(mu, { ...shot, lay, arrow }, AIM_MISS) - off * 0.1 - Math.abs(da) * 0.02 - (ds % 1 ? 0.15 : 0);
+    if (!best || score > best.score) best = { score, stand, arrow, lay };
+  }
+  return best;
 }
 
 function physicsLine(plan, ball, axis = rollAxis()) {
@@ -1351,8 +1355,8 @@ function physicsLine(plan, ball, axis = rollAxis()) {
   const key = JSON.stringify([isLeft(), pattern.k, pattern.f.length, shot, footGap(), walkDrift()]);
   if (!lineCache.has(key)) {
     const found = bestLine(mu, shot, (lay, arrow) => standOf(lay, arrow) <= 39);
-    for (const x of [found, found?.outside, found?.inside]) if (x) x.stand = standFor(plan, ball, x, axis);
-    lineCache.set(key, found);
+    const round = (x) => x && roundLine(plan, ball, x, axis, mu, shot), best = round(found);
+    lineCache.set(key, best && { ...best, outside: round(found.outside), inside: round(found.inside) });
   }
   const best = lineCache.get(key);
   if (!best) return null;
@@ -1478,7 +1482,7 @@ function laneDiagram(plan, line, ball) {
     ${ROLL_PARTS}
   </svg>
   <button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>${line.noPocket ? "" : '<button type="button" class="play-open" data-act="play">치면서 맞추기</button>'}${wayBar(line)}${line.noPocket ? "" : '<button type="button" class="card-open" data-act="card">이 라인 그림으로 보내기</button>'}
-  <figcaption>${known ? "" : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b>"}${tip("fig", "그림이랑 확률 보는 법", `${known ? `진할수록 오일이 많아요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""} ` : ""}아래는 보드 번호, 오른쪽은 거리(피트), 점은 브레이크 스팟이에요. 확률은 USBC 핀 실험으로 낸 어림값이고, 실제 기록은 200점 볼러가 50%, PBA 선수가 58%쯤이에요.`)}</figcaption></figure>`;
+  <figcaption>${known ? "" : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b>"}${tip("fig", "그림이랑 확률 보는 법", `${known ? `진할수록 오일이 많아요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""} ` : ""}아래는 보드 번호, 오른쪽은 거리(피트), 점은 브레이크 스팟이에요. 확률은 USBC 핀 실험으로 낸 어림값이고 에임이 반 보드쯤 빗나간다고 봤어요. 실제 기록은 200점 볼러가 50%, PBA 선수가 58%쯤이에요.`)}</figcaption></figure>`;
 }
 
 const sameBall = (b) => `${b.brand}|${b.rg}|${b.diff}|${b.cover}|${b.coverstock}`;
@@ -1679,7 +1683,7 @@ function laneResults() {
     <p class="note">${isLeft() ? "왼손" : "오른손"} 기준이에요. 보드는 ${handSide()} 거터부터 세요. ${line.saved ? "직접 저장한 라인이에요." : "계산한 값이니 쳐 보고 조금씩 옮기세요."}</p>
     <div class="meter" role="img" aria-label="맞는 HOOK 점수 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
     <dl class="traits">
-      <div><dt>레인</dt><dd>${lane}${flat} 길이로만 보면 ${plan.board}번 보드 근처에서 오일을 벗어나요(31의 법칙).</dd></div>
+      <div><dt>레인</dt><dd>${lane}${flat}${plan.board >= 1 ? ` 길이로만 보면 ${plan.board}번 보드 근처에서 오일을 벗어나요(31의 법칙).` : ""}</dd></div>
       ${line.physics && !line.gutter ? `<div><dt>입사각</dt><dd>${line.angle.toFixed(1)}도로 들어가요. ${line.angle < 3 ? "작은 편이라 정확히 맞아야 스트라이크가 나요." : line.angle < 4.5 ? "무난한 각이에요." : "큰 편이라 조금 빗나가도 스트라이크가 잘 나요."} 6도에 가까울수록 좋아요.</dd></div>` : ""}${line.noPocket ? '<div><dt>주의</dt><dd>지금 구속과 회전수로는 포켓에 잘 들어가는 라인을 못 찾았어요. 더 약한 공을 쓰거나 구속을 올려 보세요. 아래 라인은 길이로만 잡은 어림값이에요.</dd></div>' : ""}
       ${line.wall === null ? "" : `<div><dt>오일 경계</dt><dd>${line.wall > 3 ? `${handSide()} ${line.wall}번 보드예요. 그 바깥은 오일이 적어요.` : "뚜렷한 경계가 없어요. 바깥까지 오일이 고르게 깔려 있어요."}</dd></div>`}
       <div><dt>투구</dt><dd>${style}</dd></div>
@@ -1753,7 +1757,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z99");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z100");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2045,9 +2049,18 @@ function spareLine(pins) {
       tip = `핀 사이가 넓어서 공 하나로 다 닿지 않아요. ${front}번 핀을 확실히 잡는 라인이에요.`;
     }
   }
-  const arrow = target <= 14.5 ? 20 : 15, k = 15 / pinFt(front);
-  const lay = (arrow - target * k) / (1 - k);
-  return { front, target, arrow, lay, stand: clamp(Math.round(standOf(lay, arrow)), 1, 39), tip };
+  const usual = target <= 14.5 ? 20 : 15, k = 15 / pinFt(front), room = clamp(HIT - (hi - lo) / 2, 0.8, 1.6);
+  // 그 에임으로 target에 닿으려면 설 자리. 설 수 있는 1보드 단위로 맞추고 실제로 닿는 곳을 다시 잰다
+  const from = (arrow) => {
+    const stand = clamp(Math.round(standOf((arrow - target * k) / (1 - k), arrow)), 1, 39), lay = layOf(stand, arrow);
+    return { stand, arrow, lay, reach: lay + (arrow - lay) / k };
+  };
+  let line = from(usual);
+  if (Math.abs(line.reach - target) > room) for (let arrow = 1; arrow <= 39; arrow += 0.5) {
+    const x = from(arrow), cost = (o) => Math.abs(o.reach - target) + Math.abs(o.arrow - usual) * 0.02;
+    if (x.lay >= 1 && x.lay <= 39 && cost(x) < cost(line)) line = x;
+  }
+  return { front, ...line, target: line.reach, tip };
 }
 
 function spareResult() {
@@ -2768,18 +2781,20 @@ $("#brands").addEventListener("pointerout", (e) => {
   if (btn && e.pointerType === "mouse" && !btn.contains(e.relatedTarget) && !btn.popping) hideLogo(btn);
 });
 
-// 누르면 로고가 살짝 커졌다가 원래 크기로 돌아온다. 멈추는 자리 없이 한 번의 곡선으로 움직인다
+// 누르면 로고가 살짝 커졌다가, 작아지는 끝자락에서 이름과 겹치며 돌아온다. 마우스를 떼도 끝까지 보여 준다
+const POP_MS = 1100, BACK_AT = 700;
 async function popLogo(btn) {
   if (!btn.dataset.brand) return;
-  // 누른 뒤에는 마우스를 떼도 끝까지 보여 준다. 다시 누르면 새 움직임이 끝날 때 돌아온다
   const turn = btn.popping = {};
+  clearTimeout(btn.backTimer);
   await showLogo(btn);
-  const move = btn.querySelector(".brand-flash").animate(track(40, (t) => ({ transform: `translate(-50%, -50%) scale(${1 + 0.1 * Math.sin(Math.PI * t ** 0.75) ** 2})` })), { duration: 1000 });
-  move.onfinish = () => {
-    if (btn.popping !== turn) return;
-    btn.popping = null;
-    hideLogo(btn);
-  };
+  // 그림을 기다리는 사이 다시 눌렀으면 나중 것만 움직인다
+  if (btn.popping !== turn) return;
+  const img = btn.querySelector(".brand-flash"), from = new DOMMatrix(getComputedStyle(img).transform).a - 1;
+  btn.move?.cancel();
+  // 움직이는 중에 다시 눌러도 지금 크기에서 이어진다
+  btn.move = img.animate(track(44, (t) => ({ transform: `translate(-50%, -50%) scale(${1 + 0.1 * Math.sin(Math.PI * t ** 0.75) ** 2 + from * (1 - t) ** 3})` })), { duration: POP_MS });
+  btn.backTimer = setTimeout(() => { btn.popping = null; hideLogo(btn); }, BACK_AT);
 }
 
 const logo = document.querySelector(".logo");

@@ -412,10 +412,10 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
   .brand-head img { height: 60px; }
 }
 .brands button { position: relative; }
-.brands button > span { transition: opacity 0.3s ease; }
-.brands button.flash > span { opacity: 0; }
-.brand-flash { position: absolute; left: 50%; top: 50%; height: 1.3em; width: 104%; object-fit: contain; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; transition: opacity 0.3s ease; }
-.brands button.flash .brand-flash { opacity: 1; }
+.brands button > span { display: inline-block; transition: opacity 0.38s cubic-bezier(0.4, 0, 0.2, 1), scale 0.38s cubic-bezier(0.4, 0, 0.2, 1); }
+.brands button.flash > span { opacity: 0; scale: 0.94; }
+.brand-flash { position: absolute; left: 50%; top: 50%; height: 1.3em; width: 104%; object-fit: contain; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; scale: 0.94; transition: opacity 0.38s cubic-bezier(0.4, 0, 0.2, 1), scale 0.38s cubic-bezier(0.4, 0, 0.2, 1); }
+.brands button.flash .brand-flash { opacity: 1; scale: 1; }
 .logo .word { display: inline-block; white-space: nowrap; }
 .logo .l { position: relative; display: inline-block; }
 .logo .l b { font-weight: inherit; }

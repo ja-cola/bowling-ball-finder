@@ -61,12 +61,12 @@ export function rollBall(mu, { lay, arrow, speed, rpm, axis, rg, diff, grip, len
 }
 
 // 정한 자리에서 던질 때 스트라이크가 나올 확률. 겨냥이 miss보드쯤 빗나가는 것까지 평균한다
-export function strikeOdds(mu, shot, miss = 0.9) {
+export function strikeOdds(mu, shot, miss = 0.9, shift = 0) {
   let sum = 0, total = 0;
   for (let off = -2.5; off <= 2.5; off += 0.25) {
     const r = rollBall(mu, { ...shot, arrow: shot.arrow + off }), weight = Math.exp(-((off / miss) ** 2) / 2);
     total += weight;
-    if (!r.gutter) sum += weight * strikeChance(r.board, r.angle);
+    if (!r.gutter) sum += weight * strikeChance(r.board + shift, r.angle);
   }
   return sum / total;
 }
