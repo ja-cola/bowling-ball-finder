@@ -762,8 +762,6 @@ main section > h2, .lane-view { scroll-margin-top: 78px; }
 #intro li span { grid-column: 2; font-size: 16px; line-height: 1.45; color: var(--ink-2); }
 #intro .primary { width: 100%; min-height: 52px; font-weight: 600; }
 .intro-today { display: block; width: 100%; min-height: 48px; margin-top: 4px; border: 0; background: none; font-size: 16px; color: var(--ink-2); cursor: pointer; }
-#intro[open] { animation: intro-in 0.28s cubic-bezier(0.2, 0, 0, 1); }
-@keyframes intro-in { from { opacity: 0; transform: translateY(18px); } }
 .top-tools { display: none; }
 @media (max-width: 640px) {
   .top-tools { display: flex; align-items: center; gap: 8px; }
@@ -966,8 +964,6 @@ button.picked { position: relative; width: 100%; border: 0; font: inherit; text-
 #toast[hidden] { display: none; }
 #toast button { flex: none; min-height: 44px; padding: 0 4px; border: 0; background: none; color: #6cb6ff; font: inherit; cursor: pointer; }
 @media (max-width: 640px) { #toast { bottom: calc(82px + env(safe-area-inset-bottom)); } body:has(.line-bar) #toast { bottom: calc(150px + env(safe-area-inset-bottom)); } }
-@media (prefers-reduced-motion: no-preference) { #toast { animation: toast-in 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); } }
-@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 14px); } }
 /* 폰을 가로로 돌리면 왼쪽에 레인, 오른쪽에 조절 버튼 */
 @media (orientation: landscape) and (max-height: 720px) and (max-width: 1080px) {
   .top, body > header { position: static; }
@@ -1216,3 +1212,26 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .weights .narrow { display: none; text-decoration: none; }
 @media (max-width: 420px) { .weights th, .weights td { padding: 10px 11px; font-size: 18px; } .weights tbody th { font-size: 15px; } }
 @media (max-width: 350px) { .weights { left: -8px; padding-inline: 4px; } .weights th, .weights td { padding: 9px 6px; font-size: 16px; } .weights tbody th { font-size: 14px; } .weights .wide { display: none; } .weights .narrow { display: inline; } }
+/* 움직임: 한 번에 바뀌던 것들을 같은 박자로 부드럽게 */
+:root { --ease: cubic-bezier(0.2, 0.8, 0.2, 1); interpolate-size: allow-keywords; }
+/* 누르는 것들의 색 바뀜 */
+:where(button, a, summary, select, input, [role="button"]) { transition: background-color 0.2s, color 0.2s, border-color 0.2s, opacity 0.2s, filter 0.2s; }
+/* 창: 아래에서 살짝 올라오며 나타나고, 닫힐 때도 같은 길로 사라진다 */
+dialog { opacity: 0; transform: translateY(18px) scale(0.985); transition: opacity 0.26s ease, transform 0.34s var(--ease), overlay 0.34s allow-discrete, display 0.34s allow-discrete; }
+dialog[open] { opacity: 1; transform: none; }
+dialog:not([open]) { pointer-events: none; }
+@starting-style { dialog[open] { opacity: 0; transform: translateY(18px) scale(0.985); } }
+dialog::backdrop { opacity: 0; transition: opacity 0.3s ease, overlay 0.34s allow-discrete, display 0.34s allow-discrete; }
+dialog[open]::backdrop { opacity: 1; }
+@starting-style { dialog[open]::backdrop { opacity: 0; } }
+/* 접는 칸: 높이가 늘어나며 열린다 */
+details::details-content { block-size: 0; overflow: clip; opacity: 0; transition: block-size 0.34s var(--ease), opacity 0.26s ease, content-visibility 0.34s allow-discrete; }
+details[open]::details-content { block-size: auto; opacity: 1; }
+.fold > summary::after, .pattern-more summary::after { transition: transform 0.3s var(--ease); }
+/* 필터, 알림 */
+.filter-panel { transition: opacity 0.24s ease, transform 0.3s var(--ease), display 0.3s allow-discrete; }
+.filter-panel[hidden] { opacity: 0; transform: translateY(-8px); }
+@starting-style { .filter-panel:not([hidden]) { opacity: 0; transform: translateY(-8px); } }
+#toast { transition: opacity 0.24s ease, transform 0.3s var(--ease), display 0.3s allow-discrete; }
+#toast[hidden] { opacity: 0; transform: translate(-50%, 14px); }
+@starting-style { #toast:not([hidden]) { opacity: 0; transform: translate(-50%, 14px); } }
