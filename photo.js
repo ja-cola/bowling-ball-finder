@@ -315,9 +315,31 @@ export function sheetEnds(rows, back, start) {
     });
     return found;
   };
+  const tenth = (v) => Math.round(v * 10) / 10, way = back ? -1 : 1;
+  let before = start;
   rows.forEach((x, i) => {
-    const want = at + (back ? -1 : 1) * (x.n - (!back && i === 0 ? 1 : 0)) * x.s * 0.1408;
+    const mine = at, loads = x.n - (!back && i === 0 ? 1 : 0);
+    const want = at + way * loads * x.s * 0.1408;
     const found = numbers(x);
+    // 속도가 또렷이 읽힌 줄에 '시작, 끝'이 나란히 적혀 있고 그 차이가 이 줄의 로드 수와 속도로 설명되면, 앞에서 이어 온 계산과 달라도 이 줄을 믿는다.
+    // 앞 줄이 통째로 빠져 채운 줄이었다면 그 줄의 끝은 이 줄의 시작이고, 그 거리와 맞는 속도가 하나뿐이면 그 속도다
+    if (x.sure && x.t.length && loads > 0) {
+      const exact = found.filter((c) => c[3]);
+      const pairs = exact.flatMap((s) => exact.filter((e) => e[1] === s[2] + 1).map((e) => [s[0], e[0]])).filter(([s, e]) => Math.abs(way * (e - s) - loads * x.s * 0.1408) <= 0.15);
+      if (pairs.length === 1 && Math.abs(pairs[0][0] - at) > 0.3) {
+        const prev = rows[i - 1];
+        if (prev && !prev.t.length) {
+          prev.z = tenth(pairs[0][0]);
+          const fits = SPEEDS.filter((s) => Math.abs(way * (prev.z - before) - prev.n * s * 0.1408) <= 0.15);
+          if (fits.length === 1) prev.s = fits[0];
+        }
+        x.z = tenth(pairs[0][1]);
+        before = tenth(pairs[0][0]);
+        at = x.z;
+        return;
+      }
+    }
+    before = mine;
     const starts = found.filter(([v]) => Math.abs(v - at) <= 0.3);
     // 끝 거리는 소수점까지 읽힌 값만 받는다. 피트를 정수로만 적는 표의 값은 계산보다 거칠다
     // 시작 거리도 소수점까지 읽힌 것이어야 한다. 정수 표의 '끝 2, 피트 2'를 2.2로 붙여 읽지 않게
@@ -326,9 +348,8 @@ export function sheetEnds(rows, back, start) {
     const best = nearest(want);
     if (best && best[0] <= 0.3) x.z = Math.round(best[1] * 10) / 10;
     else {
-      // 지금 속도로는 맞는 끝 거리가 없는데 다른 속도 하나만 표의 거리와 맞으면, 속도를 잘못 읽은 것이다
-      const loads = x.n - (!back && i === 0 ? 1 : 0);
-      const fits = SPEEDS.filter((s) => s !== x.s).map((s) => [s, nearest(at + (back ? -1 : 1) * loads * s * 0.1408)]).filter(([, hit]) => hit && hit[0] <= 0.15);
+      // 속도가 흐리게 읽힌 줄에서, 지금 속도로는 맞는 끝 거리가 없는데 다른 속도 하나만 표의 거리와 맞으면 속도를 잘못 읽은 것이다
+      const fits = x.sure ? [] : SPEEDS.filter((s) => s !== x.s).map((s) => [s, nearest(at + (back ? -1 : 1) * loads * s * 0.1408)]).filter(([, hit]) => hit && hit[0] <= 0.15);
       if (loads > 0 && fits.length === 1) { x.s = fits[0][0]; x.z = Math.round(fits[0][1][1] * 10) / 10; x.guessed = true; }
     }
     at = x.z ?? Math.round(want * 10) / 10;
