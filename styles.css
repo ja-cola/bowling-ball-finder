@@ -1330,7 +1330,7 @@ button.quick-line { border: 0; font: inherit; text-align: left; cursor: pointer;
 .score-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px; padding: 0; list-style: none; }
 .score-list li { display: grid; justify-items: center; min-width: 52px; padding: 6px 8px; border-radius: 10px; background: var(--surface); font-variant-numeric: tabular-nums; }
 .score-list b { font-size: 17px; }
-.score-list small { font-size: 12px; color: var(--ink-2); }
+.score-list small { color: var(--ink-2); }
 .text-btn { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--link); font-size: 15px; font-weight: 600; cursor: pointer; }
 /* 대회 준비: 내 공 순서 */
 .prep-list { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
@@ -1354,9 +1354,13 @@ button.quick-line { border: 0; font: inherit; text-align: left; cursor: pointer;
 @media (min-width: 641px) { .to-top { bottom: 28px; right: 28px; } }
 /* 폰 카드: 판매 표시가 없는 카드도 이름이 같은 높이에서 시작하게 그 줄만큼 비워 둔다 */
 @media (max-width: 640px) { .tile:not(:has(.sale))::before { content: ""; order: 0; height: 24px; flex: none; } }
-/* 폰: 필터가 열려 있는 동안에는 아래 메뉴를 숨기고, '○○개 보기' 줄을 화면 맨 아래에 붙인다(그 사이로 아래 내용이 비치지 않게) */
+/* 폰: 목록 화면에서 필터가 열려 있는 동안에는 아래 메뉴를 숨기고, '○○개 보기' 줄을 화면 맨 아래에 붙인다(그 사이로 아래 내용이 비치지 않게) */
 @media (max-width: 640px) {
-  body:has(#filter-panel:not([hidden])) .nav { display: none; }
-  body:has(#filter-panel:not([hidden])) .filter-foot { bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); border-radius: 0; }
-  body:has(#filter-panel:not([hidden])) .to-top { display: none; }
+  body[data-view="list"]:has(#filter-panel:not([hidden])) .nav { display: none; }
+  body[data-view="list"]:has(#filter-panel:not([hidden])) .filter-foot { bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); border-radius: 0; }
+  body[data-view="list"]:has(#filter-panel:not([hidden])) .to-top { display: none; }
 }
+/* 14px보다 작던 글을 키운다: 폰 카드의 판매 표시, 첫 화면 바로 가기의 작은 글, 점수 칩의 날짜 */
+@media (max-width: 640px) { .tile .sale { font-size: 14px; line-height: 20px; } }
+.quick-line small { font-size: 14px; }
+.score-list small { font-size: 14px; }
