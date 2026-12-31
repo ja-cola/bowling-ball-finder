@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z92";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z93";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -45,7 +45,7 @@ const state = {
   balls: [], byId: new Map(), tab: "all", shown: PAGE_SIZE,
   bag: new Set(stored(BAG_KEY, [])),
   wish: new Set(stored(WISH_KEY, [])),
-  simSale: true, simOther: false, spare: new Set([10]), open: {},
+  simSale: true, simOther: false, spare: new Set([10]), leaving: false, leave: new Set(), open: {},
   patterns: { hidden: [], added: [], mine: [], detail: false, ...stored(PATTERN_KEY, {}) },
   circles: {}, presets: [], patternMode: "", patternQuery: "", draft: null,
   feed: "",
@@ -632,19 +632,54 @@ function wayBar(line) {
   return `<div class="ways" role="group" aria-label="포켓에 맞는 다른 라인" style="grid-template-columns:repeat(${line.ways.length},1fr)">${line.ways.map((x) => `<button type="button" data-way="${x.stand},${x.arrow}" aria-pressed="${x.stand === now.stand && x.arrow === now.arrow}">${x.name}<b>${stand + x.stand} / ${arrow + x.arrow}</b></button>`).join("")}</div>`;
 }
 
-const CORNER = () => (isLeft() ? 7 : 10);
 // [맞은 모양, 포켓에서 벗어난 보드]. 두꺼우면 +
 const HITS = { thin2: ["많이 얇게", -2.5], thin: ["얇게", -1], thick: ["두껍게", 1], thick2: ["많이 두껍게", 2.5], cornerThin: ["", -0.6], cornerThick: ["", 0.6] };
 
+const FLIP = { 1: 1, 2: 3, 3: 2, 4: 6, 5: 5, 6: 4, 7: 10, 8: 9, 9: 8, 10: 7 };
+const pinRack = (name, on) => `<div class="rack" role="group" aria-label="서 있는 핀">${[3, 2, 1, 0].map((row) => `<div>${Array.from({ length: row + 1 }, (_, i) => PIN_START[row] + i).map((n) => `<button type="button" data-${name}="${n}" aria-pressed="${on.has(n)}" aria-label="${n}번 핀">${n}</button>`).join("")}</div>`).join("")}</div>`;
+
+// 남은 핀을 보고 얇게 맞았는지 두껍게 맞았는지 읽는다. 오른손 기준이고 왼손은 좌우를 뒤집는다.
+// 자료: USBC "Looking for the Perfect Strike", Breakdown Bowling. 자료에 없는 모양은 모른다고 한다
+function readLeave(pins) {
+  const has = new Set([...pins].map((n) => (isLeft() ? FLIP[n] : n))), only = has.size === 1 ? [...has][0] : 0, side = isLeft() ? "오른쪽" : "왼쪽";
+  if (has.has(1)) {
+    if (has.has(2) !== has.has(3)) return has.has(2) ? ["thin2", "1번 핀을 거의 못 맞았어요. 많이 얇았어요."] : ["thick2", `공이 ${side}으로 너무 넘어갔어요.`];
+    return [null, "1번 핀을 놓쳤어요. 에임스팟을 지나갔는지부터 보세요."];
+  }
+  if (only === 5) return [null, "자리는 좋았는데 공이 힘이 빠졌어요. 그대로 한 번 더 치거나 공을 바꿔 보세요."];
+  if (only === 8) return [null, "잘 맞았는데 운이 없었어요. 그대로 한 번 더 치세요."];
+  if (only === 10) return ["ask", `${isLeft() ? 4 : 6}번 핀은 어떻게 됐어요?`];
+  if (only === 7) return ["cornerThin", "살짝 얇게 맞았거나 공이 힘이 빠졌어요."];
+  if (only === 9) return ["cornerThick", "살짝 두껍게 맞았어요."];
+  if (has.has(2) && has.has(3)) return [null, "이 모양만 봐서는 모르겠어요. 얇았는지 두꺼웠는지 직접 골라 주세요."];
+  if (has.has(3)) return ["thick2", `공이 ${side}으로 많이 넘어갔어요. 많이 두꺼웠어요.`];
+  if (has.has(2)) return ["thin", "1번 핀을 덜 맞았어요. 얇았어요."];
+  if (has.has(4)) return [has.has(6) ? "thick2" : "thick", `1번 핀을 너무 정면으로 맞았어요. ${has.has(6) ? "많이 두꺼웠어요" : "두꺼웠어요"}.`];
+  if (has.has(6)) return ["thick", "두껍게 맞았어요."];
+  if (has.size === 2 && ((has.has(5) && has.has(7)) || (has.has(8) && has.has(10)))) return ["cornerThin", "공이 힘이 빠져서 밀렸어요."];
+  return [null, "이 모양만 봐서는 모르겠어요. 얇았는지 두꺼웠는지 직접 골라 주세요."];
+}
+
+function leaveBox() {
+  const pins = state.leave;
+  if (!pins.size) return `${pinRack("leave", pins)}<p class="hit-say">서 있는 핀을 누르세요.</p>`;
+  const { stand, arrow } = spareLine(pins), [kind, why] = readLeave(pins);
+  return `${pinRack("leave", pins)}
+    <p class="leave-spare"><span>이 스페어는</span>스탠스 <b>${stand}</b> 에임스팟 <b>${arrow}</b></p>
+    <p class="hit-say">${why}</p>
+    ${kind === "ask" ? '<div class="hit-row"><button type="button" data-hit="cornerThin">힘없이 거터로</button><button type="button" data-hit="cornerThick">뒤로 넘어갔어요</button></div>' : kind ? `<button type="button" class="hit-move" data-hit="${kind}">다음 스트라이크 자리로 옮기기</button>` : ""}
+    ${tip("leave", "한 번 남은 걸로는 몰라요.", "두세 번 비슷하게 남을 때 옮기는 게 좋아요. 스페어는 스페어 공으로 곧게 칠 때 자리예요.")}`;
+}
+
 function hitBar(line) {
   if (line.noPocket) return "";
-  const { said } = tuneNow(), six = isLeft() ? 4 : 6;
+  const { said } = tuneNow();
   const button = (k) => `<button type="button" data-hit="${k}">${HITS[k][0]}</button>`;
   const board = (name, [a, b]) => (a === b ? `${name}은 ${b} 그대로` : `${name} ${a} → <b>${b}</b>`);
+  if (state.leaving) return `<div class="hits"><p class="set-title">어떤 핀이 남았어요?</p>${leaveBox()}<button type="button" class="hit-corner" data-hit="leave">돌아가기</button></div>`;
   return `<div class="hits"><p class="set-title">방금 어떻게 맞았어요?</p><div class="hit-row">${["thin2", "thin", "thick", "thick2"].map(button).join("")}</div>
-    <button type="button" class="hit-corner" data-hit="corner" aria-expanded="${Boolean(state.corner)}">${CORNER()}번 핀만 남았어요</button>
-    ${state.corner ? `<p class="note">${six}번 핀은 어떻게 됐어요?</p><div class="hit-row two"><button type="button" data-hit="cornerThin">힘없이 거터로</button><button type="button" data-hit="cornerThick">뒤로 넘어갔어요</button></div>` : ""}
-    <p class="hit-say" aria-live="polite">${said ? `${said.why} ${board("스탠스", said.stand)}, ${board("에임스팟", said.arrow)}. 맞으면 저장해 두세요.` : "1번 핀을 덜 맞으면 얇게, 정면으로 맞으면 두껍게예요. 누르면 다음에 설 자리로 옮겨 드려요."}</p></div>`;
+    <button type="button" class="hit-corner" data-hit="leave">남은 핀 고르기</button>
+    <p class="hit-say" aria-live="polite">${said ? `${said.why} ${board("스탠스", said.stand)}, ${board("에임스팟", said.arrow)}. 맞으면 저장해 두세요.` : "1번 핀을 덜 맞으면 얇게, 정면으로 맞으면 두껍게예요."}</p></div>`;
 }
 
 // 맞은 모양을 보고 이 레인이 공을 얼마나 잡는지 다시 맞춘 다음, 포켓으로 돌아오는 가장 작은 이동을 찾는다.
@@ -744,6 +779,7 @@ async function openCard() {
 // 치는 중에 쓰는 화면. 큰 숫자와 버튼만 한 화면에 모은다
 function playBody() {
   const plan = lanePlan(state.lane), ball = findBall(state.lane.ball), line = tuneLine(lineToUse(plan, ball), plan, ball), pattern = allPatterns().find((p) => p.k === state.lane.preset)?.name ?? `${plan.length}피트 패턴`;
+  $("#play").classList.toggle("leaving", state.leaving);
   return `<div class="play-top"><p><b>${esc(pattern)}</b>${ball ? `<span>${esc(ball.name)}</span>` : ""}</p><button type="button" data-play="close" aria-label="닫기">×</button></div>
     ${bagLines(plan, ball)}
     <div class="play-nums">${tuneStep("stand", "스탠스", line.stand)}${tuneStep("arrow", "에임스팟", line.arrow)}</div>
@@ -773,28 +809,33 @@ async function stayAwake() {
 document.addEventListener("visibilitychange", stayAwake);
 $("#play").addEventListener("close", () => { awake?.release(); awake = null; });
 $("#play").addEventListener("click", (e) => {
-  const { play, tune, hit, act, quick } = e.target.closest("button")?.dataset ?? {};
+  const { play, tune, hit, act, quick, leave } = e.target.closest("button")?.dataset ?? {};
   if (play) $("#play").close();
   else if (tune) onTune(tune);
   else if (hit) onHit(hit);
-  else if (act === "line-save") { onMyLine(act); refreshPlay(); }
+  else if (leave) {
+    const n = Number(leave);
+    if (!state.leave.delete(n)) state.leave.add(n);
+    refreshPlay(`[data-leave="${n}"]`);
+  } else if (act === "line-save") { onMyLine(act); refreshPlay(); }
   else if (quick) { [...document.querySelectorAll("#detail [data-quick]")].find((b) => b.dataset.quick === quick)?.click(); refreshPlay(); }
 });
 
 function openPlay() {
+  state.leaving = false;
   $("#play").innerHTML = playBody();
   $("#play").showModal();
   stayAwake();
 }
 
 function onHit(kind) {
-  if (kind === "corner") { state.corner = !state.corner; drawTune('[data-hit="corner"]'); return; }
+  if (kind === "leave") { state.leaving = !state.leaving; state.leave.clear(); refreshPlay('[data-hit="leave"]'); return; }
   const plan = lanePlan(state.lane), ball = findBall(state.lane.ball), base = lineToUse(plan, ball), line = tuneLine(base, plan, ball), now = tuneNow();
   const [name, miss] = HITS[kind], move = moveFor(miss, plan, ball, line);
   const next = { ...now, stand: now.stand + move.ds, arrow: now.arrow + move.da, ...(move.feel && { feel: move.feel }) };
   if (line.stand + move.ds < 1 || line.stand + move.ds > 39) { toast("더 옮길 자리가 없어요. 공을 바꿔 보세요"); return; }
-  state.corner = false;
-  next.said = { why: name ? `${name} 맞았으면` : `살짝 ${miss < 0 ? "얇게" : "두껍게"} 맞은 거예요.`, stand: [line.stand, line.stand + move.ds], arrow: [line.arrow, line.arrow + move.da] };
+  next.said = { why: state.leaving ? `${[...state.leave].sort((a, b) => a - b).join("-")}번이 남았으면` : `${name} 맞았으면`, stand: [line.stand, line.stand + move.ds], arrow: [line.arrow, line.arrow + move.da] };
+  state.leaving = false;
   state.tune = next;
   if (!move.feel) state.tune.zero = (now.zero ?? 0) + tuneLine(base, plan, ball).off;
   drawTune(`[data-hit="${kind}"]`);
@@ -1713,7 +1754,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z92");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z93");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2028,11 +2069,10 @@ const SPARES = [[10], [7], [6, 10], [4, 7], [3, 6, 10], [2, 4, 5], [5], [7, 10]]
 function renderSpare() {
   document.body.dataset.view = "detail";
   document.title = "스페어 잡는 법, Ballog";
-  const pin = (n) => `<button type="button" data-pin="${n}" aria-pressed="${state.spare.has(n)}" aria-label="${n}번 핀">${n}</button>`;
   $("#detail").innerHTML = `
     <a class="back" href="#lane">오일 패턴으로</a>
     <header class="lane-head"><h1>스페어</h1><p class="lead">남은 핀을 누르면 어디 서서 어디를 보고 칠지 알려 드려요.</p></header>
-    <div class="rack" role="group" aria-label="서 있는 핀">${[3, 2, 1, 0].map((row) => `<div>${Array.from({ length: row + 1 }, (_, i) => pin(PIN_START[row] + i)).join("")}</div>`).join("")}</div>
+    ${pinRack("pin", state.spare)}
     <div class="spare-picks">${SPARES.map((s) => `<button type="button" data-spare="${s.join()}">${s.join("-")}</button>`).join("")}<button type="button" data-spare="">지우기</button></div>
     <div id="spare-out" aria-live="polite">${spareResult()}</div>`;
 }
