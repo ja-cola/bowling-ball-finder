@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z218";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z219";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z218";
+const APP_V = "20261231z219";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -86,7 +86,7 @@ const state = {
   feed: "",
   seen: stored(SEEN_KEY, []),
   profile: stored(PROFILE_KEY, {}),
-  lines: stored(LINES_KEY, []).map(fixKey),
+  lines: mergeLines(stored(LINES_KEY, []).map(fixKey)),
   notes: stored(NOTE_KEY, {}),
   pick: { step: "same", base: "", use: "main", oil: "mid", move: "any", brand: "", ...stored(PICK_KEY, {}) },
   lane: { ...LANE_DEFAULT, ...stored(PROFILE_KEY, {}), ...stored(LANE_KEY, {}) },
@@ -253,6 +253,7 @@ function prepare(all, cores) {
 const myWeight = () => ([13, 14, 16].includes(Number(state.profile.weight)) ? Number(state.profile.weight) : 15);
 const specAt = (b) => { const w = myWeight(), r = w === 15 ? null : state.weights?.[b.id]?.[w]; return r ? { rg: r[0], diff: r[1], mb: r[2] ?? null, lb: w } : { rg: b.rg, diff: b.diff, mb: b.mb, lb: 15 }; };
 const weightNote = (specs) => (myWeight() === 15 ? "15파운드 기준이에요." : `${myWeight()}파운드 기준이에요.${specs.some((s) => s && s.lb !== myWeight()) ? " 그 무게 자료가 없는 공은 15파운드 값이에요." : ""}`);
+const rollSay = (a, b, sa, sb) => (Math.abs(sa.rg - sb.rg) < 0.015 ? "구르기 시작하는 시점도 비슷해요." : `${esc(sa.rg < sb.rg ? a.name : b.name)}가 RG가 낮아서 더 일찍 구르기 시작해요.`);
 // 등급과 그 근거. 근거가 없으면 빈 글
 const gradeText = (b) => (b.tier ? `${b.tier}${b.series ? " (같은 시리즈 기준)" : b.gradeRaw ? ` (${b.gradeFrom ?? "판매처 bowling.com"} 분류 ${b.gradeRaw})` : ""}` : "");
 // 가격과 본 곳. 품절일 때 본 값이면 그렇게 적는다
@@ -1161,6 +1162,17 @@ const LINE_TAGS = [["", "기본"], ["early", "초반"], ["late", "후반"]];
 const lineTag = () => (LINE_TAGS.some(([k]) => k === state.lane.tag) ? state.lane.tag : "");
 const tagName = (x) => LINE_TAGS.find(([k]) => k === (x.tag ?? ""))?.[1] ?? "기본";
 const isLine = (x, key, ballId, tag = lineTag()) => x.key === key && x.ball === ballId && (x.tag ?? "") === tag;
+// 키를 옮기고 나면 같은 라인(패턴·공·구분)이 두 줄이 될 수 있다. 앞의 것을 남기고 점수는 날짜순으로 모두 합친다
+function mergeLines(list) {
+  const out = [];
+  for (const x of list) {
+    const twin = out.findIndex((y) => y.key === x.key && y.ball === x.ball && (y.tag ?? "") === (x.tag ?? ""));
+    if (twin < 0) { out.push(x); continue; }
+    const games = [...(out[twin].games ?? []), ...(x.games ?? [])].sort((a, b) => a.d.localeCompare(b.d)).slice(-60);
+    out[twin] = { ...out[twin], ...(games.length && { games }) };
+  }
+  return out;
+}
 function fixKey(x) {
   // 비어 있는 값과 0은 같은 것으로 본다(기록을 옮기면 빈칸이 0이 되기도 했다)
   const m = /^([LR]\|custom [\d.]+)(\|.*)?$/.exec(x?.key ?? "");
@@ -2046,7 +2058,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z218", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z219", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2479,8 +2491,8 @@ function renderCompare(ids) {
     const gap = b.hook - a.hook;
     const score = Math.round(similarity(a, b));
     const hook = Math.abs(gap) < 0.4 ? "휘는 정도는 거의 같아요." : `${esc(gap > 0 ? b.name : a.name)}가 ${Math.abs(gap) >= 1.5 ? "훨씬 크게" : "조금 더"} 휘어요(HOOK 차이 ${Math.abs(gap).toFixed(1)}).`;
-    // 표에 보이는 무게의 RG로 말한다
-    const roll = Math.abs(sa.rg - sb.rg) < 0.015 ? "구르기 시작하는 시점도 비슷해요." : `${esc(sa.rg < sb.rg ? a.name : b.name)}가 RG가 낮아서 더 일찍 구르기 시작해요.`;
+    // 표에 보이는 무게의 RG로 말한다. 무게 자료가 늦게 오면 이 문장만 다시 쓴다
+    const roll = `<span id="vs-roll">${rollSay(a, b, sa, sb)}</span>`;
     const role = score >= 80 ? "둘은 쓰임새가 거의 같아요. 둘 다 살 필요는 없어 보여요." : score >= 40 ? "비슷하지만 조금 달라요." : "꽤 다른 공이라 상황에 따라 나눠 쓰기 좋아요.";
     verdict = `<p class="verdict">${role}</p><p class="note">${hook} ${roll}${score >= 40 ? ` 스펙은 ${score}%쯤 비슷해요.` : ""}</p>`;
   }
@@ -2749,6 +2761,7 @@ async function load() {
         if (pair.length === 2 && pair.every((b) => b?.hasSpec)) {
           const [x, y] = pair.map(specAt), text = (v) => (v === null || v === undefined ? "자료 없음" : v.toFixed(3));
           for (const [k, key] of [["RG", "rg"], ["Diff", "diff"], ["매스바이어스", "mb"]]) { const tr = vsBody.querySelector(`tr[data-k="${k}"]`); if (!tr) continue; tr.children[1].textContent = text(x[key]); tr.children[2].textContent = text(y[key]); tr.classList.toggle("diff", x[key] !== y[key]); }
+          if ($("#vs-roll")) $("#vs-roll").innerHTML = rollSay(pair[0], pair[1], x, y);
           if ($("#vs-note")) $("#vs-note").textContent = `다른 칸은 밝게 표시했어요. ${weightNote([x, y])} HOOK과 비슷한 정도는 15파운드 값으로 계산해요.`;
         }
       }
@@ -3151,13 +3164,14 @@ async function unpackRecords(code) {
     const tag = ["early", "late"].includes(x.tag) ? x.tag : "";
     return { key: textIn(x.key), ...(tag && { tag }), ball: ball?.id ?? "", ballName: ball?.name ?? "", ballLabel: ball?.label ?? "", pattern: textIn(x.pattern), lane, ...(Object.keys(thrown).length && { throw: thrown }), stand: board(x.stand), arrow: board(x.arrow), breakBoard: board(x.breakBoard), calc: { stand: board(x.calc?.stand), arrow: board(x.calc?.arrow) }, ...(games.length && { games }) };
   }).filter((x) => /^[LR]\|/.test(x.key) && x.stand && x.arrow && x.breakBoard && x.calc.stand && x.calc.arrow && x.lane.length && x.lane.speed && x.lane.rpm).map(fixKey);
+  const merged = mergeLines(lines);
   const p = data.profile ?? {}, profile = {};
   for (const [key, lo, hi] of [["speed", 15, 36], ["rpm", 100, 650], ["gap", 2, 14], ["axis", 20, 70], ["weight", 13, 16]]) if (numIn(p[key], lo, hi)) profile[key] = numIn(p[key], lo, hi);
   if (p.hand === "left" || p.hand === "right") profile.hand = p.hand;
   if (p.walk === "angle" || p.walk === "straight") profile.walk = p.walk;
   const keys = (list) => (list ?? []).filter((k) => known.has(k));
   const notes = Object.fromEntries(balls(Object.keys(data.notes ?? {})).map((id) => [id, Object.fromEntries(NOTE_FIELDS.map(([key, , , max]) => { const v = data.notes[id]?.[key]; return [key, typeof v === "string" ? v.slice(0, max) : ""]; }).concat(["games", "sand", "oil"].flatMap((key) => { const v = numIn(data.notes[id]?.[key], 0, 9999); return v === null ? [] : [[key, v]]; })).concat(["sandAt", "oilAt"].flatMap((key) => { const v = numIn(data.notes[id]?.[key], 1, 4e12); return v === null ? [] : [[key, v]]; })))]));
-  return { bag: balls(data.bag), wish: balls(data.wish), lines, notes, profile, patterns: { mine, hidden: keys(data.patterns?.hidden), added: keys(data.patterns?.added) } };
+  return { bag: balls(data.bag), wish: balls(data.wish), lines: merged, notes, profile, patterns: { mine, hidden: keys(data.patterns?.hidden), added: keys(data.patterns?.added) } };
 }
 
 async function renderRestore(code) {
