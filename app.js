@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z93";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z94";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -795,7 +795,6 @@ function refreshPlay(pressed) {
   box.innerHTML = playBody();
   if (at) box.querySelector(".bag-lines").scrollLeft = at;
   if (!held && pressed) box.querySelector(pressed)?.focus({ preventScroll: true });
-  if (calmMotion()) return;
   box.querySelectorAll(".play-nums b").forEach((b, i) => { if (b.textContent !== old[i]) b.animate([{ transform: `translateY(${Number(b.textContent) > Number(old[i]) ? 40 : -40}%)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 200, easing: "ease-out" }); });
 }
 
@@ -963,7 +962,6 @@ function drawTune(pressed) {
   watchLane();
   refreshPlay(pressed);
   if (!held && !$("#play").open) document.querySelector(pressed)?.focus({ preventScroll: true });
-  if (calmMotion()) return;
   for (const field of ["stand", "arrow"]) rollNumber(field, was[field]);
   const mark = document.querySelector(".stance-mark");
   if (mark && was.x !== shoeX()) mark.animate([{ transform: `translateX(${was.x - shoeX()}px)` }, { transform: "none" }], { duration: 150, easing: "ease-out" });
@@ -981,6 +979,7 @@ function toast(text, undo) {
   toastTimer = setTimeout(close, undo ? 7000 : 2600);
 }
 
+// 윈도우에서 애니메이션 효과를 꺼 둔 사람이 많다. 로고와 숫자처럼 작은 움직임은 그대로 보여 주고, 화면이 크게 움직이는 것만 줄인다
 const calmMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const tuneNumber = (field) => document.querySelector(`[data-tune^="${field},"]`)?.parentElement.querySelector("b");
 // 움직이는 동안에는 새 숫자와 옛 숫자가 함께 있으므로 앞의 새 숫자만 읽는다
@@ -1754,7 +1753,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z93");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z94");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2764,7 +2763,7 @@ async function popLogo(btn) {
   const hovering = btn.matches(":hover") && matchMedia("(hover: hover)").matches;
   clearTimeout(btn.logoTimer);
   await showLogo(btn);
-  if (!calmMotion()) btn.querySelector(".brand-flash").animate([{ transform: "translate(-50%, -50%) scale(1)" }, { transform: "translate(-50%, -50%) scale(1.2)", offset: 0.38 }, { transform: "translate(-50%, -50%) scale(1.2)", offset: 0.52 }, { transform: "translate(-50%, -50%) scale(1)" }].map((k) => ({ ...k, easing: "ease-in-out" })), { duration: 900 });
+  btn.querySelector(".brand-flash").animate([{ transform: "translate(-50%, -50%) scale(1)" }, { transform: "translate(-50%, -50%) scale(1.2)", offset: 0.38 }, { transform: "translate(-50%, -50%) scale(1.2)", offset: 0.52 }, { transform: "translate(-50%, -50%) scale(1)" }].map((k) => ({ ...k, easing: "ease-in-out" })), { duration: 900 });
   if (!hovering) btn.logoTimer = setTimeout(() => hideLogo(btn), 1900);
 }
 
@@ -2922,7 +2921,7 @@ window.addEventListener("click", (e) => {
 }, true);
 document.addEventListener("click", (e) => {
   const step = e.target.closest("[data-step]"), input = step && document.getElementById(`d-${step.dataset.step}`);
-  if (input && !calmMotion()) input.animate([{ transform: `translateY(${Math.sign(step.dataset.by) * 5}px)`, opacity: 0.5 }, { transform: "none", opacity: 1 }], { duration: 150, easing: "ease-out" });
+  if (input) input.animate([{ transform: `translateY(${Math.sign(step.dataset.by) * 5}px)`, opacity: 0.5 }, { transform: "none", opacity: 1 }], { duration: 150, easing: "ease-out" });
 });
 window.addEventListener("contextmenu", (e) => { if (e.target.closest?.(HOLD)) e.preventDefault(); });
 
