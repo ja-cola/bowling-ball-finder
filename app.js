@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z189";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z190";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z189";
+const APP_V = "20261231z190";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -47,7 +47,12 @@ const SEEN_MAX = 20;
 const SOLD_IN_KOREA = new Set(["Lord Field", "Swag", "Lane Masters", "Legends"]);
 const BRAND_ORDER = ["Storm", "Roto Grip", "Hammer", "Brunswick", "Motiv", "900 Global", "Ebonite", "Track", "Radical", "DV8", "Columbia 300", "Swag", "Lord Field", "Legends", "Lane Masters"];
 // 검은 바탕에서 보이게 다듬은 로고. 파일 이름은 브랜드 이름을 소문자와 -로 바꾼 것
-const brandLogo = (brand) => `logos/${brand.toLowerCase().replaceAll(" ", "-")}.webp`;
+// 흰 글자 로고는 화이트 모드에서 안 보인다. 그 여덟 개는 어두운 글자로 바꾼 그림(logos/light)을 쓴다
+const LIGHT_LOGOS = new Set(["900-global", "brunswick", "ebonite", "legends", "lord-field", "radical", "track", "lane-masters"]);
+const brandLogo = (brand) => {
+  const slug = brand.toLowerCase().replaceAll(" ", "-");
+  return `logos/${document.documentElement.dataset.theme === "light" && LIGHT_LOGOS.has(slug) ? "light/" : ""}${slug}.webp`;
+};
 const LANE_DEFAULT = { preset: "jinseung-c", length: 43, volume: 29.9, ratio: 12.27, speed: 26, rpm: 350, sale: true, ball: "" };
 const COVER_BASE = { 솔리드: 6.5, 하이브리드: 6, 펄: 5.2, 기타: 5.5, 우레탄: 3, 폴리에스터: 1 };
 const COVER_GAP = {
@@ -1940,7 +1945,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z189");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z190");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3178,7 +3183,10 @@ function markBrand() {
 // 브랜드 이름 자리에 로고를 보여 준다. 마우스를 올린 동안 보이고, 누르면 커졌다 작아진 다음 이름으로 돌아온다
 function showLogo(btn) {
   if (!btn?.dataset.brand) return;
-  if (!btn.querySelector(".brand-flash")) btn.append(Object.assign(new Image(), { className: "brand-flash", alt: "", src: brandLogo(btn.dataset.brand) }));
+  if (!btn.querySelector(".brand-flash")) btn.append(Object.assign(new Image(), { className: "brand-flash", alt: "" }));
+  // 화면 색을 바꾼 뒤에는 그 색에 맞는 그림으로 바꾼다
+  const img = btn.querySelector(".brand-flash"), src = brandLogo(btn.dataset.brand);
+  if (img.getAttribute("src") !== src) img.src = src;
   btn.dataset.logo = "1";
   // 그림이 준비된 다음에 이름과 바꾼다. 로고를 못 받으면 이름을 그대로 둔다
   return btn.querySelector(".brand-flash").decode().then(() => { if (btn.dataset.logo) btn.classList.add("flash"); }, () => {});
