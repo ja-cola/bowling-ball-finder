@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z98";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z99";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1753,7 +1753,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z98");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z99");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2091,6 +2091,8 @@ function renderCompare(ids) {
   document.body.dataset.view = "detail";
   document.title = "공 비교, Ballog";
   if (!a) { location.hash = ""; return; }
+  // 화면이 바뀌는 중에 눌러도 눈에 보이는 공으로 친다
+  state.comparing = a.id;
   const head = (x) => `<th scope="col"><a href="#b=${x.id}">${thumb(x, "lg")}<strong>${esc(x.name)}</strong><span>${esc([x.brand, x.year].filter(Boolean).join(", "))}</span></a></th>`;
   const num = (v, digits) => (v === null || v === undefined ? "" : v.toFixed(digits));
   const rows = !b ? "" : [
@@ -2378,7 +2380,7 @@ $("#detail").addEventListener("click", (e) => {
   }
   const versus = e.target.closest("[data-vs]");
   if (versus) {
-    location.hash = `vs=${new URLSearchParams(location.hash.slice(1)).get("vs").split(",")[0]},${versus.dataset.vs}`;
+    location.hash = `vs=${state.comparing},${versus.dataset.vs}`;
     return;
   }
   const picked = e.target.closest("[data-ball]");
@@ -2431,7 +2433,7 @@ $("#detail").addEventListener("input", (e) => {
   if (onPatternInput(e.target)) return;
   if (e.target.dataset.note) { onNote(); return; }
   if (e.target.id === "vs-pick") {
-    const base = new URLSearchParams(location.hash.slice(1)).get("vs").split(",")[0];
+    const base = state.comparing;
     $("#vs-suggest").innerHTML = suggestions(e.target.value, "vs", base);
     return;
   }
@@ -2742,15 +2744,10 @@ async function onMyPage(e) {
 }
 $("#bagbar").addEventListener("click", onMyPage);
 $("#bag-gaps").addEventListener("click", onMyPage);
-// 고른 브랜드는 다른 브랜드를 고를 때까지 로고로 보여 준다
 function markBrand() {
-  for (const el of $("#brands").children) {
-    const on = el.dataset.brand === $("#f-brand").value;
-    el.setAttribute("aria-pressed", on);
-    if (on) showLogo(el); else if (!el.matches(":hover")) hideLogo(el);
-  }
+  for (const el of $("#brands").children) el.setAttribute("aria-pressed", el.dataset.brand === $("#f-brand").value);
 }
-// 브랜드 이름 자리에 로고를 보여 준다. 마우스를 올린 동안과 고른 동안 보인다
+// 브랜드 이름 자리에 로고를 보여 준다. 마우스를 올린 동안 보이고, 누르면 커졌다 작아진 다음 이름으로 돌아온다
 function showLogo(btn) {
   if (!btn?.dataset.brand) return;
   if (!btn.querySelector(".brand-flash")) btn.append(Object.assign(new Image(), { className: "brand-flash", alt: "", src: brandLogo(btn.dataset.brand) }));
@@ -2762,17 +2759,27 @@ function hideLogo(btn) {
   delete btn.dataset.logo;
   btn.classList.remove("flash");
 }
-$("#brands").addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") showLogo(e.target.closest("button")); });
+$("#brands").addEventListener("pointerover", (e) => {
+  const btn = e.target.closest("button");
+  if (btn && e.pointerType === "mouse" && !btn.contains(e.relatedTarget)) showLogo(btn);
+});
 $("#brands").addEventListener("pointerout", (e) => {
   const btn = e.target.closest("button");
-  if (btn && e.pointerType === "mouse" && !btn.contains(e.relatedTarget) && btn.getAttribute("aria-pressed") !== "true") hideLogo(btn);
+  if (btn && e.pointerType === "mouse" && !btn.contains(e.relatedTarget) && !btn.popping) hideLogo(btn);
 });
 
 // 누르면 로고가 살짝 커졌다가 원래 크기로 돌아온다. 멈추는 자리 없이 한 번의 곡선으로 움직인다
 async function popLogo(btn) {
   if (!btn.dataset.brand) return;
+  // 누른 뒤에는 마우스를 떼도 끝까지 보여 준다. 다시 누르면 새 움직임이 끝날 때 돌아온다
+  const turn = btn.popping = {};
   await showLogo(btn);
-  btn.querySelector(".brand-flash").animate(track(40, (t) => ({ transform: `translate(-50%, -50%) scale(${1 + 0.1 * Math.sin(Math.PI * t ** 0.75) ** 2})` })), { duration: 1000 });
+  const move = btn.querySelector(".brand-flash").animate(track(40, (t) => ({ transform: `translate(-50%, -50%) scale(${1 + 0.1 * Math.sin(Math.PI * t ** 0.75) ** 2})` })), { duration: 1000 });
+  move.onfinish = () => {
+    if (btn.popping !== turn) return;
+    btn.popping = null;
+    hideLogo(btn);
+  };
 }
 
 const logo = document.querySelector(".logo");
