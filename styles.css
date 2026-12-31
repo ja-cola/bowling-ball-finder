@@ -1042,3 +1042,14 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .drill input, .drill textarea { width: 100%; min-width: 0; min-height: 50px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--ink); font: inherit; font-size: 17px; font-weight: 500; line-height: 1.5; resize: vertical; }
 .drill .note { margin: 0; }
 .tile .layout { order: 9; margin-top: 4px; font-size: 14px; font-weight: 600; color: var(--ink-2); overflow-wrap: anywhere; }
+/* 방금 친 공 */
+.hits { display: grid; gap: 8px; margin-top: 18px; }
+.hits .set-title { margin: 0; font-size: 17px; font-weight: 600; text-align: center; }
+.hit-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.hits button { min-height: 52px; padding: 0 6px; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); font-size: 16px; font-weight: 600; cursor: pointer; }
+.hits button:active { background: var(--ink); color: var(--bg); }
+.hits .note { margin: 4px 0 0; text-align: center; }
+.hit-say { margin: 2px 0 0; min-height: 3em; font-size: 16px; line-height: 1.5; text-align: center; word-break: keep-all; }
+.hit-say b { font-size: 19px; }
+.hand.mates { grid-template-columns: repeat(4, 1fr); }
+.wear dd b { font-size: 20px; }
