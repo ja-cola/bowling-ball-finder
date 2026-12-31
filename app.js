@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z175";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z176";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z175";
+const APP_V = "20261231z176";
 {
   const pageV = document.querySelector('script[src*="app.js?v="]')?.src.match(/v=(\w+)/)?.[1];
   // 새로 받은 주소(?fresh=)에서는 되풀이하지 않는다. 표식을 저장하지 못하는 브라우저에서도 한 번으로 끝난다
@@ -1938,7 +1938,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z175");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z176");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
