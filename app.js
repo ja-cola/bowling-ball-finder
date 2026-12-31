@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z226";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z227";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z226";
+const APP_V = "20261231z227";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1163,6 +1163,13 @@ const lineTag = () => (LINE_TAGS.some(([k]) => k === state.lane.tag) ? state.lan
 const tagName = (x) => LINE_TAGS.find(([k]) => k === (x.tag ?? ""))?.[1] ?? "기본";
 const isLine = (x, key, ballId, tag = lineTag()) => x.key === key && x.ball === ballId && (x.tag ?? "") === tag;
 // 키를 옮기고 나면 같은 라인(패턴·공·구분)이 두 줄이 될 수 있다. 앞의 것을 남기고 점수는 날짜순으로 모두 합친다
+// 두 쪽의 점수를 합친다. 같은 점수(날짜·점수·적은 시각이 같은 것)는 한 번만, 같은 것이 여러 번이면 많은 쪽 수만큼 남긴다
+function joinGames(a = [], b = []) {
+  const id = (g) => `${g.d}|${g.s}|${g.t ?? g.c ?? ""}`, count = (list) => list.reduce((m, g) => m.set(id(g), (m.get(id(g)) ?? 0) + 1), new Map());
+  const had = count(a), more = count(b), out = [...a];
+  for (const g of b) { const k = id(g); if ((more.get(k) ?? 0) > (had.get(k) ?? 0)) { out.push(g); more.set(k, more.get(k) - 1); } }
+  return out.sort((x, y) => x.d.localeCompare(y.d) || (x.t ?? x.c ?? 0) - (y.t ?? y.c ?? 0)).slice(-60);
+}
 function mergeLines(list) {
   const out = [];
   for (const x of list) {
@@ -2064,7 +2071,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z226", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z227", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3190,16 +3197,28 @@ async function renderRestore(code) {
     return;
   }
   const facts = [["볼링백", `${got.bag.length}개`], ["찜", `${got.wish.length}개`], ["내 라인", `${got.lines.length}개`], ["지공 메모", `${Object.keys(got.notes).length}개`], ["직접 만든 패턴", `${got.patterns.mine.length}개`], ["구속, 회전수", got.profile.speed && got.profile.rpm ? `${got.profile.speed}km/h, ${got.profile.rpm} RPM` : "없음"]];
-  el.innerHTML = `<header class="lane-head"><h1>기록 불러오기</h1><p class="lead">이 링크에 들어 있는 기록이에요. 지금 이 기기에 있는 기록은 지우지 않고 더해요.</p></header>
+  el.innerHTML = `<header class="lane-head"><h1>기록 불러오기</h1><p class="lead">이 링크에 들어 있는 기록이에요. 이 기기에만 있는 기록은 그대로 둬요.</p></header>
     <dl class="traits">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
-    <p class="note">같은 라인이나 같은 공의 메모가 양쪽에 있으면 링크에 있는 걸로 바뀌어요.</p>
+    <p class="note">같은 라인이 양쪽에 있으면 스탠스 숫자는 링크의 것으로 바뀌고, 점수는 합쳐요. 공 관리 게임 수는 더 큰 쪽(손질은 더 나중 쪽)을 남겨요.</p>
     <div class="actions"><button type="button" class="primary" id="restore">이 기기에 넣기</button></div>`;
   $("#restore").addEventListener("click", () => {
     const join = (a, b) => [...new Set([...a, ...b])];
     state.bag = new Set(join(state.bag, got.bag));
     state.wish = new Set(join(state.wish, got.wish));
-    state.lines = [...got.lines, ...state.lines.filter((x) => !got.lines.some((y) => isLine(y, x.key, x.ball, x.tag ?? "")))];
-    Object.assign(state.notes, got.notes);
+    // 같은 라인은 링크의 숫자를 쓰되 점수는 양쪽 것을 합친다. 예전 백업을 다시 넣어도 그 뒤에 적은 점수가 남는다
+    state.lines = mergeLines([...got.lines.map((y) => { const mine = state.lines.find((x) => isLine(x, y.key, y.ball, y.tag ?? "")); const games = joinGames(y.games, mine?.games); return { ...y, ...(games.length && { games }) }; }), ...state.lines.filter((x) => !got.lines.some((y) => isLine(y, x.key, x.ball, x.tag ?? "")))]);
+    // 공 메모: 글은 링크에 적힌 것이 있으면 그것을, 게임 수와 손질한 때는 더 큰(나중) 쪽을 남긴다
+    for (const [id, theirs] of Object.entries(got.notes)) {
+      const mine = state.notes[id] ?? {}, next = { ...mine };
+      for (const [key, value] of Object.entries(theirs)) next[key] = typeof value === "number" ? Math.max(value, typeof mine[key] === "number" ? mine[key] : 0) : value || mine[key] || "";
+      // 손질 뒤 게임 수는 더 나중에 손질한 쪽의 값이 맞다. 손질한 때가 같거나 둘 다 없을 때만 큰 쪽
+      for (const key of ["sand", "oil"]) {
+        const mineAt = mine[`${key}At`] ?? 0, theirAt = theirs[`${key}At`] ?? 0;
+        if (mineAt > theirAt && typeof mine[key] === "number") next[key] = mine[key];
+        else if (theirAt > mineAt && typeof theirs[key] === "number") next[key] = theirs[key];
+      }
+      state.notes[id] = next;
+    }
     Object.assign(state.profile, got.profile);
     Object.assign(state.lane, got.profile.speed && { speed: got.profile.speed }, got.profile.rpm && { rpm: got.profile.rpm });
     const p = state.patterns;
