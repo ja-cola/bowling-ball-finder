@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z229";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z230";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z229";
+const APP_V = "20261231z230";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1127,11 +1127,16 @@ function drawTune(pressed) {
 
 // 화면 아래에 잠깐 뜨는 안내. 지운 것은 그동안 되돌릴 수 있다
 let toastTimer = 0;
+// 창(dialog)이 떠 있으면 그 위에는 아무것도 못 올라온다. 알림을 그 창 안으로 옮겨 보이게 한다.
+// 창은 내용을 통째로 다시 그리므로 그때 알림도 같이 지워진다. 요소를 붙들고 있다가 지워지면 다시 붙인다
+const toastEl = $("#toast");
+const toastHome = () => document.querySelector("dialog[open]") ?? document.body;
+const toastKeeper = new MutationObserver(() => { if (!toastEl.isConnected && !toastEl.hidden) toastHome().append(toastEl); });
+for (const box of document.querySelectorAll("dialog")) toastKeeper.observe(box, { childList: true });
+
 function toast(text, undo) {
-  const el = $("#toast");
-  // 창(dialog)이 떠 있으면 그 위에는 아무것도 못 올라온다. 알림을 그 창 안으로 옮겨 보이게 한다
-  const host = document.querySelector("dialog[open]") ?? document.body;
-  if (el.parentElement !== host) host.append(el);
+  const el = toastEl;
+  if (el.parentElement !== toastHome()) toastHome().append(el);
   clearTimeout(toastTimer);
   el.innerHTML = `<span>${esc(text)}</span>${undo ? '<button type="button">되돌리기</button>' : ""}`;
   el.hidden = false;
@@ -2092,7 +2097,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z229", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z230", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2616,7 +2621,13 @@ function renderGame() {
   document.body.dataset.view = "detail";
   document.title = "미니 게임, Ballog";
   $("#detail").innerHTML = `${backLink("")}<header class="lane-head"><h1>미니 게임</h1></header><div class="game" id="game"><p class="note">게임을 불러오는 중이에요.</p></div>`;
-  loadModule(`game.js?v=${APP_V}`, ["mountGame"]).then(({ mountGame }) => { if ($("#game")) mountGame($("#game"), localStorage); }, () => { if ($("#game")) $("#game").innerHTML = '<p class="note">게임을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</p>'; });
+  loadModule(`game.js?v=${APP_V}`, ["mountGame"]).then(({ mountGame }) => {
+    // 게임 파일이 늦게 오는 사이 화면을 나갔다 돌아오면 요청이 둘이 된다. 한 번만 시작한다
+    const box = $("#game");
+    if (!box || box.dataset.on) return;
+    box.dataset.on = "1";
+    mountGame(box, localStorage);
+  }, () => { if ($("#game")) $("#game").innerHTML = '<p class="note">게임을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</p>'; });
 }
 
 function backLink(fallback) {

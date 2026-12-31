@@ -1429,3 +1429,5 @@ html { -webkit-tap-highlight-color: transparent; }
 .game-move button { min-width: 0; padding-inline: 0; }
 .game-move button { min-height: 56px; font-size: 20px; }
 .game-best { text-align: center; }
+/* 버튼이 다섯 개라 좁은 폰에서는 두 줄로 */
+@media (max-width: 420px) { .feeds { flex-wrap: wrap; overflow-x: visible; } }
