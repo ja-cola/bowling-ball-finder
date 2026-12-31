@@ -1433,3 +1433,5 @@ html { -webkit-tap-highlight-color: transparent; }
 .game-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .game-foot .note { margin: 0; }
 .game-sound { min-height: 44px; padding: 0 6px; white-space: nowrap; }
+.game-credit { margin: 0; text-align: center; font-size: 14px; color: var(--ink-3); }
+.game-credit a { color: inherit; text-decoration: underline; }

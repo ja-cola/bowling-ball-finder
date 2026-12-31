@@ -138,7 +138,11 @@ const BEST_KEY = "bowling-game-best5", SOUND_KEY = "bowling-game-sound";
 // 효과음은 파일 없이 브라우저에서 바로 만든다. 처음 던질 때(사용자가 누른 뒤) 소리 장치를 켠다
 function makeSound(store) {
   const Ctx = window.AudioContext ?? window.webkitAudioContext;
-  let ctx = null, out = null, on = (() => { try { return store.getItem(SOUND_KEY) !== "off"; } catch { return true; } })();
+  let ctx = null, out = null, pins = null, on = (() => { try { return store.getItem(SOUND_KEY) !== "off"; } catch { return true; } })();
+  // 핀 소리는 실제 볼링장에서 녹음한 스트라이크 소리다(출처는 sounds/CREDITS.txt). 녹음의 0.27초에 핀이 터지기 시작한다
+  const PIN_AT = 0.27;
+  let loading = null;
+  const load = () => fetch(new URL("sounds/strike.wav", document.baseURI)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((raw) => ctx?.decodeAudioData(raw)).then((buf) => { pins = buf ?? null; }).catch(() => {});
   const burst = (at, dur, freq, gain, type) => {
     const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * dur), ctx.sampleRate), data = buf.getChannelData(0);
     for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
@@ -157,18 +161,32 @@ function makeSound(store) {
     get on() { return on; },
     // 끄면 이미 예약해 둔 소리도 바로 안 들리게 전체 음량을 막는다
     toggle() { on = !on; if (out) out.gain.value = on ? 1 : 0; try { store.setItem(SOUND_KEY, on ? "on" : "off"); } catch { /* 저장이 막힌 브라우저 */ } return on; },
-    wake() { if (!on || !Ctx) return; if (!ctx) { ctx = new Ctx(); out = ctx.createGain(); out.connect(ctx.destination); } ctx.resume?.(); },
+    wake() { if (!on || !Ctx) return; if (!ctx) { ctx = new Ctx(); out = ctx.createGain(); out.connect(ctx.destination); loading = load(); } ctx.resume?.(); },
     // 게임 화면을 나가면 예약해 둔 소리까지 끈다
-    stop() { ctx?.close?.(); ctx = null; out = null; },
+    stop() { ctx?.close?.(); ctx = null; out = null; pins = null; },
     roll(sec) { if (on && ctx) burst(ctx.currentTime, sec, 170, 0.22, "lowpass"); },
-    // 핀이 많이 넘어질수록 부딪히는 소리가 많고 크다. 스트라이크와 스페어는 짧은 가락이 붙는다
-    hit(afterSec, n, level, gutter) {
+    // 핀이 터지는 순간을 공이 닿는 때에 맞춘다. 넘어진 핀이 적으면 작고 짧게, 열 개면 녹음 그대로 튼다
+    hit(afterSec, n, gutter) {
       if (!on || !ctx) return;
       const at = ctx.currentTime + afterSec;
       if (gutter) { tone(at, 130, 60, 0.35, 0.2); return; }
-      for (let i = 0; i < n; i += 1) burst(at + i * 0.03 + Math.random() * 0.02, 0.08 + 0.012 * n, 1700 + Math.random() * 1900, 0.1 + 0.025 * n, "bandpass");
-      const notes = level === 4 ? [523, 659, 784, 1047] : level === 3 ? [523, 784] : [];
-      notes.forEach((f, i) => tone(at + 0.28 + i * 0.1, f, f, 0.24, 0.11));
+      if (!n) return;
+      const crash = () => {
+        if (!ctx || ctx.currentTime > at + 0.4) return;
+        if (pins) {
+          const src = ctx.createBufferSource(), vol = ctx.createGain(), loud = 0.3 + 0.07 * n, long = 0.3 + 0.11 * n;
+          const start = Math.max(ctx.currentTime, at - PIN_AT), skip = Math.max(0, PIN_AT - (at - start));
+          src.buffer = pins;
+          vol.gain.setValueAtTime(loud, start); vol.gain.setValueAtTime(loud, at + long * 0.6); vol.gain.exponentialRampToValueAtTime(0.001, at + long);
+          src.connect(vol).connect(out); src.start(start, skip); src.stop(at + long + 0.05);
+          return;
+        }
+        // 녹음을 끝내 못 받았으면 만든 소리로 대신한다
+        const from = Math.max(ctx.currentTime, at);
+        for (let i = 0; i < n; i += 1) burst(from + i * 0.03 + Math.random() * 0.02, 0.08 + 0.012 * n, 1700 + Math.random() * 1900, 0.1 + 0.025 * n, "bandpass");
+      };
+      // 녹음을 받는 중이면 다 받은 뒤에 튼다(공이 핀에 닿기 전에 대개 끝난다)
+      if (pins || !loading) crash(); else loading.then(crash);
     },
   };
 }
@@ -181,13 +199,16 @@ export function mountGame(root, store = window.localStorage) {
     <p class="game-say" aria-live="polite"></p>
     <div class="hand game-curve" role="group" aria-label="공이 휘는 정도" style="grid-template-columns:repeat(3,1fr)">${CURVES.map(([v, t], i) => `<button type="button" data-curve="${v}" aria-pressed="${i === 0}">${t}</button>`).join("")}</div>
     <div class="game-move"><button type="button" class="ghost" data-move="-1" aria-label="공을 왼쪽으로">←</button><button type="button" class="primary game-throw">던지기</button><button type="button" class="ghost" data-move="1" aria-label="공을 오른쪽으로">→</button></div>
-    <div class="game-foot"><p class="note game-best"></p><button type="button" class="text-btn game-sound"></button></div>`;
+    <div class="game-foot"><p class="note game-best"></p><button type="button" class="text-btn game-sound"></button></div>
+    <p class="note game-credit">핀 소리: <a href="https://commons.wikimedia.org/wiki/File:Perfect_Strike.wav" target="_blank" rel="noopener">Perfect Strike</a>, Neoheurist, CC BY-SA 3.0 (한쪽 채널로 줄여 씀)</p>`;
   const canvas = root.querySelector("canvas"), c = canvas.getContext("2d"), say = root.querySelector(".game-say"), throwBtn = root.querySelector(".game-throw");
   const g = { rolls: [], standing: new Set(PINS.map((p) => p.n)), x0: 0.5, curve: 0, phase: "aim", play: null, pop: null, fresh: true, started: performance.now(), drag: false };
   const sound = makeSound(store), soundBtn = root.querySelector(".game-sound");
   const soundLabel = () => { soundBtn.textContent = sound.on ? "소리 끄기" : "소리 켜기"; soundBtn.setAttribute("aria-pressed", sound.on); };
   soundLabel();
   soundBtn.addEventListener("click", () => { sound.toggle(); soundLabel(); });
+  // 게임을 처음 건드릴 때 소리 장치를 켜고 녹음을 미리 받아 둔다
+  root.addEventListener("pointerdown", () => sound.wake(), { once: true });
   const AIM_MAX = 0.26, SWING_MS = 2400;
   // 화살표는 좌우로 같은 빠르기로 오간다(끝에서 오래 머물면 초보는 자꾸 빗나간다)
   const aimNow = (now) => { const k = (((now - g.started) / SWING_MS) % 1 + 1) % 1; return AIM_MAX * (k < 0.5 ? 4 * k - 1 : 3 - 4 * k); };
@@ -300,7 +321,7 @@ export function mountGame(root, store = window.localStorage) {
     g.phase = "rolling";
     g.play = { sim, at: now };
     g.pop = { ...won, at: now + sim.hitAt * 1000 + 250 };
-    sound.wake(); sound.roll(sim.hitAt); sound.hit(sim.hitAt, sim.fallen.size, won.level, sim.gutter);
+    sound.wake(); sound.roll(sim.hitAt); sound.hit(sim.hitAt, sim.fallen.size, sim.gutter);
     setTimeout(() => { if (root.isConnected && won.buzz.length) navigator.vibrate?.(won.buzz); }, sim.hitAt * 1000);
     setTimeout(() => {
       g.standing = left;
