@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z91";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z92";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1713,7 +1713,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z91");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z92");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2724,8 +2724,8 @@ async function popLogo(btn) {
   const hovering = btn.matches(":hover") && matchMedia("(hover: hover)").matches;
   clearTimeout(btn.logoTimer);
   await showLogo(btn);
-  if (!calmMotion()) btn.querySelector(".brand-flash").animate([{ transform: "translate(-50%, -50%) scale(1)" }, { transform: "translate(-50%, -50%) scale(1.18)", offset: 0.4 }, { transform: "translate(-50%, -50%) scale(1)" }], { duration: 380, easing: "ease-in-out" });
-  if (!hovering) btn.logoTimer = setTimeout(() => hideLogo(btn), 1400);
+  if (!calmMotion()) btn.querySelector(".brand-flash").animate([{ transform: "translate(-50%, -50%) scale(1)" }, { transform: "translate(-50%, -50%) scale(1.2)", offset: 0.38 }, { transform: "translate(-50%, -50%) scale(1.2)", offset: 0.52 }, { transform: "translate(-50%, -50%) scale(1)" }].map((k) => ({ ...k, easing: "ease-in-out" })), { duration: 900 });
+  if (!hovering) btn.logoTimer = setTimeout(() => hideLogo(btn), 1900);
 }
 
 const logo = document.querySelector(".logo");
