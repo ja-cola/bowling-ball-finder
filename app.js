@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z165";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z166";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1793,7 +1793,7 @@ function prepBox(plan, ball) {
   const ranked = rows.some((x) => x.odds !== null);
   const pattern = allPatterns().find((p) => p.k === state.lane.preset);
   const facts = [pattern?.name ?? `${plan.length}피트 패턴`, `${plan.length}피트`, plan.volume && `${plan.volume}mL`, plan.ratio && `${plan.ratio}:1`, `${plan.speed}km/h`, `${plan.rpm} RPM`].filter(Boolean).join(", ");
-  return `${head}<p class="note">${esc(facts)}. ${ranked ? "스트라이크가 잘 나오는 순서예요." : "이 패턴은 로드 표가 없어서 확률을 계산하지 못했어요. 순서 없이 공마다 라인만 보여 드려요."} 누르면 그 공의 레인 그림으로 바뀌어요.</p>
+  return `${head}<p class="note">${esc(facts)}. ${ranked ? "스트라이크가 잘 나오는 순서예요." : !oilRows().known ? "이 패턴은 로드 표가 없어서 확률을 계산하지 못했어요. 순서 없이 공마다 라인만 보여 드려요." : "확률을 계산할 수 있는 공이 없어요. 포켓 라인을 못 찾았거나, 저장해 둔 라인이 계산과 달라서예요. 순서 없이 공마다 라인만 보여 드려요."} 누르면 그 공의 레인 그림으로 바뀌어요.</p>
     <ol class="prep-list">${rows.map(({ b, l, odds }, i) => `<li><button type="button" data-quick="${esc(b.label)}" aria-pressed="${b === ball}"><i>${ranked && odds !== null ? i + 1 : ""}</i>${thumb(b)}<span><strong>${esc(b.name)}</strong><small>${l.noPocket ? "이 구속과 회전수로는 포켓 라인을 못 찾았어요" : `스탠스 ${l.stand}, 에임스팟 ${l.arrow}, 브레이크 스팟 ${l.breakBoard}${l.tuned ? " (옮긴 자리)" : ""}`}</small></span>${odds === null ? "" : `<b>${odds}%</b>`}</button></li>`).join("")}</ol>
     ${ranked ? '<p class="note">확률은 에임스팟이 조금씩 빗나가는 것까지 넣은 계산값이에요. 실제 레인은 치면서 맞추세요.</p>' : ""}</section>`;
 }
@@ -1915,7 +1915,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z165");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z166");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
