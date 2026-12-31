@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z159";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z160";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1744,6 +1744,24 @@ $("#detail").addEventListener("input", (e) => {
 const fold = (key, html) => html.replace(/<section([^>]*)><h2>(.*?)<\/h2>/, `<section$1><details class="fold" data-keep="${key}"${state.open[key] ? " open" : ""}><summary><h2>$2</h2></summary>`).replace(/<\/section>\s*$/, "</details></section>");
 
 // 가방의 공마다 이 레인에서 어디 서고 어디 보는지. 누르면 그 공으로 바꾼다
+// 대회 준비: 내 공을 이 패턴에서 스트라이크 확률이 높은 순서로, 공마다 라인과 함께. 공마다 여러 번 던져 보는 계산이라 펼쳤을 때만 한다
+function prepBox(plan, ball) {
+  const head = '<section id="prep-sec"><h2>대회 준비</h2>';
+  if (!state.open.prep) return `${head}</section>`;
+  const mine = bagBalls().slice(0, 8);
+  if (!mine.length) return `${head}<p class="note">My Bag에 공을 담으면 이 패턴에서 어떤 공부터 칠지 순서를 보여 드려요. <a href="#bag">My Bag으로</a></p></section>`;
+  const rows = mine.map((b) => {
+    const l = lineToUse(plan, b);
+    const odds = l.noPocket || !l.physics ? null : Math.round(oddsAt(plan, b, l.lay, l.arrow, l.feel, l.shift) * 100);
+    return { b, l, odds };
+  }).sort((x, y) => (y.odds ?? -1) - (x.odds ?? -1));
+  const pattern = allPatterns().find((p) => p.k === state.lane.preset);
+  const facts = [pattern?.name ?? `${plan.length}피트 패턴`, `${plan.length}피트`, plan.volume && `${plan.volume}mL`, plan.ratio && `${plan.ratio}:1`, `${plan.speed}km/h`, `${plan.rpm} RPM`].filter(Boolean).join(", ");
+  return `${head}<p class="note">${esc(facts)}. 스트라이크가 잘 나오는 순서예요. 누르면 그 공의 레인 그림으로 바뀌어요.</p>
+    <ol class="prep-list">${rows.map(({ b, l, odds }, i) => `<li><button type="button" data-quick="${esc(b.label)}" aria-pressed="${b === ball}"><i>${i + 1}</i>${thumb(b)}<span><strong>${esc(b.name)}</strong><small>${l.noPocket ? "이 구속과 회전수로는 포켓 라인을 못 찾았어요" : `스탠스 ${l.stand}, 에임스팟 ${l.arrow}, 브레이크 스팟 ${l.breakBoard}`}</small></span>${odds === null ? "" : `<b>${odds}%</b>`}</button></li>`).join("")}</ol>
+    <p class="note">확률은 에임스팟이 조금씩 빗나가는 것까지 넣은 계산값이에요. 실제 레인은 치면서 맞추세요.</p></section>`;
+}
+
 function bagLines(plan, ball) {
   const mine = bagBalls().slice(0, 8);
   if (!mine.length) return "";
@@ -1790,6 +1808,7 @@ function laneResults() {
     ${fold("wear", wearNote(line, ball))}
     ${fold("stance", stanceNote(line))}
     ${fold("rolls", rollCompare(plan, ball, line))}
+    ${fold("prep", prepBox(plan, ball))}
     ${fold("lines", myLineBox(line, ball))}
     ${fold("oil", oilProfile())}
     <section id="fit-sec"><h2>이 레인에 맞는 공</h2><p class="note">맞는 세기(HOOK ${plan.target.toFixed(1)})에 가까운 순서예요.</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>
@@ -1860,7 +1879,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z159");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z160");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2074,7 +2093,7 @@ function onPatternInput(el) {
   return true;
 }
 
-const LANE_JUMPS = [[".lane-view", "레인"], ["#wear-sec", "게임 뒤"], [".stance", "스탠스"], ["#roll-sec", "롤 비교"], [".my-line", "내 라인"], ["#fit-sec", "맞는 공"], ["#oil-sec", "오일량"], [".method", "계산"]];
+const LANE_JUMPS = [[".lane-view", "레인"], ["#wear-sec", "게임 뒤"], [".stance", "스탠스"], ["#roll-sec", "롤 비교"], ["#prep-sec", "대회 준비"], [".my-line", "내 라인"], ["#fit-sec", "맞는 공"], ["#oil-sec", "오일량"], [".method", "계산"]];
 const setupText = () => esc([`${state.lane.speed}km/h`, `${state.lane.rpm} RPM`, isLeft() ? "왼손" : "오른손", ROLLS.find(([deg]) => deg === rollAxis())?.[1] ?? "중간", findBall(state.lane.ball)?.name].filter(Boolean).join(", "));
 
 // 레인 그림이 보이는 동안에는 같은 숫자가 있는 아래쪽 막대를 숨긴다
@@ -2136,6 +2155,8 @@ function applyPreset(key) {
 // 화면을 다시 그려도 펼친 칸은 그대로 둔다
 document.addEventListener("toggle", (e) => {
   if (e.target.dataset?.keep) state.open[e.target.dataset.keep] = e.target.open;
+  // 대회 준비는 펼칠 때 계산한다
+  if (e.target.dataset?.keep === "prep" && e.target.open && !e.target.querySelector(".prep-list, .note")) refreshLane();
 }, true);
 
 // 숫자를 다 적은 뒤에 반영한다
