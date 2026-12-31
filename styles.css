@@ -1200,8 +1200,8 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .spec-more i::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 2px 3px 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .weights { position: absolute; left: -16px; top: 4px; z-index: 20; width: max-content; max-width: calc(100vw - 24px); border-collapse: separate; border-spacing: 0; padding: 8px 6px 10px; border-radius: 22px; background: var(--surface-2); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7); font-variant-numeric: tabular-nums; transform-origin: 18% 22%; transform: scale(0.5); opacity: 0; visibility: hidden; pointer-events: none; transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.22s, visibility 0s 0.32s; }
 .spec-box.open .weights { transform: none; opacity: 1; visibility: visible; pointer-events: auto; transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.22s; }
-/* 마우스로 볼 때는 표가 아래 버튼을 막지 않는다 */
-@media (hover: hover) { .spec-box.by-weight:not(.shut):hover .weights { transform: none; opacity: 1; visibility: visible; transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.22s; } }
+/* 마우스가 숫자에서 표로 넘어가도 열려 있다. 표 밖으로 나가면 닫힌다 */
+@media (hover: hover) { .spec-box.by-weight:not(.shut):hover .weights { transform: none; opacity: 1; visibility: visible; pointer-events: auto; transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.22s; } }
 .weights th, .weights td { padding: 11px 16px; text-align: right; font-size: 20px; font-weight: 500; white-space: nowrap; }
 .weights thead th { padding-block: 8px 6px; font-size: 14px; color: var(--ink-2); }
 .weights tbody th, .weights thead th:first-child { text-align: left; }
