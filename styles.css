@@ -1392,3 +1392,9 @@ html { -webkit-tap-highlight-color: transparent; }
 /* 화면 색을 바꿀 때: 옛 화면이 사라지며 새 화면이 겹쳐 나온다. 공 사진만 따로 움직이지 않게 한 장으로 넘긴다 */
 .theme-swap::view-transition-old(root), .theme-swap::view-transition-new(root) { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
 .theme-swap .ball { view-transition-name: none !important; }
+/* 컴퓨터의 오일 화면: 바로가기 줄이 오른쪽에서 잘리지 않게 줄바꿈한다 */
+@media (min-width: 821px) { .jump { flex-wrap: wrap; overflow: visible; } }
+/* 컴퓨터의 My Bag: 왼쪽에 내 투구, 오른쪽에 화면 색과 모아 둔 것의 개수. 나머지는 그 아래 온 폭 */
+@media (min-width: 900px) { #bagbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 12px 22px; align-items: start; } #bagbar > * { grid-column: 1 / -1; } #bagbar > .my-card { width: auto; grid-column: 1; grid-row: span 2; } #bagbar > .theme-card { grid-column: 2; grid-row: auto; } #bagbar > .my-counts { grid-column: 2; grid-template-columns: 1fr 1fr; margin-top: 0; } }
+/* 레인 그림 옆에 버튼 칸이 놓이기 시작하는 중간 폭에서는 두 칸이 나란히 들어갈 자리가 없다. 위아래로 쌓는다 */
+@media (min-width: 601px) and (max-width: 699px) { .tune { grid-template-columns: minmax(0, 1fr); } }
