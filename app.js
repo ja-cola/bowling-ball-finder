@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z142";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z143";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1441,7 +1441,8 @@ const FT_STEPS = 120;
 function oilGrid(rows) {
   const grid = Array.from({ length: 39 }, () => new Array(FT_STEPS).fill(0));
   for (const [startL, stopR, loads, from, to] of rows) {
-    const lo = Math.round(Math.min(from, to) * 2), hi = Math.max(lo + 1, Math.round(Math.max(from, to) * 2));
+    // 레인 끝(60피트)을 넘거나 길이가 없는 줄은 그리지 않는다
+    const lo = Math.round(Math.min(from, to) * 2), hi = Math.min(FT_STEPS, Math.max(lo + 1, Math.round(Math.max(from, to) * 2)));
     for (let board = startL; board <= 40 - stopR; board++) for (let s = lo; s < hi; s++) grid[board - 1][s] += loads;
   }
   return grid;
@@ -1798,7 +1799,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z142");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z143");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
