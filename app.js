@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z124";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z125";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1771,7 +1771,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z124");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z125");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2690,7 +2690,8 @@ async function showLink(url, done) {
 const THEME_KEY = "bowling-theme";
 const lightPref = matchMedia("(prefers-color-scheme: light)");
 // 기본값은 처음 열 때 한 번만 정한다. 창 폭을 바꿔도 화면 색과 고른 표시가 어긋나지 않는다
-const THEME_DEFAULT = matchMedia("(max-width: 640px), (pointer: coarse)").matches ? "auto" : "dark";
+// index.html이 첫 칠을 할 때 정한 값을 그대로 쓴다(그 사이 창 폭이 바뀌어도 화면 색과 선택 표시가 같다)
+const THEME_DEFAULT = document.documentElement.dataset.themeDefault || (matchMedia("(max-width: 640px), (pointer: coarse)").matches ? "auto" : "dark");
 const themeMode = () => localStorage.getItem(THEME_KEY) || THEME_DEFAULT;
 function applyTheme() {
   const mode = themeMode(), light = mode === "light" || (mode === "auto" && lightPref.matches);
