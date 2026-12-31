@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z122";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z123";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1764,7 +1764,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z122");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z123");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2686,7 +2686,7 @@ const themeMode = () => localStorage.getItem(THEME_KEY) || (matchMedia("(max-wid
 function applyTheme() {
   const mode = themeMode(), light = mode === "light" || (mode === "auto" && lightPref.matches);
   if (light) document.documentElement.dataset.theme = "light"; else delete document.documentElement.dataset.theme;
-  $('meta[name="theme-color"]').content = light ? "#f2f2f7" : "#000000";
+  $('meta[name="theme-color"]').content = light ? "#ffffff" : "#000000";
   for (const btn of document.querySelectorAll("[data-theme-set]")) btn.setAttribute("aria-pressed", btn.dataset.themeSet === mode);
 }
 lightPref.addEventListener("change", applyTheme);
