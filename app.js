@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z155";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z156";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1111,7 +1111,12 @@ function onScore(act) {
     if (raw === "" || !Number.isInteger(score) || score < 0 || score > 300) { $("#my-error").textContent = "점수는 0에서 300 사이로 적어 주세요."; return; }
     games.push({ d: new Date().toLocaleDateString("sv-SE"), s: score });
   }
-  saveLines(state.lines.map((x) => (x === saved ? { ...x, games: games.slice(-60) } : x)));
+  const next = { ...saved, games: games.slice(-60) };
+  // 화면 전체를 다시 그리면 고치던 스탠스·에임스팟 입력이 사라지므로 점수 칸만 바꾼다
+  state.lines = state.lines.map((x) => (x === saved ? next : x));
+  localStorage.setItem(LINES_KEY, JSON.stringify(state.lines));
+  $("#my-error").textContent = "";
+  $(".scores").outerHTML = scoreBox(next);
 }
 
 function myLineBox(line, ball) {
@@ -1850,7 +1855,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z155");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z156");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2300,12 +2305,13 @@ const factsNote = (b) => `RG와 Diff는 15파운드 기준이에요.${state.weig
 // 몇 월인지만 공개된 공은 1일로 적어 두었다. 화면에는 월까지만 보여 준다
 const releaseText = (b) => (b.released && /출시 월만 공개|공개 월 기준/.test(b.memo ?? "") && b.released.endsWith("-01") ? `${b.released.slice(0, 4)}년 ${Number(b.released.slice(5, 7))}월` : b.released);
 
-// 국내 공식 스토어에 올라와 있는 공은 살 곳과 가격을 보여 준다. 가격은 shops.json을 만든 날 본 값이다
+// 국내 공식 판매처 세 곳(진승, 로드필드, 브런스윅 코리아)에 올라와 있는 공은 그 페이지와 가격을 보여 준다. 가격과 품절 여부는 stores.json을 만든 날 본 것이다
 function shopLink(b) {
   const item = state.shops?.balls?.[b?.id];
   if (!item) return "";
-  const [pid, price] = item, { store, base, seen } = state.shops;
-  return `<a class="ghost buy" href="${esc(base + pid)}" target="_blank" rel="noopener">${esc(store)} <b>${price.toLocaleString("ko-KR")}원</b><small>${Number(seen.slice(5, 7))}월 ${Number(seen.slice(8))}일에 본 가격</small></a>`;
+  const [store, url, price, note] = item, { stores, seen } = state.shops;
+  const when = `${Number(seen.slice(5, 7))}월 ${Number(seen.slice(8))}일`;
+  return `<a class="ghost buy" href="${esc(url)}" target="_blank" rel="noopener">${esc(stores[store])} <b>${price.toLocaleString("ko-KR")}원</b><small>${note === "품절" ? `${when}에 품절이었어요` : note ? `${esc(note)}, ${when}에 봄` : `${when}에 본 가격`}</small></a>`;
 }
 
 function currentId() {
@@ -2495,7 +2501,7 @@ async function load() {
       Object.assign(b, fixes?.[b.id]);
       if (b.released > dayText(0)) b.status = "출시 예정";
     }
-    fetch("data/shops.json").then((r) => (r.ok ? r.json() : null), () => null).then((shops) => {
+    fetch("data/stores.json").then((r) => (r.ok ? r.json() : null), () => null).then((shops) => {
       state.shops = shops;
       const slot = $(".shop-slot");
       if (slot) slot.innerHTML = shopLink(state.byId?.get(slot.dataset.id));
@@ -2825,7 +2831,7 @@ async function unpackRecords(code) {
   const known = new Set([...state.presets, ...mine].map((p) => p.k));
   const lines = (data.lines ?? []).map((x) => {
     const ball = state.byId.get(x.ball), board = (v) => numIn(v, 1, 39);
-    const games = (Array.isArray(x.games) ? x.games : []).map((g) => ({ d: textIn(g?.d), s: Number(g?.s) })).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.d) && Number.isInteger(g.s) && g.s >= 0 && g.s <= 300).slice(-60);
+    const games = (Array.isArray(x.games) ? x.games : []).filter((g) => typeof g?.s === "number").map((g) => ({ d: textIn(g.d), s: g.s })).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.d) && Number.isInteger(g.s) && g.s >= 0 && g.s <= 300).slice(-60);
     const lane = { preset: textIn(x.lane?.preset), length: numIn(x.lane?.length, 20, 60), volume: numIn(x.lane?.volume, 0, 60) ?? "", ratio: numIn(x.lane?.ratio, 0, 100) ?? "", speed: numIn(x.lane?.speed, 15, 36), rpm: numIn(x.lane?.rpm, 100, 650), sale: x.lane?.sale !== false, ball: ball?.label ?? "" };
     return { key: textIn(x.key), ball: ball?.id ?? "", ballName: ball?.name ?? "", ballLabel: ball?.label ?? "", pattern: textIn(x.pattern), lane, stand: board(x.stand), arrow: board(x.arrow), breakBoard: board(x.breakBoard), calc: { stand: board(x.calc?.stand), arrow: board(x.calc?.arrow) }, ...(games.length && { games }) };
   }).filter((x) => /^[LR]\|/.test(x.key) && x.stand && x.arrow && x.breakBoard && x.calc.stand && x.calc.arrow && x.lane.length && x.lane.speed && x.lane.rpm);
