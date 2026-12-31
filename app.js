@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z206";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z207";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z206";
+const APP_V = "20261231z207";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1247,6 +1247,7 @@ function onMyLine(act) {
 function setLine(line) {
   // 저장한 라인을 여는 것이므로, 저장하지 않고 옮겨 보던 값은 버린다
   state.tune = null;
+  state.unpicked = null;
   // 공은 저장해 둔 번호로 찾는다. 이름이 같은 다른 연식의 공이 있어 이름표는 바뀔 수 있다
   Object.assign(state.lane, line.lane, { ball: state.byId.get(line.ball)?.label ?? line.ballLabel, noBall: !line.ballLabel });
   state.profile.hand = line.key[0] === "L" ? "left" : "right";
@@ -1973,7 +1974,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z206", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z207", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2164,11 +2165,11 @@ function onPatternClick(t) {
     applyPreset(patternAdd);
     return;
   } else if (patternRemove) {
-    const before = structuredClone(p), preset = state.lane.preset, { name } = allPatterns().find((x) => x.k === patternRemove);
+    const before = structuredClone(p), preset = state.lane.preset, mark = {}, { name } = allPatterns().find((x) => x.k === patternRemove);
     toast(`${name} 패턴을 뺐어요`, () => {
       state.patterns = before;
       // 지운 패턴을 고르고 있었고 그 뒤 다른 패턴을 고르지 않았을 때만 다시 고른다. 길이·오일량·비율도 그 패턴의 값으로 맞춘다
-      if (preset === patternRemove && state.lane.preset === "custom") setPattern(preset);
+      if (preset === patternRemove && state.unpicked === mark) setPattern(preset);
       savePatterns();
       localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
       if ($("#pattern-box")) { $("#pattern-box").innerHTML = patternBox(); refreshLane(); }
@@ -2177,6 +2178,8 @@ function onPatternClick(t) {
     else p.hidden.push(patternRemove);
     p.added = p.added.filter((k) => k !== patternRemove);
     if (state.lane.preset === patternRemove) state.lane.preset = "custom";
+    // 지운 뒤 다른 패턴이나 저장한 라인을 고르면 이 표시가 지워진다. 되돌리기는 표시가 남아 있을 때만 지운 패턴을 다시 고른다
+    state.unpicked = mark;
   }
   savePatterns();
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
@@ -2239,6 +2242,7 @@ function renderLane() {
 }
 
 function setPattern(key) {
+  state.unpicked = null;
   const preset = allPatterns().find((p) => p.k === key);
   state.lane.preset = key;
   if (preset) Object.assign(state.lane, { length: preset.length, ratio: preset.ratio, volume: preset.volume });
