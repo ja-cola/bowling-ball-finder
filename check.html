@@ -14,7 +14,7 @@
 <p id="env" style="margin-top:16px"></p>
 <script>
 (function () {
-  var out = document.getElementById("out"), n = 0, ver = "20261231z186";
+  var out = document.getElementById("out"), n = 0, ver = "20261231z188";
   function row(name, p) {
     var li = document.createElement("li"), i = ++n;
     li.innerHTML = "<b>…</b><span></span><small></small>";
@@ -25,10 +25,10 @@
     setTimeout(function () { set(false, "8초 동안 응답 없음"); }, 8000);
     try { p.then(function (v) { set(true, v || ""); }, function (e) { set(false, String(e && (e.name + ": " + e.message)).slice(0, 110)); }); } catch (e) { set(false, String(e)); }
   }
-  function imp(u) { return import(u).then(function (m) { if (m.ok !== 1 && !m.CENTER) throw new Error("불러왔지만 내용이 다름"); return ""; }); }
+  /* 시험 파일은 ok = 1을, 진짜 physics.js는 CENTER = 20과 rollBall 함수를 내보낸다. 주소마다 그 파일의 것만 인정한다 */ function imp(u, real) { return import(u).then(function (m) { var good = real ? m.CENTER === 20 && typeof m.rollBall === "function" && !("ok" in m) : m.ok === 1 && !("CENTER" in m); if (!good) throw new Error("불러왔지만 내용이 다름"); return ""; }); }
   function tag(src, type) { return new Promise(function (yes, no) { var s = document.createElement("script"); if (type) s.type = type; s.src = src; s.onload = function () { if (!type && window.probeClassic !== 1) no(new Error("받았지만 실행 안 됨")); else yes(""); }; s.onerror = function () { no(new Error("불러오기 실패")); }; document.head.appendChild(s); }); }
   var k = "?k=" + Date.now();
-  row("읽기(fetch) probe/app.js?v=1", fetch("probe/app.js?v=1").then(function (r) { if (!r.ok) throw new Error("상태 " + r.status); return r.text().then(function (t) { if (t.indexOf("export const ok") < 0) throw new Error("받았지만 내용이 다름"); return r.status + " · " + t.length + "자"; }); }));
+  row("읽기(fetch) probe/app.js?v=1", fetch("probe/app.js?v=1").then(function (r) { if (!r.ok) throw new Error("상태 " + r.status); return r.text().then(function (t) { if (t.replace(/\r/g, "") !== "export const ok = 1;\n") throw new Error("받았지만 내용이 다름"); return r.status + " · " + t.length + "자"; }); }));
   row("모듈 probe/app.js?v=1", imp("./probe/app.js?v=1"));
   row("모듈 probe/app.js", imp("./probe/app.js"));
   row("모듈 probe/main.js?v=1", imp("./probe/main.js?v=1"));
@@ -36,7 +36,7 @@
   row("모듈 probe/ballog.js", imp("./probe/ballog.js"));
   row("모듈 probe/physics.js", imp("./probe/physics.js"));
   row("모듈 probe/a.mjs", imp("./probe/a.mjs"));
-  row("모듈 진짜 physics.js?v=" + ver, imp("./physics.js?v=" + ver));
+  row("모듈 진짜 physics.js?v=" + ver, imp("./physics.js?v=" + ver, true));
   row("일반 스크립트 probe/classic.js", tag("probe/classic.js" + k));
   row("모듈 태그 probe/main.js", tag("probe/main.js" + k, "module"));
   row("blob 주소로 모듈", imp(URL.createObjectURL(new Blob(["export const ok = 1;"], { type: "text/javascript" }))));
