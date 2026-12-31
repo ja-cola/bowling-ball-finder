@@ -14,7 +14,7 @@
 <p id="env" style="margin-top:16px"></p>
 <script>
 (function () {
-  var out = document.getElementById("out"), n = 0, ver = "20261231z188";
+  var out = document.getElementById("out"), n = 0, ver = "20261231z193";
   function row(name, p) {
     var li = document.createElement("li"), i = ++n;
     li.innerHTML = "<b>…</b><span></span><small></small>";
@@ -43,6 +43,9 @@
   row("data 주소로 모듈", imp("data:text/javascript,export const ok = 1;"));
   row("화면에 적은 모듈", new Promise(function (yes, no) { window.probeInline = yes; var s = document.createElement("script"); s.type = "module"; s.textContent = "window.probeInline('');"; document.head.appendChild(s); setTimeout(function () { no(new Error("실행 안 됨")); }, 3000); }));
   row("화면에 적은 일반 스크립트", new Promise(function (yes, no) { window.probeInline2 = yes; var s = document.createElement("script"); s.textContent = "window.probeInline2('');"; document.head.appendChild(s); setTimeout(function () { no(new Error("실행 안 됨")); }, 3000); }));
+  row("바깥 사이트(jsdelivr)의 모듈", import("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.esm.min.js").then(function (m) { if (typeof (m.default || m).createWorker !== "function") throw new Error("불러왔지만 내용이 다름"); return ""; }));
+  row("작업용 스레드(Worker)", new Promise(function (yes, no) { var wk = new Worker(URL.createObjectURL(new Blob(["postMessage(7)"], { type: "text/javascript" }))); wk.onmessage = function (e) { e.data === 7 ? yes("") : no(new Error("답이 다름")); }; wk.onerror = function () { no(new Error("실행 실패")); }; }));
+  row("저장 담당(서비스 워커) 등록", !navigator.serviceWorker ? Promise.reject(new Error("이 브라우저에 없음")) : navigator.serviceWorker.getRegistration("./").then(function (r) { return r ? "등록됨" + (navigator.serviceWorker.controller ? " · 이 화면을 맡는 중" : " · 이 화면은 안 맡음") : Promise.reject(new Error("등록 안 됨")); }));
   document.getElementById("env").textContent = (navigator.standalone ? "홈 화면 앱" : "브라우저") + " · " + navigator.userAgent.replace(/^Mozilla\/5\.0 /, "").slice(0, 120);
 })();
 </script>
