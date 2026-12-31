@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z202";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z203";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z202";
+const APP_V = "20261231z203";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -235,6 +235,12 @@ function prepare(all, cores) {
     b.line = b.lineName.toLowerCase();
   }
   raw.sort((x, y) => (y.released || y.usbc || "").localeCompare(x.released || x.usbc || "") || x.name.localeCompare(y.name));
+  // 이름과 브랜드가 같은 다른 연식의 공(Mission 2.0, Code Black 등)은 가장 최근 것만 원래 이름표를 쓰고, 나머지는 연도를 붙여 구분한다
+  const taken = new Set();
+  for (const b of raw) {
+    for (let n = 0; taken.has(b.label); n += 1) b.label = `${b.name} (${b.brand}, ${b.year || "옛 모델"}${n ? ` ${n + 1}` : ""})`;
+    taken.add(b.label);
+  }
   state.balls = raw;
   state.byId = new Map(raw.map((b) => [b.id, b]));
   state.byLabel = new Map(raw.filter((b) => b.hasSpec).map((b) => [b.label, b]));
@@ -701,7 +707,8 @@ const footGap = () => clamp(Number(state.profile.gap) || 7, 2, 14);
 const POCKET = 17.5;
 // 어프로치(약 15피트)를 겨냥 쪽으로 걸어 들어가면 시작한 자리와 파울 라인의 자리가 다르다. 똑바로 걸으면 0
 const WALKS = [["angle", "드리프트(다운)"], ["straight", "일자 스텝"]];
-const gapField = () => `<label class="gap">퍼스널 넘버<input id="me-gap" type="number" inputmode="decimal" min="2" max="14" step="0.5" value="${footGap()}"><small>공 놓을 때 ${isLeft() ? "오른발" : "왼발"} 안쪽부터 공까지의 보드 수. 보통 5~8이고 모르면 7이에요.</small></label>`;
+const gapNote = () => `공 놓을 때 ${isLeft() ? "오른발" : "왼발"} 안쪽부터 공까지의 보드 수. 보통 5~8이고 모르면 7이에요.`;
+const gapField = () => `<label class="gap">퍼스널 넘버<input id="me-gap" type="number" inputmode="decimal" min="2" max="14" step="0.5" value="${footGap()}"><small>${gapNote()}</small></label>`;
 const walkDrift = () => (state.profile.walk === "straight" ? 0 : 1);
 const standOf = (lay, arrow) => lay + footGap() + walkDrift() * (lay - arrow);
 // 축 회전: 공이 굴러가는 방향과 도는 방향의 각도. 작으면 전진 롤, 크면 사이드 롤
@@ -1958,7 +1965,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z202", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z203", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2153,7 +2160,7 @@ function onPatternClick(t) {
       state.lane.preset = preset;
       savePatterns();
       localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
-      if ($("#pattern-box")) $("#pattern-box").innerHTML = patternBox();
+      if ($("#pattern-box")) { $("#pattern-box").innerHTML = patternBox(); refreshLane(); }
     });
     if (p.mine.some((m) => m.k === patternRemove)) p.mine = p.mine.filter((m) => m.k !== patternRemove);
     else p.hidden.push(patternRemove);
@@ -2163,6 +2170,8 @@ function onPatternClick(t) {
   savePatterns();
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
   $("#pattern-box").innerHTML = patternBox();
+  // 고르고 있던 패턴을 지웠으면 아래 그림과 확률도 지금 값으로 다시 그린다
+  refreshLane();
 }
 
 function onPatternInput(el) {
@@ -2244,6 +2253,8 @@ document.addEventListener("toggle", (e) => {
 document.addEventListener("change", (e) => {
   if (e.target.id !== "me-gap") return;
   state.profile.gap = clamp(Number(e.target.value) || 7, 2, 14);
+  // 범위를 벗어난 값이나 빈칸은 실제로 쓰는 값으로 바꿔 보여 준다
+  e.target.value = state.profile.gap;
   localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
   refreshLane();
 });
@@ -2748,6 +2759,8 @@ $("#detail").addEventListener("click", (e) => {
     state.profile.hand = hand.dataset.hand;
     localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
     for (const btn of hand.parentElement.children) btn.setAttribute("aria-pressed", btn === hand);
+    // 퍼스널 넘버 설명의 발도 손에 맞춘다
+    for (const note of document.querySelectorAll("label.gap small")) note.textContent = gapNote();
     refreshLane();
     return;
   }
