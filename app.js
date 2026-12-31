@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z196";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z197";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z196";
+const APP_V = "20261231z197";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1960,7 +1960,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z196", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z197", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3044,11 +3044,17 @@ function applyTheme() {
   if (light) document.documentElement.dataset.theme = "light"; else delete document.documentElement.dataset.theme;
   $('meta[name="theme-color"]').content = light ? "#ffffff" : "#000000";
   for (const btn of document.querySelectorAll("[data-theme-set]")) btn.setAttribute("aria-pressed", btn.dataset.themeSet === mode);
+  $(".theme-switch")?.setAttribute("aria-checked", String(!light));
   if ($("#theme-sum")) $("#theme-sum").textContent = THEME_NAMES[mode];
   // 로고가 떠 있거나 받는 중인 브랜드는 이 색에 맞는 그림으로 다시 받는다
   for (const btn of document.querySelectorAll("#brands button[data-logo]")) showLogo(btn);
 }
 lightPref.addEventListener("change", applyTheme);
+// 맨 위의 스위치: 지금 보이는 색의 반대로 바꾼다. 기기 설정을 따르던 것은 여기서 고른 색으로 고정된다
+$(".theme-switch")?.addEventListener("click", () => {
+  localStorage.setItem(THEME_KEY, document.documentElement.dataset.theme === "light" ? "dark" : "light");
+  applyTheme();
+});
 // 첫 칠 뒤 앱이 뜨기 전에 기기 설정이 바뀌었을 수 있으니 한 번 맞춘다
 applyTheme();
 document.addEventListener("click", (e) => {
@@ -3484,4 +3490,5 @@ window.addEventListener("hashchange", (e) => {
 window.ballogStep = "화면 준비 끝";
 load();
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+// 저장 담당은 있으면 좋은 것이다. 등록이 막히거나 실패해도(광고 차단 앱, 개인정보 보호 탭) 화면은 그대로 쓴다
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

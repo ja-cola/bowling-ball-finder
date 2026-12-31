@@ -1373,3 +1373,13 @@ button.quick-line { border: 0; font: inherit; text-align: left; cursor: pointer;
 /* 아이폰은 링크나 버튼을 누르면 그 위에 어두운 네모(눌림 표시)를 잠깐 덧씌운다. 흰 바탕에서는 검은 박스로 보인다. 끄고, 누른 느낌은 요소마다 따로 준다 */
 html { -webkit-tap-highlight-color: transparent; }
 .logo:active { opacity: 0.55; }
+/* 화면 색 스위치. 동그라미가 왼쪽이면 밝게, 오른쪽이면 어둡게. 누르는 칸은 44px, 보이는 띠는 34px */
+.top-tools .theme-switch { position: relative; flex: none; min-width: 0; width: 60px; height: 44px; padding: 0; border-radius: 0; background: none; }
+.theme-switch::before { content: ""; position: absolute; inset: 5px 0; border-radius: 17px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.top-tools .theme-switch svg { position: absolute; top: 14px; width: 16px; height: 16px; color: var(--ink-3); }
+.theme-switch .sun { left: 9px; }
+.theme-switch .moon { right: 9px; }
+.theme-switch i { position: absolute; top: 9px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); transform: translateX(26px); transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1); }
+[data-theme="light"] .theme-switch i { transform: none; }
+.theme-switch:active i { scale: 0.92; }
+@media (prefers-reduced-motion: reduce) { .theme-switch i { transition: none; } }
