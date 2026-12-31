@@ -22,14 +22,14 @@
 <link rel="icon" href="icon.svg?v=5" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png?v=5">
 <meta name="apple-mobile-web-app-title" content="Ballog">
-<link rel="modulepreload" href="app.js?v=20261231z179">
-<link rel="modulepreload" href="physics.js?v=20261231z179">
+<link rel="modulepreload" href="app.js?v=20261231z180">
+<link rel="modulepreload" href="physics.js?v=20261231z180">
 <link rel="preload" href="data/list.json" as="fetch" crossorigin>
 <link rel="preload" href="data/fixes.json" as="fetch" crossorigin>
 <link rel="preload" href="data/photos.json" as="fetch" crossorigin>
 <link rel="preload" href="data/cores.json" as="fetch" crossorigin>
 <link rel="preload" href="data/patterns.json" as="fetch" crossorigin>
-<link rel="stylesheet" href="styles.css?v=20261231z179">
+<link rel="stylesheet" href="styles.css?v=20261231z180">
 </head>
 <body data-view="list">
 <header class="top">
@@ -110,7 +110,7 @@
 <dialog id="card" aria-label="라인 그림"></dialog>
 <div id="toast" role="status" hidden></div>
 <script>(function () { function fresh() { var go = function () { location.replace(location.pathname + "?fresh=" + Date.now() + location.hash); }; var jobs = []; var here = new URL("./", location.href).href; try { jobs.push(caches.keys().then(function (k) { return Promise.all(k.filter(function (n) { return n.indexOf("ballog") === 0; }).map(function (n) { return caches.delete(n); })); })); } catch (e) {} try { jobs.push(navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.filter(function (x) { return x.scope === here; }).map(function (x) { return x.unregister(); })); })); } catch (e) {} Promise.all(jobs).then(go, go); } function show(why) { if (window.ballogUp || document.getElementById("boot-fail") || /^(Uncaught Error: )?Ballog:/.test(why || "")) return; var d = document.createElement("div"); d.id = "boot-fail"; d.setAttribute("role", "alert"); d.style.cssText = "position:fixed;left:16px;right:16px;top:28%;z-index:99;max-width:420px;margin:0 auto;padding:22px 20px;border-radius:18px;background:#1c1c1e;color:#fff;font:16px/1.5 system-ui,sans-serif;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.5)"; d.innerHTML = '<b style="font-size:19px">화면을 불러오지 못했어요</b><p style="margin:8px 0 16px">저장해 둔 옛 파일 때문일 수 있어요. 아래를 누르면 새로 받아요. My Bag은 그대로 남아요.</p><button type="button" style="min-height:50px;padding:0 26px;border:0;border-radius:999px;background:#2563ff;color:#fff;font:600 17px system-ui,sans-serif">새로 받기</button><p style="margin:14px 0 0;font-size:14px;opacity:.6"></p>'; d.lastChild.textContent = why || ""; d.querySelector("button").onclick = fresh; document.body.appendChild(d); } function where() { var v = (document.querySelector('script[src*="app.js?v="]') || {}).src || ""; return " · 단계: " + (window.ballogStep || "프로그램 파일이 아직 안 돌았어요") + " · " + (v.split("v=")[1] || "?") + " · 연결 " + (navigator.onLine ? "됨" : "끊김") + " · " + (navigator.standalone || matchMedia("(display-mode: standalone)").matches ? "홈 화면 앱" : "브라우저") + " · 저장 담당 " + (navigator.serviceWorker && navigator.serviceWorker.controller ? "있음" : "없음"); } window.addEventListener("error", function (e) { if (window.ballogUp) return; var t = e.target; if (t && t !== window && (t.tagName === "SCRIPT" || (t.tagName === "LINK" && /modulepreload|stylesheet/.test(t.rel)))) { if (t.tagName === "SCRIPT") show("파일을 못 받았어요: " + String(t.src || t.href).split("/").pop() + where()); return; } if (t === window || !t || !t.tagName) show(String(e.message) + (e.filename ? " @" + String(e.filename).split("/").pop() + ":" + e.lineno : "") + where()); }, true); window.addEventListener("unhandledrejection", function (e) { if (!window.ballogUp) show("처리 안 된 실패: " + String((e.reason && e.reason.message) || e.reason).slice(0, 120) + where()); }); setTimeout(function () { if (!window.ballogUp && !window.ballogStep) show("12초가 지나도 프로그램이 시작하지 않았어요" + where()); }, 12000); setTimeout(function () { if (!window.ballogUp) show("30초가 지나도 시작이 끝나지 않았어요" + where()); }, 30000); })();</script>
-<script type="module" src="app.js?v=20261231z179"></script>
+<script type="module" src="app.js?v=20261231z180"></script>
 <button type="button" id="to-top" class="to-top" aria-label="맨 위로" hidden>&#8593;</button>
 </body>
 </html>

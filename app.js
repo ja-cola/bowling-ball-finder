@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z179";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z180";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z179";
+const APP_V = "20261231z180";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1940,7 +1940,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z179");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z180");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2583,7 +2583,7 @@ async function load() {
     // 자료 다섯 개를 한꺼번에 받는다. index.html이 미리 받기 시작한다
     // 응답이 끝내 안 오는 연결에서는 25초 뒤에 그만두고 이유를 보여 준다(다시 시도한 뒤에도 마찬가지)
     const wait = timeLimit(25000);
-    const side = Promise.all(["data/cores.json", "data/patterns.json", "data/photos.json", "data/fixes.json"].map((url) => fetch(url, { signal: wait }).then((r) => (r.ok ? r.json() : null), () => null)));
+    const side = Promise.all(["data/cores.json", "data/patterns.json", "data/photos.json", "data/fixes.json"].map((url) => fetch(url, { signal: wait }).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
     window.ballogStep = "공 자료 받는 중";
     const res = await fetch("data/list.json", { signal: wait });
     if (!res.ok) throw new Error(String(res.status));
@@ -2601,20 +2601,21 @@ async function load() {
       Object.assign(b, fixes?.[b.id]);
       if (b.released > dayText(0)) b.status = "출시 예정";
     }
-    fetch("data/stores.json").then((r) => (r.ok ? r.json() : null), () => null).then((shops) => {
+    fetch("data/stores.json").then((r) => (r.ok ? r.json() : null)).catch(() => null).then((shops) => {
       state.shops = shops;
     if (shops && document.body.dataset.view === "list") renderList();
       const slot = $(".shop-slot");
       if (slot) slot.innerHTML = shopLink(state.byId?.get(slot.dataset.id));
     });
     // 13~16파운드 스펙. 받으면 열려 있는 공 화면의 스펙 칸에 표를 붙인다
-    fetch("data/weights.json").then((r) => (r.ok ? r.json() : {}), () => ({})).then((weights) => {
+    fetch("data/weights.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((weights) => {
       state.weights = weights;
       const box = $(".hero .spec-box"), ball = state.byId?.get(state.shownId);
       if (box && ball) box.outerHTML = specBlock(ball);
       if (ball && $("#facts-note")) $("#facts-note").textContent = factsNote(ball);
     });
-    const fill = fetch("data/rest.json", { signal: wait }).then((r) => (r.ok ? r.json() : {}), () => ({})).then((rest) => {
+    // 보조 자료는 요청이 실패하든 본문을 읽다 끊기든 빈 것으로 치고 넘어간다
+    const fill = fetch("data/rest.json", { signal: wait }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((rest) => {
       for (const b of data.balls) {
         const [photo, source] = rest[b.id] ?? [];
         if (photo && !fixes?.[b.id]?.photo) b.photo = photo;
