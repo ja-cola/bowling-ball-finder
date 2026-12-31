@@ -1265,3 +1265,15 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 }
 /* 컴퓨터의 My Bag: 고르는 버튼이 화면 끝까지 늘어나지 않게 */
 @media (min-width: 900px) { .my-card .hand, .my-card .profile { max-width: 560px; } }
+/* 공 비교: 두 공의 길을 한 레인에 */
+.vs-lane { margin-top: 44px; }
+.vs-lane h2 { margin: 0 0 6px; font-size: 22px; }
+.vs-lane-body { display: grid; gap: 16px; margin-top: 14px; }
+.vs-lane .lane-fig { margin: 0; max-width: 300px; }
+.lane-path.vs-b { stroke: #ff9f0a; }
+.vs-key { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 12px; padding: 0; list-style: none; font-size: 15px; font-weight: 600; }
+.vs-key li { display: flex; align-items: center; gap: 8px; }
+.vs-key i { width: 22px; height: 4px; border-radius: 2px; background: var(--ink); }
+.vs-key .b i { background: #ff9f0a; }
+[data-theme="light"] .vs-key li:not(.b) i { background: #fff; box-shadow: 0 0 0 1.5px #8e8e93; }
+@media (min-width: 821px) { .vs-lane-body { grid-template-columns: 300px minmax(0, 1fr); align-items: center; } }

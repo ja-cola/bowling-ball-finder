@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z129";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z130";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1780,7 +1780,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z129");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z130");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2121,6 +2121,28 @@ function onSpare(t) {
   $("#spare-out").innerHTML = spareResult();
 }
 
+// 두 공을 같은 자리에서 던졌을 때의 길을 한 레인에 겹쳐 그린다. 자리는 첫 공의 추천 라인이다
+function compareLane(a, b) {
+  const plan = lanePlan(state.lane), { rows, known, pattern } = oilRows();
+  if (!known) return "";
+  const base = physicsLine(plan, a);
+  if (!base) return `<section class="vs-lane"><h2>같은 레인에서 던지면</h2><p class="note">${esc(pattern.name)}에서는 ${esc(a.name)}의 포켓 라인을 찾지 못했어요. 오일 패턴 화면에서 패턴이나 구속을 바꿔 보세요.</p></section>`;
+  const other = simulate(plan, b, base.lay, base.arrow), own = physicsLine(plan, b);
+  const gap = other.gutter ? null : other.hit - base.hit, inner = isLeft() ? "오른쪽" : "왼쪽";
+  const said = other.gutter ? `${esc(b.name)}${josa(b.ko || b.name, "은", "는")} 같은 자리에서 던지면 거터로 빠져요.`
+    : Math.abs(gap) < 0.5 ? `같은 자리에서 던지면 두 공이 핀 앞에서 거의 같은 곳에 와요.`
+    : `같은 자리에서 던지면 ${esc(b.name)}${josa(b.ko || b.name, "이", "가")} 핀 앞에서 ${Math.abs(gap).toFixed(1)}보드 ${gap > 0 ? `더 꺾여요(${inner}으로 더 감)` : "덜 꺾여요"}.`;
+  const ownText = own ? `${esc(b.name)}${josa(b.ko || b.name, "으로", "로")} 포켓을 맞히려면 스탠스 ${own.stand}, 에임스팟 ${own.arrow}예요.` : `${esc(b.name)}${josa(b.ko || b.name, "은", "는")} 이 패턴에서 포켓 라인을 찾지 못했어요.`;
+  return `<section class="vs-lane"><h2>같은 레인에서 던지면</h2>
+    <p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. ${esc(a.name)}의 추천 라인(스탠스 ${base.stand}, 에임스팟 ${base.arrow})에서 둘 다 던진 그림이에요. <a href="#lane">패턴 바꾸기</a></p>
+    <div class="vs-lane-body"><figure class="lane-fig"><svg class="lane-svg" viewBox="${-GUTTER} ${top - DECK} ${156 + GUTTER * 2} ${LANE_LEN + DECK}" role="img" aria-label="${esc(a.name)}, ${esc(b.name)}의 길">
+      ${laneGutters()}<rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/><rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
+      <g class="lane-oil">${oilCells(rows)}</g>${laneBoards()}${laneArrows()}${lanePins()}
+      <path class="lane-path vs-b" d="${pathOf(other.path)}"/><path class="lane-path" d="${pathOf(base.path)}"/></svg></figure>
+    <div class="vs-lane-text"><ul class="vs-key"><li><i></i>${esc(a.name)}</li><li class="b"><i></i>${esc(b.name)}</li></ul>
+      <p class="verdict">${said}</p><p class="note">${ownText} 계산으로 낸 길이라 실제와 다를 수 있어요.</p></div></div></section>`;
+}
+
 function renderCompare(ids) {
   const el = $("#detail");
   const [a, b] = ids.map((id) => state.byId.get(id));
@@ -2151,7 +2173,7 @@ function renderCompare(ids) {
     <div class="vs-pick"><label for="vs-pick">비교할 공</label><input id="vs-pick" type="search" value="${b ? esc(b.label) : ""}" placeholder="제품명으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false">
       <div class="suggest" id="vs-suggest">${b ? "" : suggestions("", "vs", a.id)}</div>
       <small>${!b && bagBalls().some((o) => o.id !== a.id) ? "My Bag의 공을 먼저 보여 드려요. " : ""}후보를 누르면 바로 비교해요.</small></div>
-    ${b ? `${verdict}<div class="vs-wrap"><table class="vs"><thead><tr><td></td>${head(a)}${head(b)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">다른 칸은 밝게 표시했어요. 15파운드 기준이에요.</p>` : ""}`;
+    ${b ? `${verdict}<div class="vs-wrap"><table class="vs"><thead><tr><td></td>${head(a)}${head(b)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">다른 칸은 밝게 표시했어요. 15파운드 기준이에요.</p>${a.hasSpec && b.hasSpec ? compareLane(a, b) : ""}` : ""}`;
 }
 
 // 큰 숫자는 15파운드 값이다. 다른 무게 자료가 있으면 숫자에 마우스를 올리거나 누를 때 표가 커지며 나온다
