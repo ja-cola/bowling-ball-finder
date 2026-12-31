@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z160";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z161";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -216,6 +216,8 @@ function prepare(all, cores) {
   state.bag = new Set([...state.bag].filter((id) => state.byId.has(id)));
 }
 
+// 판매처에서 본 가격(원). 품절이었던 곳의 가격도 참고로 쓴다
+const priceOf = (b) => state.shops?.balls?.[b.id]?.[2] ?? null;
 // 등급과 외피는 여러 개를 같이 고를 수 있다. 고른 값들(없으면 전체)
 const picked = (sel) => [...$(sel).selectedOptions].map((o) => o.value).filter(Boolean);
 const MULTI = ["#f-cover", "#f-power"];
@@ -233,7 +235,7 @@ const LISTS = { seen: () => state.seen, wish: () => [...state.wish].reverse() };
 function filtered() {
   const typed = $("#q").value;
   const text = compact(typed) ? typed : "";
-  const brand = $("#f-brand").value, covers = picked("#f-cover");
+  const brands = picked("#f-brand"), covers = picked("#f-cover");
   const spec = $("#f-spec").checked, sale = $("#f-sale").checked, recent = $("#f-recent").checked;
   const inBag = state.tab === "bag";
   const powers = picked("#f-power"), sort = $("#f-sort").value;
@@ -246,13 +248,15 @@ function filtered() {
   state.guess = found.guess;
   const rows = found.rows.filter((b) =>
     (!spec || b.hasSpec) && (!sale || b.status === "판매 중") && (!recent || b.recent || LISTS[state.feed] || text) &&
-    (!brand || b.brand === brand) && (!covers.length || covers.includes(b.cover)) && inPower(b));
+    (!brands.length || brands.includes(b.brand)) && (!covers.length || covers.includes(b.cover)) && inPower(b));
   if ((LISTS[state.feed] || found.guess) && !sort) return rows;
   const date = (b) => b.released || b.usbc || "";
   if (sort.includes("-")) {
     const [field, dir] = sort.split("-");
     const sign = dir === "asc" ? 1 : -1;
-    return rows.sort((x, y) => (x[field] === null) - (y[field] === null) || (x[field] - y[field]) * sign || date(y).localeCompare(date(x)));
+    // 가격은 판매처 자료에 있는 공만 있다. 없는 공은 뒤로
+    const val = (b) => (field === "price" ? priceOf(b) : b[field]);
+    return rows.sort((x, y) => (val(x) === null) - (val(y) === null) || (val(x) - val(y)) * sign || date(y).localeCompare(date(x)));
   }
   // 한국에 아직 없을 수 있는 공은 '최신순'에서만 앞에 둔다
   const later = (b) => !sort && !text && state.feed !== "new" && b.status === "출시 예정";
@@ -335,6 +339,30 @@ function balanceNote(speed, rpm) {
 }
 const profileNote = () => (hasProfile() ? "적어 뒀어요. 오일 패턴 화면이 이 값으로 시작해요." : "둘 다 적어 두면 오일 패턴 화면이 이 값으로 시작해요.");
 
+// 목록 위에, 지금 걸려 있는 필터를 하나씩 뺄 수 있는 칩으로 보여 준다
+const SORT_NAMES = { old: "오래된순", "rg-asc": "RG 낮은 순", "rg-desc": "RG 높은 순", "diff-asc": "Diff 낮은 순", "diff-desc": "Diff 높은 순", "hook-asc": "훅성 낮은 순", "hook-desc": "훅성 높은 순", "price-asc": "가격 낮은 순", "price-desc": "가격 높은 순" };
+const CHECK_NAMES = [["#f-sale", false, "판매 중만"], ["#f-spec", false, "스펙 있는 공만"], ["#f-recent", true, "2020년 이전 포함"]];
+function activeChips() {
+  if (state.tab === "bag") return "";
+  const chip = (drop, label) => `<button type="button" data-drop="${esc(drop)}">${esc(label)} <b aria-hidden="true">×</b><span class="sr">빼기</span></button>`;
+  const out = [...picked("#f-brand").map((v) => chip(`#f-brand|${v}`, v)), ...MULTI.flatMap((sel) => picked(sel).map((v) => chip(`${sel}|${v}`, v)))];
+  if ($("#f-sort").value) out.push(chip("#f-sort|", SORT_NAMES[$("#f-sort").value] ?? "정렬"));
+  for (const [id, base, label] of CHECK_NAMES) if ($(id).checked !== base) out.push(chip(`${id}|check`, label));
+  return out.length > 1 ? out.join("") + '<button type="button" class="all" data-drop="all">모두 풀기</button>' : out.join("");
+}
+function dropFilter(drop) {
+  if (drop === "all") {
+    for (const sel of ["#f-brand", ...MULTI]) setPicked(sel, []);
+    $("#f-sort").value = "";
+    for (const [id, base] of CHECK_NAMES) $(id).checked = base;
+    return;
+  }
+  const [sel, value] = drop.split("|");
+  if (value === "check") $(sel).checked = CHECK_NAMES.find(([id]) => id === sel)[1];
+  else if (sel === "#f-sort") $(sel).value = "";
+  else setPicked(sel, picked(sel).filter((v) => v !== value));
+}
+
 function filterChips() {
   const sort = $("#f-sort").value;
   const group = (title, chips, cls = "") => `<div class="chip-group ${cls}"><span>${title}</span><div>${chips}</div></div>`;
@@ -343,6 +371,7 @@ function filterChips() {
   const check = (id, label) => `<button type="button" class="chip" data-check="${id}" aria-pressed="${$(id).checked}">${label}</button>`;
   return group("나온 순서", pick("#f-sort", "", "최신순", sort === "" ) + pick("#f-sort", "old", "오래된순", sort === "old"))
     + group("RG, Diff, 훅성 순", [["rg-asc", "RG 낮은 순"], ["rg-desc", "RG 높은 순"], ["diff-asc", "Diff 낮은 순"], ["diff-desc", "Diff 높은 순"], ["hook-asc", "훅성 낮은 순"], ["hook-desc", "훅성 높은 순"]].map(([v, l]) => pick("#f-sort", v, l, sort === v)).join(""), "pairs")
+    + group("가격", pick("#f-sort", "price-asc", "가격 낮은 순", sort === "price-asc") + pick("#f-sort", "price-desc", "가격 높은 순", sort === "price-desc"))
     + group("등급", fromSelect("#f-power", "전체"))
     + group("외피", fromSelect("#f-cover", "전체"))
     + (state.tab === "bag" ? "" : group("조건", check("#f-sale", "판매 중만") + check("#f-spec", "스펙 있는 공만") + check("#f-recent", "2020년 이후")));
@@ -452,6 +481,7 @@ function renderList() {
   const active = MULTI.reduce((n, id) => n + picked(id).length, 0) + ($("#f-sort").value ? 1 : 0) + (state.tab === "bag" ? 0 : [["#f-sale", false], ["#f-spec", false], ["#f-recent", true]].filter(([id, base]) => $(id).checked !== base).length);
   $("#filter-label").innerHTML = active ? `필터 <b>${active}</b>` : "필터";
   $("#filter-chips").innerHTML = filterChips();
+  $("#active-chips").innerHTML = activeChips();
   $("#filter-toggle").classList.toggle("on", active > 0);
   $("#bagbar").innerHTML = state.tab !== "bag" ? ""
     : state.shared ? `<button type="button" class="primary" data-act="import">My Bag에 담기</button><a class="ghost" href="#bag">My Bag 보기</a>`
@@ -464,7 +494,7 @@ function renderList() {
     <li><a class="tile" href="#b=${b.id}">
       ${thumb(b, "lg")}
       <strong>${esc(b.name)}</strong>
-      <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${(state.tab !== "bag" || state.shared) && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
+      <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${priceOf(b) === null ? "" : ` <i class="price">${priceOf(b).toLocaleString("ko-KR")}원</i>`}${(state.tab !== "bag" || state.shared) && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
       <span class="spec">${[b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `Diff ${b.diff.toFixed(3)}` : "", b.hook !== null ? `HOOK ${b.hook.toFixed(1)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
       ${state.tab === "bag" && !state.shared && state.notes[b.id]?.layout ? `<span class="layout">레이아웃 ${esc(state.notes[b.id].layout)}</span>` : ""}
       ${state.tab === "bag" && !state.shared && careDue(b).length ? `<span class="due">${careDue(b).join(", ")} 할 때</span>` : ""}
@@ -529,7 +559,7 @@ function pool(b) {
   return state.balls.filter((o) => o.hasSpec && o.id !== b.id && (!state.simSale || o.status === "판매 중") && (!state.simOther || o.brand !== b.brand));
 }
 
-const JUMP_NAMES = [[/^어떤 공/, "성격"], [/^표면/, "표면"], [/^비슷한/, "비슷한 공"], [/덜 꺾이는/, "덜 꺾이는 공"], [/더 꺾이는/, "더 꺾이는 공"], [/^같은 계열/, "같은 계열"], [/다른 공$/, "같은 회사"], [/^스펙/, "스펙"], [/^어떻게/, "계산"]];
+const JUMP_NAMES = [[/^어떤 공/, "성격"], [/^표면/, "표면"], [/^비슷한/, "비슷한 공"], [/덜 꺾이는/, "덜 꺾이는 공"], [/더 꺾이는/, "더 꺾이는 공"], [/^같은 계열/, "같은 계열"], [/^같은 코어/, "같은 코어"], [/다른 공$/, "같은 회사"], [/^스펙/, "스펙"], [/^어떻게/, "계산"]];
 
 // 긴 화면에서 원하는 곳으로 바로 가는 버튼 줄. 화면에 실제로 있는 제목으로 만든다.
 function addJumps(el) {
@@ -586,6 +616,9 @@ function renderDetail() {
   const line = brandBalls.filter((o) => (o.line === b.line || o.name.toLowerCase().startsWith(b.line + " ")) && b.line.length > 2).slice(0, 8);
   const lineIds = new Set(line.map((o) => o.id));
   body += fold("line", section(`같은 계열 (${esc(b.lineName)})`, grid(line, null)));
+  // 코어 이름이 같은 같은 회사 공. '팬케이크'처럼 여러 코어를 뭉뚱그린 이름은 뺀다
+  const sameCore = b.core && !/pancake|piece|^symmetric|^asymmetric|traditional|미확인/i.test(b.core) ? brandBalls.filter((o) => o.core === b.core).slice(0, 8) : [];
+  body += fold("core", section(`같은 코어 (${esc(b.core || "")})`, grid(sameCore, null), "코어가 같아도 외피가 다르면 움직임이 달라요."));
   body += fold("brand", section(`${esc(b.brand)}의 다른 공`, grid(brandBalls.filter((o) => !lineIds.has(o.id)).slice(0, 8), null), "최근에 나온 순서예요."));
 
   el.innerHTML = `
@@ -1879,7 +1912,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z160");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z161");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2529,6 +2562,7 @@ async function load() {
     }
     fetch("data/stores.json").then((r) => (r.ok ? r.json() : null), () => null).then((shops) => {
       state.shops = shops;
+    if (shops && document.body.dataset.view === "list") renderList();
       const slot = $(".shop-slot");
       if (slot) slot.innerHTML = shopLink(state.byId?.get(slot.dataset.id));
     });
@@ -2761,6 +2795,16 @@ $("#filter-chips").addEventListener("click", (e) => {
   state.shown = PAGE_SIZE;
   renderList();
 });
+$("#active-chips").addEventListener("click", (e) => {
+  const chip = e.target.closest("[data-drop]");
+  if (!chip) return;
+  dropFilter(chip.dataset.drop);
+  state.shown = PAGE_SIZE;
+  renderList();
+});
+// 목록을 많이 내렸을 때만 보이는 맨 위로 버튼
+window.addEventListener("scroll", () => { $("#to-top").hidden = !(document.body.dataset.view === "list" && window.scrollY > 1400); }, { passive: true });
+$("#to-top").addEventListener("click", () => window.scrollTo({ top: 0, behavior: calmMotion() ? "auto" : "smooth" }));
 $("#filter-done").addEventListener("click", () => {
   $("#filter-toggle").click();
   $("#count").scrollIntoView({ block: "start" });
@@ -3077,7 +3121,8 @@ async function onMyPage(e) {
 $("#bagbar").addEventListener("click", onMyPage);
 $("#bag-gaps").addEventListener("click", onMyPage);
 function markBrand() {
-  for (const el of $("#brands").children) el.setAttribute("aria-pressed", el.dataset.brand === $("#f-brand").value);
+  const on = picked("#f-brand");
+  for (const el of $("#brands").children) el.setAttribute("aria-pressed", el.dataset.brand ? on.includes(el.dataset.brand) : !on.length);
 }
 // 브랜드 이름 자리에 로고를 보여 준다. 마우스를 올린 동안 보이고, 누르면 커졌다 작아진 다음 이름으로 돌아온다
 function showLogo(btn) {
@@ -3331,7 +3376,9 @@ window.addEventListener("pointerup", () => {
 $("#brands").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
-  $("#f-brand").value = btn.dataset.brand;
+  // 브랜드도 여러 개를 같이 고를 수 있다. 전체를 누르면 다 풀린다
+  const now = picked("#f-brand"), value = btn.dataset.brand;
+  setPicked("#f-brand", !value ? [] : now.includes(value) ? now.filter((v) => v !== value) : [...now, value]);
   popLogo(btn);
   state.shown = PAGE_SIZE;
   renderList();
