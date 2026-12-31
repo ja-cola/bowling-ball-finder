@@ -1315,7 +1315,7 @@ button.quick-line { border: 0; font: inherit; text-align: left; cursor: pointer;
 .theme-card .hand { margin-top: 0; }
 /* 컴퓨터: 스페어 레인 그림이 스크롤 없이 한 화면에 들어오게, My Bag 위쪽 두 카드는 나란히 */
 @media (min-width: 1081px) {
-  #spare-out > .lane-fig .lane-svg { display: block; width: auto; max-width: 100%; height: clamp(360px, calc(100dvh - 410px), 600px); margin-inline: auto; }
+  #spare-out > .lane-fig .lane-svg { display: block; width: auto; max-width: 100%; height: clamp(200px, calc(100dvh - 400px), 600px); margin-inline: auto; }
   #bagbar > .my-card { width: calc(50% - 11px); align-self: flex-start; }
   #bagbar > .theme-card { margin-top: 0; }
 }
