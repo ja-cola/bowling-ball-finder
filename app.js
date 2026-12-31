@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z190";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z191";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z190";
+const APP_V = "20261231z191";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1945,7 +1945,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z190");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z191");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3028,6 +3028,11 @@ function applyTheme() {
   $('meta[name="theme-color"]').content = light ? "#ffffff" : "#000000";
   for (const btn of document.querySelectorAll("[data-theme-set]")) btn.setAttribute("aria-pressed", btn.dataset.themeSet === mode);
   if ($("#theme-sum")) $("#theme-sum").textContent = THEME_NAMES[mode];
+  // 이미 달려 있는 브랜드 로고 그림도 이 색에 맞는 것으로 바꾼다(로고가 떠 있는 중에 색이 바뀌는 경우)
+  for (const img of document.querySelectorAll(".brand-flash")) {
+    const src = brandLogo(img.parentElement.dataset.brand);
+    if (img.getAttribute("src") !== src) img.src = src;
+  }
 }
 lightPref.addEventListener("change", applyTheme);
 // 첫 칠 뒤 앱이 뜨기 전에 기기 설정이 바뀌었을 수 있으니 한 번 맞춘다
