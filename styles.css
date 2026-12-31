@@ -1236,4 +1236,4 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 #toast[hidden] { opacity: 0; transform: translate(-50%, 14px); }
 @starting-style { #toast:not([hidden]) { opacity: 0; transform: translate(-50%, 14px); } }
 /* HOOK 막대: 점 왼쪽을 파랗게 채워 그래프처럼 보이게 */
-.meter .track { background: linear-gradient(90deg, var(--action) var(--at, 0%), var(--line) var(--at, 0%)); }
+.meter .track { background: linear-gradient(90deg, var(--link) var(--at, 0%), var(--line) var(--at, 0%)); }
