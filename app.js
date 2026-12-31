@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z136";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z137";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -11,6 +11,14 @@ const LINES_KEY = "bowling-lines";
 const WISH_KEY = "bowling-wish";
 const INTRO_KEY = "bowling-intro";
 const PICK_KEY = "bowling-pick";
+// 저장소가 막힌 브라우저(시크릿 창, 쿠키 차단)에서도 앱은 떠야 한다. 그때는 이 창이 열려 있는 동안만 메모리에 둔다
+const openStore = (name) => {
+  try { const s = window[name]; s.setItem("ballog-probe", "1"); s.removeItem("ballog-probe"); return s; } catch {
+    const kept = new Map();
+    return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, String(v)); }, removeItem: (k) => { kept.delete(k); }, clear: () => kept.clear() };
+  }
+};
+const localStorage = openStore("localStorage"), sessionStorage = openStore("sessionStorage");
 const VIEW_KEY = "bowling-view";
 const NOTE_KEY = "bowling-notes";
 const PATTERN_KEY = "bowling-patterns";
@@ -410,8 +418,9 @@ function bringView() {
 // 첫 화면 위의 바로 가기: My Bag에 공이 있는 사람에게만, 마지막으로 저장한 라인과 치면서 맞추기를 보여 준다
 function quickRow() {
   if (state.tab === "bag" || !state.bag.size) return "";
-  const last = state.lines.at(-1);
-  return `<a class="quick-line" href="#lane"><small>${last ? "지난번 라인" : "오일 패턴"}</small><b>${last ? esc(`${last.pattern}, 스탠스 ${last.stand} / 에임스팟 ${last.arrow}`) : "내 공으로 라인 보기"}</b></a><button type="button" class="quick-play" data-quick-play>치면서 맞추기</button>`;
+  // 새로 저장한 라인이 맨 앞이다. 누르면 그 패턴과 공으로 오일 패턴 화면을 연다
+  const last = state.lines[0];
+  return `${last ? `<button type="button" class="quick-line" data-open-line="0"><small>지난번 라인</small><b>${esc(`${last.pattern}, 스탠스 ${last.stand} / 에임스팟 ${last.arrow}`)}</b></button>` : '<a class="quick-line" href="#lane"><small>오일 패턴</small><b>내 공으로 라인 보기</b></a>'}<button type="button" class="quick-play" data-quick-play>치면서 맞추기</button>`;
 }
 
 function renderList() {
@@ -1782,7 +1791,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z136");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z137");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2230,6 +2239,7 @@ function placeName(hash) {
   const known = { "#bag": "My Bag으로", "#pick": "추천으로", "#lane": "오일 패턴으로", "#spare": "스페어로" }[hash];
   if (known) return known;
   if (hash.startsWith("#vs=")) return "공 비교로";
+  if (hash.startsWith("#bag=")) return "받은 볼링백으로";
   const ball = hash.startsWith("#b=") && state.byId.get(new URLSearchParams(hash.slice(1)).get("b"));
   return ball ? `${ball.name} 화면으로` : null;
 }
@@ -2287,7 +2297,8 @@ function spinPoint([x, y, z], ax, ay, angle) {
 }
 
 function rollBall(svg) {
-  if (svg.dataset.rolling) return;
+  // 공 비교의 레인 그림처럼 굴릴 공이 없는 그림은 그냥 둔다
+  if (!svg?.querySelector(".roll-ball") || svg.dataset.rolling) return;
   svg.dataset.rolling = "1";
   const { seconds, turns } = rollFacts(Number(svg.dataset.speed), Number(svg.dataset.rpm));
   const path = svg.querySelector(".lane-path"), ball = svg.querySelector(".roll-ball"), count = svg.querySelector(".roll-count");
@@ -2779,8 +2790,7 @@ const lightPref = matchMedia("(prefers-color-scheme: light)");
 // 기본값은 처음 열 때 한 번만 정한다. 창 폭을 바꿔도 화면 색과 고른 표시가 어긋나지 않는다
 // index.html이 첫 칠을 할 때 정한 값을 그대로 쓴다(그 사이 창 폭이 바뀌어도 화면 색과 선택 표시가 같다)
 const THEME_DEFAULT = document.documentElement.dataset.themeDefault || (matchMedia("(max-width: 640px), (pointer: coarse)").matches ? "auto" : "dark");
-// 저장소가 막힌 브라우저에서도 앱은 떠야 하므로, 읽지 못하면 기본값으로 간다
-const themeMode = () => { try { return localStorage.getItem(THEME_KEY) || THEME_DEFAULT; } catch { return THEME_DEFAULT; } };
+const themeMode = () => localStorage.getItem(THEME_KEY) || THEME_DEFAULT;
 function applyTheme() {
   const mode = themeMode(), light = mode === "light" || (mode === "auto" && lightPref.matches);
   if (light) document.documentElement.dataset.theme = "light"; else delete document.documentElement.dataset.theme;
@@ -2793,11 +2803,13 @@ applyTheme();
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-theme-set]");
   if (!btn) return;
-  try { localStorage.setItem(THEME_KEY, btn.dataset.themeSet); } catch { toast("이 브라우저는 설정을 저장하지 못해요"); return; }
+  localStorage.setItem(THEME_KEY, btn.dataset.themeSet);
   applyTheme();
 });
 
 document.addEventListener("click", (e) => {
+  const quick = e.target.closest(".quick [data-open-line]");
+  if (quick) { setLine(state.lines[Number(quick.dataset.openLine)]); location.hash = "lane"; return; }
   if (!e.target.closest("[data-quick-play]")) return;
   location.hash = "lane";
   // 오일 패턴 화면이 그려진 다음에 연다
