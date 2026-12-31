@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z214";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z215";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z214";
+const APP_V = "20261231z215";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -466,8 +466,10 @@ function scoreTable() {
   const avg = (g) => g.reduce((s, v) => s + v.s, 0) / g.length;
   // 이름이 아니라 패턴 자체(손과 패턴 번호)로 묶는다. 이름이 같은 다른 패턴은 길이를 붙여 구분한다
   const groups = new Map();
-  for (const r of played) groups.set(r.x.key, [...(groups.get(r.x.key) ?? []), r]);
-  const names = [...groups.values()].map((rows) => rows[0].x.pattern), title = (x) => `${x.pattern}${names.filter((n) => n === x.pattern).length > 1 ? ` (${x.lane.length}피트${x.key[0] === "L" ? ", 왼손" : ""})` : ""}`;
+  // 직접 넣은 값은 길이가 같아도 오일량·비율이 다르면 다른 패턴이다
+  const groupOf = (x) => (x.lane?.preset === "custom" ? `${x.key}|${x.lane.volume}|${x.lane.ratio}` : x.key);
+  for (const r of played) groups.set(groupOf(r.x), [...(groups.get(groupOf(r.x)) ?? []), r]);
+  const names = [...groups.values()].map((rows) => rows[0].x.pattern), title = (x) => `${x.pattern}${names.filter((n) => n === x.pattern).length > 1 ? ` (${[!x.pattern.includes(`${x.lane.length}피트`) && `${x.lane.length}피트`, x.lane.volume && `${x.lane.volume}mL`, x.lane.ratio && `${x.lane.ratio}:1`, x.key[0] === "L" && "왼손"].filter(Boolean).join(", ")})` : ""}`;
   const body = [...groups].map(([, rows]) => `<h3>${esc(title(rows[0].x))}</h3><ul class="my-lines">${rows.sort((a, b) => avg(b.x.games) - avg(a.x.games)).map(({ x, i, n }) => `<li><button type="button" data-open-line="${i}"><strong>${esc(x.ballName || "공 안 고름")}</strong><span>평균 ${Math.round(avg(x.games))}, 최고 ${Math.max(...x.games.map((g) => g.s))}, ${n}게임${n < 3 ? " (게임이 적어요)" : ""}</span></button></li>`).join("")}</ul>`).join("");
   return myPart("my-scores-sec", "패턴별 성적", body);
 }
@@ -1872,7 +1874,8 @@ function prepBox(plan, ball) {
   const all = bagBalls(), skip = prepSkip();
   // 가방에 공이 둘 이상이면 가져갈 공만 켜 둘 수 있다
   const picker = all.length > 1 ? `<div class="prep-pick" role="group" aria-label="가져갈 공"><span class="set-title">가져갈 공</span><div class="bagpick">${all.map((b) => `<button type="button" data-prep-toggle="${b.id}" aria-pressed="${!skip.has(b.id)}">${esc(b.name)}</button>`).join("")}</div></div>` : "";
-  const mine = all.filter((b) => !skip.has(b.id)).slice(0, 8);
+  // 공이 하나뿐이면 고를 것이 없다. 전에 꺼 둔 것이 남아 있어도 그 공을 보여 준다
+  const mine = (all.length > 1 ? all.filter((b) => !skip.has(b.id)) : all).slice(0, 8);
   if (all.length && !mine.length) return `${head}${picker}<p class="note">가져갈 공을 하나 이상 켜 주세요.</p></section>`;
   if (!mine.length) return `${head}<p class="note">My Bag에 공을 담으면 이 패턴에서 어떤 공부터 칠지 순서를 보여 드려요. <a href="#bag">My Bag으로</a></p></section>`;
   const rows = mine.map((b) => {
@@ -2022,7 +2025,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z214", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z215", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3040,8 +3043,9 @@ function onCare({ games, care }) {
   keep(note);
   // 되돌릴 때는 그 손질만 무른다. 그 사이 더한 게임 수와 적은 메모는 그대로 둔다
   if (care) toast(`${CARE.find(([key]) => key === care)[1]} 게임 수를 다시 세요`, () => {
+    // 손질 뒤 더하거나 뺀 게임 수는 전체 게임 수의 변화로 센다(손질한 칸은 0에서 더 내려가지 못해 뺀 것이 안 남는다)
     const now = { ...state.notes[id] }, at = before?.[`${care}At`];
-    now[care] = (before?.[care] ?? 0) + (now[care] ?? 0);
+    now[care] = Math.max(0, (before?.[care] ?? 0) + (now.games ?? 0) - (note.games ?? 0));
     if (at) now[`${care}At`] = at; else delete now[`${care}At`];
     keep(now);
   });
