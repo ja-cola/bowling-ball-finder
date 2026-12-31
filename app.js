@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z166";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z167";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -494,7 +494,8 @@ function renderList() {
     <li><a class="tile" href="#b=${b.id}">
       ${thumb(b, "lg")}
       <strong>${esc(b.name)}</strong>
-      <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${priceOf(b) === null ? "" : ` <i class="price">${priceOf(b).toLocaleString("ko-KR")}원</i>`}${(state.tab !== "bag" || state.shared) && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
+      <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${(state.tab !== "bag" || state.shared) && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
+      ${priceOf(b) === null ? "" : `<span class="price">${priceOf(b).toLocaleString("ko-KR")}원</span>`}
       <span class="spec">${[b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `Diff ${b.diff.toFixed(3)}` : "", b.hook !== null ? `HOOK ${b.hook.toFixed(1)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
       ${state.tab === "bag" && !state.shared && state.notes[b.id]?.layout ? `<span class="layout">레이아웃 ${esc(state.notes[b.id].layout)}</span>` : ""}
       ${state.tab === "bag" && !state.shared && careDue(b).length ? `<span class="due">${careDue(b).join(", ")} 할 때</span>` : ""}
@@ -1915,7 +1916,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z166");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z167");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");

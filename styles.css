@@ -1343,12 +1343,14 @@ button.quick-line { border: 0; font: inherit; text-align: left; cursor: pointer;
 .prep-list b { font-size: 20px; font-variant-numeric: tabular-nums; }
 /* 목록 위: 걸려 있는 필터 칩, 가격, 맨 위로 */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.active-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.active-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
 .active-chips:empty { display: none; }
 .active-chips button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 15px; font-weight: 600; cursor: pointer; }
 .active-chips button b { font-size: 17px; font-weight: 500; color: var(--ink-2); }
 .active-chips .all { border-color: transparent; background: none; color: var(--link); padding: 0 6px; }
-.tile .meta .price { font-style: normal; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tile .price { order: 3; display: block; margin-top: 2px; font-size: 16px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .to-top { position: fixed; right: 16px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 30; width: 48px; height: 48px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); font-size: 22px; font-weight: 600; cursor: pointer; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28); }
 .to-top[hidden] { display: none; }
 @media (min-width: 641px) { .to-top { bottom: 28px; right: 28px; } }
+/* 폰 카드: 판매 표시가 없는 카드도 이름이 같은 높이에서 시작하게 그 줄만큼 비워 둔다 */
+@media (max-width: 640px) { .tile:not(:has(.sale))::before { content: ""; order: 0; height: 24px; flex: none; } }
