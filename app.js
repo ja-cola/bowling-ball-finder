@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z130";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z131";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1780,7 +1780,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z130");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z131");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2132,7 +2132,7 @@ function compareLane(a, b) {
   const said = other.gutter ? `${esc(b.name)}${josa(b.ko || b.name, "은", "는")} 같은 자리에서 던지면 거터로 빠져요.`
     : Math.abs(gap) < 0.5 ? `같은 자리에서 던지면 두 공이 핀 앞에서 거의 같은 곳에 와요.`
     : `같은 자리에서 던지면 ${esc(b.name)}${josa(b.ko || b.name, "이", "가")} 핀 앞에서 ${Math.abs(gap).toFixed(1)}보드 ${gap > 0 ? `더 꺾여요(${inner}으로 더 감)` : "덜 꺾여요"}.`;
-  const ownText = own ? `${esc(b.name)}${josa(b.ko || b.name, "으로", "로")} 포켓을 맞히려면 스탠스 ${own.stand}, 에임스팟 ${own.arrow}예요.` : `${esc(b.name)}${josa(b.ko || b.name, "은", "는")} 이 패턴에서 포켓 라인을 찾지 못했어요.`;
+  const ownText = own ? `${esc(b.name)}의 포켓 라인은 스탠스 ${own.stand} / 에임스팟 ${own.arrow}.` : `${esc(b.name)}${josa(b.ko || b.name, "은", "는")} 이 패턴에서 포켓 라인을 찾지 못했어요.`;
   return `<section class="vs-lane"><h2>같은 레인에서 던지면</h2>
     <p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. ${esc(a.name)}의 추천 라인(스탠스 ${base.stand}, 에임스팟 ${base.arrow})에서 둘 다 던진 그림이에요. <a href="#lane">패턴 바꾸기</a></p>
     <div class="vs-lane-body"><figure class="lane-fig"><svg class="lane-svg" viewBox="${-GUTTER} ${top - DECK} ${156 + GUTTER * 2} ${LANE_LEN + DECK}" role="img" aria-label="${esc(a.name)}, ${esc(b.name)}의 길">
