@@ -1078,8 +1078,6 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .care .note { margin: 0; }
 .tile .due { order: 10; font-size: 14px; font-weight: 600; }
 .play-open { width: 100%; min-height: 56px; margin-top: 10px; border: 0; border-radius: 16px; background: var(--action); color: var(--on-action); font-size: 18px; font-weight: 700; cursor: pointer; }
-.lane-side .why { margin-top: 14px; }
-.lane-side .why summary h2 { margin: 0; font-size: 20px; }
 #play { width: min(100%, 560px); max-width: none; height: 100dvh; max-height: none; margin: 0 auto; padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); border: 0; background: var(--bg); color: var(--ink); overflow-y: auto; }
 #play[open] { display: flex; flex-direction: column; gap: 12px; }
 #play::backdrop { background: #000; }
@@ -1105,9 +1103,15 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 @media (orientation: landscape) and (max-height: 500px) { .play-nums { grid-template-columns: 1fr 1fr; } }
 /* 한 줄 설명: 누르면 나머지가 나온다 */
 .tip { margin: 6px 0; color: var(--ink-2); font-size: 15px; line-height: 1.5; }
-.tip > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; list-style: none; cursor: pointer; }
+.tip > summary { font-weight: 400; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 44px; list-style: none; cursor: pointer; }
 .tip > summary::-webkit-details-marker { display: none; }
-.tip > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-bottom: 3px; border: solid var(--ink-3); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.tip[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
+.tip > summary span, .tip > summary i { color: rgba(255, 255, 255, 0.5); font-style: normal; }
+.tip > summary i::before { content: "자세히"; }
+.tip[open] > summary i::before { content: "접기"; }
+.tip > summary i::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 2px 3px 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.tip[open] > summary i::after { margin-bottom: -1px; transform: rotate(225deg); }
 .tip > p { margin: 0 0 8px; }
 .care .tip, figcaption .tip { margin: 0; }
+.why { font-size: 16px; }
+.why .traits { color: var(--ink); }
+.method .tip > summary { font-weight: 400; }

@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z88";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z89";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -57,8 +57,8 @@ const state = {
   lane: { ...LANE_DEFAULT, ...stored(PROFILE_KEY, {}), ...stored(LANE_KEY, {}) },
 };
 
-// 처음에는 한 줄만 보이고, 누르면 나머지가 나온다
-const tip = (key, line, more) => `<details class="tip" data-keep="${key}"${state.open[key] ? " open" : ""}><summary>${line}</summary><p>${more}</p></details>`;
+// 처음에는 한 줄만 보이고, 흐린 '자세히'를 누르면 나머지가 나온다. 문장이 아니라 제목이면 제목째 흐리게 둔다
+const tip = (key, line, more) => `<details class="tip" data-keep="${key}"${state.open[key] ? " open" : ""}><summary>${line.endsWith(".") ? line : `<span>${line}</span>`} <i></i></summary><p>${more}</p></details>`;
 
 const isPolished = (finish) => /polish|compound|gloss|ポリッシュ|コンパウンド/i.test(finish ?? "");
 
@@ -1635,7 +1635,7 @@ function laneResults() {
     <h2>${ball ? esc(ball.name) + "로 칠 때" : "이 패턴의 기본 라인"}</h2>
     ${ball ? "" : `<p class="note">공을 안 골라서, 이 레인에 맞는 세기의 공으로 계산했어요.</p>`}
     ${fit ? `<p class="verdict">${fit}</p>` : `<p class="note">${unknown ? `"${esc(state.lane.ball)}"라는 공을 못 찾았어요. 이름을 다시 확인해 주세요. 지금은 기본 라인이에요.` : "위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요."}</p>`}
-    <details class="fold why" data-keep="why"${state.open.why ?? matchMedia("(min-width: 901px)").matches ? " open" : ""}><summary><h2>이 레인 자세히</h2></summary>
+    <details class="tip why" data-keep="why"${state.open.why ?? matchMedia("(min-width: 901px)").matches ? " open" : ""}><summary><span>이 레인</span> <i></i></summary>
     <p class="note">${isLeft() ? "왼손" : "오른손"} 기준이에요. 보드는 ${handSide()} 거터부터 세요. ${line.saved ? "직접 저장한 라인이에요." : "계산한 값이니 쳐 보고 조금씩 옮기세요."}</p>
     <div class="meter" role="img" aria-label="맞는 HOOK 점수 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
     <dl class="traits">
@@ -1713,7 +1713,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z88");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z89");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
