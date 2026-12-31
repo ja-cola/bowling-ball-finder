@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z237";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z238";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z237";
+const APP_V = "20261231z238";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -463,7 +463,7 @@ function myProfile() {
       <p class="note" id="me-note">${profileNote()}</p><div id="me-balance">${balanceNote(state.profile.speed, state.profile.rpm)}</div>${rpmMeter()}</details>
     <details class="my-card theme-card" data-keep="theme"${state.open.theme ? " open" : ""}><summary><h2>화면 색</h2><span id="theme-sum">${THEME_NAMES[themeMode()]}</span></summary><div class="hand theme-pick" role="group" aria-label="화면 색">${Object.entries(THEME_NAMES).map(([k, t]) => `<button type="button" data-theme-set="${k}" aria-pressed="${themeMode() === k}">${t}</button>`).join("")}</div><p class="note">기기 설정은 폰이나 컴퓨터의 밝은·어두운 설정을 따라가요.</p></details>
     <div class="my-counts">${counts.map(([to, name, n]) => `<button type="button" ${n || to === "#my-balls" ? "data-go" : "data-make"}="${to}"><b>${n}</b>${name}</button>`).join("")}</div>
-    <a class="game-link" href="#game"><b>미니 게임</b><span>공 굴려서 핀 맞히기, 5프레임</span></a>
+    <a class="game-link" href="#game"><b>미니 게임</b><span>핀 달리기: 좌우로 밀어 핀 맞히기</span></a>
     <div class="my-head"><h2 class="my-title" id="my-balls">내 볼링공</h2>${bagBalls().length > 1 ? `<a class="head-link" href="#vs=${[...bagBalls()].sort((a, b) => b.hook - a.hook).slice(0, 2).map((b) => b.id).join(",")}">내 공끼리 비교</a>` : ""}</div>`;
 }
 
@@ -2115,7 +2115,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z237", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z238", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
