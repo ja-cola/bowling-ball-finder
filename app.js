@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z228";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z229";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z228";
+const APP_V = "20261231z229";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -608,9 +608,9 @@ function traits(b) {
   if (b.hasSpec) {
     // 성격을 가르는 기준이 15파운드 값이라, 내 무게가 다르면 그렇다고 적는다
     out.push(["RG", `${b.rg.toFixed(3)}${myWeight() === 15 ? "" : " (15파운드 값)"}. ${b.rg < 2.5 ? "낮은 편이라 일찍 구르기 시작해요" : b.rg <= 2.55 ? "중간 정도예요" : "높은 편이라 길게 가다가 늦게 굴러요"}`]);
-    out.push(["Diff", `${b.diff.toFixed(3)}. ${b.diff < 0.035 ? "낮아서 완만하게 휘고 다루기 쉬워요" : b.diff <= 0.05 ? "중간 정도예요" : "높아서 크게 꺾여요"}`]);
+    out.push(["Diff", `${b.diff.toFixed(3)}${myWeight() === 15 ? "" : " (15파운드 값)"}. ${b.diff < 0.035 ? "낮아서 완만하게 휘고 다루기 쉬워요" : b.diff <= 0.05 ? "중간 정도예요" : "높아서 크게 꺾여요"}`]);
   }
-  if (b.coreType === "비대칭") out.push(["코어", `비대칭${b.mb !== null ? ` (매스바이어스 ${b.mb.toFixed(3)})` : ""}. 꺾일 때 확 꺾이는 편이에요`]);
+  if (b.coreType === "비대칭") out.push(["코어", `비대칭${b.mb !== null ? ` (매스바이어스 ${b.mb.toFixed(3)}${myWeight() === 15 ? "" : ", 15파운드 값"})` : ""}. 꺾일 때 확 꺾이는 편이에요`]);
   else if (b.coreType === "대칭") out.push(["코어", "대칭. 고르게 휘어서 다루기 쉬워요"]);
   if (b.lane) out.push(["제조사 권장 레인", b.lane]);
   return out;
@@ -1129,6 +1129,9 @@ function drawTune(pressed) {
 let toastTimer = 0;
 function toast(text, undo) {
   const el = $("#toast");
+  // 창(dialog)이 떠 있으면 그 위에는 아무것도 못 올라온다. 알림을 그 창 안으로 옮겨 보이게 한다
+  const host = document.querySelector("dialog[open]") ?? document.body;
+  if (el.parentElement !== host) host.append(el);
   clearTimeout(toastTimer);
   el.innerHTML = `<span>${esc(text)}</span>${undo ? '<button type="button">되돌리기</button>' : ""}`;
   el.hidden = false;
@@ -1341,9 +1344,11 @@ function setLine(line) {
   // 저장할 때의 퍼스널 넘버, 스텝, 회전 방향으로 되돌린다. 그래야 같은 스탠스가 같은 공 놓는 곳을 뜻한다
   if (line.throw) Object.assign(state.profile, line.throw);
   localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
+  const set = Object.fromEntries(THROW.map((key) => [key, state.profile[key]]));
   // 내 투구가 실제로 달라졌으면 알리고, 원래대로 돌릴 수 있게 한다
   if ([isLeft(), footGap(), walkDrift(), rollAxis()].join() !== shown) toast("내 투구를 이 라인을 저장할 때 값으로 바꿨어요", () => {
-    for (const key of THROW) { if (was[key] === undefined) delete state.profile[key]; else state.profile[key] = was[key]; }
+    // 그 사이 직접 바꾼 값은 건드리지 않는다
+    for (const key of THROW) { if (state.profile[key] !== set[key]) continue; if (was[key] === undefined) delete state.profile[key]; else state.profile[key] = was[key]; }
     localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
     render();
   });
@@ -2087,7 +2092,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z228", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z229", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2385,7 +2390,8 @@ document.addEventListener("toggle", (e) => {
 // 구속과 회전수는 다 적은 뒤에 계산에 쓰는 범위로 맞춰 보여 준다. 화면의 숫자와 계산이 달라지지 않게
 const RANGE = { speed: [15, 36], rpm: [100, 650] };
 document.addEventListener("change", (e) => {
-  const [, where, id] = /^(lane|me)-(speed|rpm)$/.exec(e.target.id ?? "") ?? [];
+  // 추천 화면의 칸은 id 대신 data-pick-num으로 구분한다
+  const [, where, id] = /^(lane|me)-(speed|rpm)$/.exec(e.target.id ?? "") ?? (e.target.dataset?.pickNum in RANGE ? [, "pick", e.target.dataset.pickNum] : []);
   if (!id) return;
   const typed = e.target.value.trim(), fixed = typed === "" ? (where === "lane" ? String(LANE_DEFAULT[id]) : "") : String(clamp(Number(typed) || LANE_DEFAULT[id], ...RANGE[id]));
   if (fixed === typed) return;
@@ -2605,6 +2611,14 @@ function placeName(hash) {
   return ball ? `${ball.name} 화면으로` : null;
 }
 // fallback: 링크로 바로 들어와서 온 곳이 없을 때 갈 곳
+// 미니 게임은 필요할 때만 받는다. 볼링을 몰라도 할 수 있는 간단한 게임이라 사이트의 공·패턴 자료는 쓰지 않는다
+function renderGame() {
+  document.body.dataset.view = "detail";
+  document.title = "미니 게임, Ballog";
+  $("#detail").innerHTML = `${backLink("")}<header class="lane-head"><h1>미니 게임</h1></header><div class="game" id="game"><p class="note">게임을 불러오는 중이에요.</p></div>`;
+  loadModule(`game.js?v=${APP_V}`, ["mountGame"]).then(({ mountGame }) => { if ($("#game")) mountGame($("#game"), localStorage); }, () => { if ($("#game")) $("#game").innerHTML = '<p class="note">게임을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</p>'; });
+}
+
 function backLink(fallback) {
   const prev = trail.list.at(-2), to = prev !== undefined && placeName(prev) ? prev : fallback;
   return `<a class="back" href="${esc(to || "#")}">${esc(placeName(to))}</a>`;
@@ -2627,7 +2641,7 @@ function render() {
   $("#filter-toggle").setAttribute("aria-expanded", String(!$("#filter-panel").hidden));
   $("#headline").innerHTML = state.shared ? `받은 볼링백. <span>공 ${state.shared.size}개예요. 담으면 My Bag에 더해져요.</span>` : state.tab === "bag" ? "My Bag." : "Lookin' for?";
   renderList();
-  if (hash === "#lane") { renderLane(); window.scrollTo(0, 0); } else if (hash === "#pick") { renderPick(); window.scrollTo(0, 0); } else if (hash === "#spare") { renderSpare(); window.scrollTo(0, 0); } else if (params.has("save")) { renderRestore(params.get("save")); window.scrollTo(0, 0); } else if (params.has("vs")) { renderCompare(params.get("vs").split(",")); window.scrollTo(0, 0); } else renderDetail();
+  if (hash === "#lane") { renderLane(); window.scrollTo(0, 0); } else if (hash === "#pick") { renderPick(); window.scrollTo(0, 0); } else if (hash === "#spare") { renderSpare(); window.scrollTo(0, 0); } else if (hash === "#game") { renderGame(); window.scrollTo(0, 0); } else if (params.has("save")) { renderRestore(params.get("save")); window.scrollTo(0, 0); } else if (params.has("vs")) { renderCompare(params.get("vs").split(",")); window.scrollTo(0, 0); } else renderDetail();
   if (document.body.dataset.view === "list") {
     const last = state.lastId && document.querySelector(`.tile[href="#b=${state.lastId}"] .ball`);
     if (last) last.style.viewTransitionName = "ball";
