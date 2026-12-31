@@ -1235,3 +1235,4 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 #toast { transition: opacity 0.24s ease, transform 0.3s var(--ease), display 0.3s allow-discrete; }
 #toast[hidden] { opacity: 0; transform: translate(-50%, 14px); }
 @starting-style { #toast:not([hidden]) { opacity: 0; transform: translate(-50%, 14px); } }
+.weights caption { caption-side: bottom; max-width: 0; min-width: 100%; padding: 8px 12px 2px; font-size: 14px; line-height: 1.4; color: var(--ink-2); text-align: left; white-space: normal; }
