@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z207";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z208";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z207";
+const APP_V = "20261231z208";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -249,6 +249,10 @@ function prepare(all, cores) {
   state.bag = new Set([...state.bag].filter((id) => state.byId.has(id)));
 }
 
+// 등급과 그 근거. 근거가 없으면 빈 글
+const gradeText = (b) => (b.tier ? `${b.tier}${b.series ? " (같은 시리즈 기준)" : b.gradeRaw ? ` (${b.gradeFrom ?? "판매처 bowling.com"} 분류 ${b.gradeRaw})` : ""}` : "");
+// 가격과 본 곳. 품절일 때 본 값이면 그렇게 적는다
+const priceText = (b) => { const item = state.shops?.balls?.[b.id]; return item ? `${item[2].toLocaleString("ko-KR")}원 (${state.shops.stores[item[0]]}${item[3] === "품절" ? ", 품절" : ""})` : ""; };
 // 판매처에서 본 가격(원). 품절이었던 곳의 가격도 참고로 쓴다
 const priceOf = (b) => state.shops?.balls?.[b.id]?.[2] ?? null;
 // 등급과 외피는 여러 개를 같이 고를 수 있다. 고른 값들(없으면 전체)
@@ -634,7 +638,7 @@ function renderDetail() {
   state.seen = [b.id, ...state.seen.filter((id) => id !== b.id)].slice(0, SEEN_MAX);
   localStorage.setItem(SEEN_KEY, JSON.stringify(state.seen));
   const inBag = state.bag.has(b.id);
-  const facts = [["커버스톡", b.coverstock], ["출고 마감", b.finish], ["코어", b.core], ["출시일", b.released && b.kr ? `${b.released} (한국)` : releaseText(b)], ["USBC 승인일", b.usbc], ["등급", b.tier ? `${b.tier}${b.series ? " (같은 시리즈 기준)" : b.gradeRaw ? ` (${b.gradeFrom ?? "판매처 bowling.com"} 분류 ${b.gradeRaw})` : ""}` : b.cover === "폴리에스터" ? "" : "근거 있는 분류를 못 찾았어요"]].filter(([, v]) => v);
+  const facts = [["커버스톡", b.coverstock], ["출고 마감", b.finish], ["코어", b.core], ["출시일", b.released && b.kr ? `${b.released} (한국)` : releaseText(b)], ["USBC 승인일", b.usbc], ["등급", gradeText(b) || (b.cover === "폴리에스터" ? "" : "근거 있는 분류를 못 찾았어요")]].filter(([, v]) => v);
   let body = "";
   if (b.hasSpec) {
     const candidates = pool(b);
@@ -872,7 +876,8 @@ async function drawCard() {
     write(label, y + 82, 32, "#a1a1a6", 500);
     y = write(String(value), y + 168, 88, "#fff", 800);
   }
-  write(`${state.lane.speed}km/h, ${state.lane.rpm} RPM, ${isLeft() ? "왼손" : "오른손"}`, 1218, 30, "#a1a1a6", 500, 2);
+  // 같은 숫자로 다시 서려면 손, 회전 방향, 스텝, 퍼스널 넘버가 같아야 한다
+  write([`${state.lane.speed}km/h`, `${state.lane.rpm} RPM`, isLeft() ? "왼손" : "오른손", ROLLS.find(([deg]) => deg === rollAxis())?.[1], WALKS.find(([k]) => (k === "straight") === !walkDrift())[1], `퍼스널 ${footGap()}`].filter(Boolean).join(", "), 1196, 28, "#a1a1a6", 500, 2);
   c.fillStyle = "#fff";
   c.font = `700 36px ${font}`;
   c.fillText("Ballog", 60, 1310);
@@ -1175,6 +1180,7 @@ function scoreBox(saved) {
   const games = saved.games ?? [];
   return `<div class="scores"><h3>게임 점수</h3>
     <div class="score-add"><input id="my-score" type="number" inputmode="numeric" min="0" max="300" step="1" placeholder="예: 213" aria-label="이 라인으로 친 게임 점수"><button type="button" class="ghost" data-act="score-add">적기</button></div>
+    ${saved.ball ? `<label class="check score-care"><input id="my-score-care" type="checkbox"${state.scoreCare === false ? "" : " checked"}> 이 공의 관리 게임 수에도 더하기</label>` : ""}
     <p class="note" id="score-sum">${games.length ? scoreSum(games) + (games.length > 8 ? ". 아래는 최근 8게임이에요." : "") : "이 라인으로 친 점수를 적어 두면 어떤 패턴에서 어떤 공이 잘 맞았는지 쌓여요."}</p>
     ${games.length ? `<ol class="score-list">${games.slice(-8).map((g) => `<li><b>${g.s}</b><small>${Number(g.d.slice(5, 7))}.${Number(g.d.slice(8))}</small></li>`).join("")}</ol><button type="button" class="text-btn" data-act="score-undo">마지막 점수 지우기</button>` : ""}</div>`;
 }
@@ -1182,11 +1188,16 @@ function onScore(act) {
   const ball = findBall(state.lane.ball), saved = state.lines.find((x) => x.key === lineKey() && x.ball === (ball?.id ?? ""));
   if (!saved) return;
   const games = [...(saved.games ?? [])];
-  if (act === "score-undo") games.pop();
+  // 공 관리(닦기·샌딩·오일 빼기)까지의 게임 수를 같이 움직인다
+  const care = (by) => { const note = { ...state.notes[saved.ball] }; for (const key of ["games", "sand", "oil"]) note[key] = Math.max(0, (note[key] ?? 0) + by); state.notes[saved.ball] = note; localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes)); };
+  if (act === "score-undo") { if (games.pop()?.c) care(-1); }
   else {
     const raw = $("#my-score").value.trim(), score = Number(raw);
     if (raw === "" || !Number.isInteger(score) || score < 0 || score > 300) { $("#my-error").textContent = "점수는 0에서 300 사이로 적어 주세요."; return; }
-    games.push({ d: new Date().toLocaleDateString("sv-SE"), s: score });
+    state.scoreCare = !saved.ball || !$("#my-score-care") ? state.scoreCare : $("#my-score-care").checked;
+    const counted = Boolean(saved.ball && state.scoreCare !== false);
+    if (counted) care(1);
+    games.push({ d: new Date().toLocaleDateString("sv-SE"), s: score, ...(counted && { c: 1 }) });
   }
   const next = { ...saved, games: games.slice(-60) };
   // 화면 전체를 다시 그리면 고치던 스탠스·에임스팟 입력이 사라지므로 점수 칸만 바꾼다
@@ -1974,7 +1985,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z207", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z208", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2395,7 +2406,7 @@ function renderCompare(ids) {
   const rows = !b ? "" : [
     ["HOOK (임의로 만든 점수)", num(a.hook, 1), num(b.hook, 1)], ["외피", a.cover, b.cover], ["커버스톡", a.coverstock, b.coverstock], ["출고 마감", a.finish, b.finish],
     ["코어", a.core, b.core], ["코어 형태", a.coreType, b.coreType], ["RG", num(a.rg, 3), num(b.rg, 3)], ["Diff", num(a.diff, 3), num(b.diff, 3)],
-    ["매스바이어스", num(a.mb, 3), num(b.mb, 3)], ["판매 상태", a.status, b.status],
+    ["매스바이어스", num(a.mb, 3), num(b.mb, 3)], ["등급", gradeText(a), gradeText(b)], ["판매 상태", a.status, b.status], ["가격", priceText(a), priceText(b)],
   ].filter(([, x, y]) => x || y).map(([k, x, y]) => `<tr${x !== y ? ' class="diff"' : ""}><th scope="row">${k}</th><td>${esc(x || "자료 없음")}</td><td>${esc(y || "자료 없음")}</td></tr>`).join("");
   let verdict = "";
   if (b && a.hasSpec && b.hasSpec) {
@@ -3016,7 +3027,7 @@ async function unpackRecords(code) {
   const known = new Set([...state.presets, ...mine].map((p) => p.k));
   const lines = (data.lines ?? []).map((x) => {
     const ball = state.byId.get(x.ball), board = (v) => numIn(v, 1, 39);
-    const games = (Array.isArray(x.games) ? x.games : []).filter((g) => typeof g?.s === "number").map((g) => ({ d: textIn(g.d), s: g.s })).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.d) && Number.isInteger(g.s) && g.s >= 0 && g.s <= 300).slice(-60);
+    const games = (Array.isArray(x.games) ? x.games : []).filter((g) => typeof g?.s === "number").map((g) => ({ d: textIn(g.d), s: g.s, ...(g.c === 1 && { c: 1 }) })).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.d) && Number.isInteger(g.s) && g.s >= 0 && g.s <= 300).slice(-60);
     const lane = { preset: textIn(x.lane?.preset), length: numIn(x.lane?.length, 20, 60), volume: numIn(x.lane?.volume, 0, 60) ?? "", ratio: numIn(x.lane?.ratio, 0, 100) ?? "", speed: numIn(x.lane?.speed, 15, 36), rpm: numIn(x.lane?.rpm, 100, 650), sale: x.lane?.sale !== false, ball: ball?.label ?? "" };
     // 저장할 때의 퍼스널 넘버·스텝·회전 방향도 아는 값만 받는다
     const t = x.throw ?? {}, thrown = { ...(numIn(t.gap, 2, 14) && { gap: numIn(t.gap, 2, 14) }), ...((t.walk === "angle" || t.walk === "straight") && { walk: t.walk }), ...(numIn(t.axis, 20, 70) && { axis: numIn(t.axis, 20, 70) }) };
