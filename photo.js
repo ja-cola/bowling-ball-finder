@@ -350,7 +350,10 @@ export function sheetEnds(rows, back, start) {
     if (best && best[0] <= 0.3) x.z = Math.round(best[1] * 10) / 10;
     else {
       // 속도가 흐리게 읽힌 줄에서, 지금 속도로는 맞는 끝 거리가 없는데 다른 속도 하나만 표의 거리와 맞으면 속도를 잘못 읽은 것이다
-      const fits = x.sure ? [] : SPEEDS.filter((s) => s !== x.s).map((s) => [s, nearest(at + (back ? -1 : 1) * loads * s * 0.1408)]).filter(([, hit]) => hit && hit[0] <= 0.15);
+      // 속도를 바꾸는 것은 '시작, 끝, 사이 거리' 세 숫자가 모두 읽히고 서로 맞는 끝 거리가 있을 때만 한다
+      const all = found.filter((c) => c[3]), sure3 = ends.filter((c) => all.some((gap) => gap[1] === c[2] + 1 && Math.abs(gap[0] - Math.abs(c[0] - at)) <= 0.3));
+      const near3 = (target) => sure3.map((c) => [Math.abs(c[0] - target), c[0]]).sort((a, b) => a[0] - b[0])[0];
+      const fits = x.sure ? [] : SPEEDS.filter((s) => s !== x.s).map((s) => [s, near3(at + (back ? -1 : 1) * loads * s * 0.1408)]).filter(([, hit]) => hit && hit[0] <= 0.15);
       if (loads > 0 && fits.length === 1) { x.s = fits[0][0]; x.z = Math.round(fits[0][1][1] * 10) / 10; x.guessed = true; }
     }
     at = x.z ?? Math.round(want * 10) / 10;
