@@ -171,8 +171,10 @@ function makeSound(store) {
       const at = ctx.currentTime + afterSec;
       if (gutter) { tone(at, 130, 60, 0.35, 0.2); return; }
       if (!n) return;
+      let played = false;
       const crash = () => {
-        if (!ctx || ctx.currentTime > at + 0.4) return;
+        if (!ctx || played) return;
+        played = true;
         if (pins) {
           const src = ctx.createBufferSource(), vol = ctx.createGain(), loud = 0.3 + 0.07 * n, long = 0.3 + 0.11 * n;
           const start = Math.max(ctx.currentTime, at - PIN_AT), skip = Math.max(0, PIN_AT - (at - start));
@@ -185,8 +187,8 @@ function makeSound(store) {
         const from = Math.max(ctx.currentTime, at);
         for (let i = 0; i < n; i += 1) burst(from + i * 0.03 + Math.random() * 0.02, 0.08 + 0.012 * n, 1700 + Math.random() * 1900, 0.1 + 0.025 * n, "bandpass");
       };
-      // 녹음을 받는 중이면 다 받은 뒤에 튼다(공이 핀에 닿기 전에 대개 끝난다)
-      if (pins || !loading) crash(); else loading.then(crash);
+      // 녹음을 받는 중이면 다 받은 뒤에 튼다. 공이 핀에 닿을 때까지 안 오면 그때 만든 소리를 낸다(소리가 빠지지 않게)
+      if (pins || !loading) crash(); else { loading.then(crash); setTimeout(crash, Math.max(0, afterSec * 1000 - 40)); }
     },
   };
 }
