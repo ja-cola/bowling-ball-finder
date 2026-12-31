@@ -1103,3 +1103,11 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .play-foot button:disabled { opacity: 0.35; }
 @media (max-height: 760px) { .play-nums .tune-step, .play-nums .tune-step button { min-height: 84px; } .play-nums .tune-step b { font-size: 46px; } #play .hits button { min-height: 50px; } #play[open] { gap: 8px; } }
 @media (orientation: landscape) and (max-height: 500px) { .play-nums { grid-template-columns: 1fr 1fr; } }
+/* 한 줄 설명: 누르면 나머지가 나온다 */
+.tip { margin: 6px 0; color: var(--ink-2); font-size: 15px; line-height: 1.5; }
+.tip > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; list-style: none; cursor: pointer; }
+.tip > summary::-webkit-details-marker { display: none; }
+.tip > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin-bottom: 3px; border: solid var(--ink-3); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.tip[open] > summary::after { transform: rotate(225deg); margin-bottom: -3px; }
+.tip > p { margin: 0 0 8px; }
+.care .tip, figcaption .tip { margin: 0; }
