@@ -318,14 +318,6 @@ export function sheetEnds(rows, back, start) {
   rows.forEach((x, i) => {
     const want = at + (back ? -1 : 1) * (x.n - (!back && i === 0 ? 1 : 0)) * x.s * 0.1408;
     const found = numbers(x);
-    // 통째로 빠져서 채운 줄은 적힌 숫자가 없다. 다음 줄에 적힌 시작 거리가 이 줄의 끝이고, 그 거리와 맞는 속도가 하나뿐이면 그 속도다
-    if (!x.t.length && rows[i + 1]) {
-      // 다음 줄의 시작 거리로 볼 수 있는 숫자만: 바로 뒤에 그 줄의 끝 거리가 있고, 둘의 차이가 그 줄의 로드 수와 어떤 속도로 설명돼야 한다
-      const nextRow = rows[i + 1], all = numbers(nextRow).filter(([, , , exact]) => exact);
-      const next = all.filter(([v, , to]) => all.some(([end, from]) => from === to + 1 && SPEEDS.some((s) => Math.abs((back ? v - end : end - v) - nextRow.n * s * 0.1408) <= 0.15)));
-      const fits = SPEEDS.map((s) => [s, next.map(([v]) => [Math.abs(v - (at + (back ? -1 : 1) * x.n * s * 0.1408)), v]).sort((a, b) => a[0] - b[0])[0]]).filter(([, hit]) => hit && hit[0] <= 0.15);
-      if (fits.length === 1) { x.s = fits[0][0]; x.z = Math.round(fits[0][1][1] * 10) / 10; at = x.z; return; }
-    }
     const starts = found.filter(([v]) => Math.abs(v - at) <= 0.3);
     // 끝 거리는 소수점까지 읽힌 값만 받는다. 피트를 정수로만 적는 표의 값은 계산보다 거칠다
     // 시작 거리도 소수점까지 읽힌 것이어야 한다. 정수 표의 '끝 2, 피트 2'를 2.2로 붙여 읽지 않게
@@ -409,7 +401,7 @@ export async function readPatternPhoto(file, onStep = () => {}) {
     return v >= 10 && v <= 55 ? Math.round(v) : null;
   };
   // 한 줄이 통째로 안 읽힐 때가 있다. 줄 번호가 딱 한 곳에서 하나 건너뛰고, 전진·후진 합계에서 모자란 오일량이
-  // 이웃한 두 줄 사이의 보드(좌우 같은 보드) 한 줄로만 설명되면 그 줄을 채우고 확인 표시를 한다
+  // 이웃한 두 줄 사이의 보드(좌우 같은 보드) 한 줄로만 설명되면 그 줄을 채우고 확인 표시를 한다. 속도는 앞 줄의 것을 쓴다
   const fillGap = (part, target) => {
     const short = Math.round(target * 1000) - part.reduce((s, x) => s + x.oil, 0);
     const gaps = part.map((x, i) => i).filter((i) => i + 1 < part.length && Number(part[i + 1].first) - Number(part[i].first) === 2);
@@ -417,7 +409,7 @@ export async function readPatternPhoto(file, onStep = () => {}) {
     const a = part[gaps[0]], b = part[gaps[0] + 1], fits = [];
     for (let board = Math.min(a.l, b.l); board <= Math.max(a.l, b.l); board++) for (let n = 1; n <= 4; n++) if (Math.abs(n * a.m * (41 - 2 * board) - short) < 30) fits.push({ board, n });
     if (fits.length !== 1) return part;
-    const row = { l: fits[0].board, r: fits[0].board, n: fits[0].n, m: a.m, s: a.s, oil: short, score: 0.3, guessed: true, first: String(Number(a.first) + 1), t: [], speedAt: a.speedAt, others: [] };
+    const row = { l: fits[0].board, r: fits[0].board, n: fits[0].n, m: a.m, s: a.s, oil: short, score: 0.3, guessed: true, sure: true, first: String(Number(a.first) + 1), t: [], speedAt: a.speedAt, others: [] };
     return [...part.slice(0, gaps[0] + 1), row, ...part.slice(gaps[0] + 1)];
   };
   const cut = turnOf(list);
