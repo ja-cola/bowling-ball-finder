@@ -1401,3 +1401,5 @@ html { -webkit-tap-highlight-color: transparent; }
 /* 폰의 머리 줄은 버튼 세 개로 맞춘다. 목록과 My Bag에는 검색 버튼이 없고, 그 밖의 화면에서는 도움말(?) 버튼을 뺀다(도움말은 목록과 My Bag에서 열 수 있다). 세 개면 자리가 남으니 간격과 크기를 넉넉하게 둔다 */
 @media (max-width: 520px) { body[data-view="detail"] .top-tools [data-top="help"] { display: none; } .top .top-tools { gap: 5px; } }
 @media (min-width: 360px) and (max-width: 520px) { .top .top-tools { gap: 8px; } .top .top-tools button { min-width: 44px; padding: 0 12px; } .top .top-tools [data-top="wish"] { gap: 6px; } .top .top-tools .theme-switch { width: 56px; padding: 0; } .top .theme-switch i { transform: translateX(22px); } [data-theme="light"] .top .theme-switch i { transform: none; } .top .theme-switch .sun { left: 8px; } .top .theme-switch .moon { right: 8px; } }
+/* 목록의 가격 옆 품절 표시: 지금 살 수 있는 값이 아니라 품절일 때 본 값이다 */
+.tile .price i { margin-left: 6px; font-style: normal; font-weight: 500; font-size: 14px; color: var(--ink-3); }

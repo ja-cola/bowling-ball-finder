@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z205";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z206";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z205";
+const APP_V = "20261231z206";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -532,7 +532,7 @@ function renderList() {
       ${thumb(b, "lg")}
       <strong>${esc(b.name)}</strong>
       <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${(state.tab !== "bag" || state.shared) && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
-      ${priceOf(b) === null ? "" : `<span class="price">${priceOf(b).toLocaleString("ko-KR")}원</span>`}
+      ${priceOf(b) === null ? "" : `<span class="price">${priceOf(b).toLocaleString("ko-KR")}원${state.shops.balls[b.id][3] === "품절" ? "<i>품절</i>" : ""}</span>`}
       <span class="spec">${[b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `Diff ${b.diff.toFixed(3)}` : "", b.hook !== null ? `HOOK ${b.hook.toFixed(1)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
       ${state.tab === "bag" && !state.shared && state.notes[b.id]?.layout ? `<span class="layout">레이아웃 ${esc(state.notes[b.id].layout)}</span>` : ""}
       ${state.tab === "bag" && !state.shared && careDue(b).length ? `<span class="due">${careDue(b).join(", ")} 할 때</span>` : ""}
@@ -676,7 +676,7 @@ function renderDetail() {
         <div class="actions">
           <button type="button" class="primary" id="bag-toggle" aria-pressed="${inBag}">${inBag ? "My Bag에서 빼기" : "My Bag에 담기"}</button>
           <button type="button" class="ghost" id="wish-toggle" aria-pressed="${state.wish.has(b.id)}">${state.wish.has(b.id) ? "찜 빼기" : "찜하기"}</button>
-          ${b.hasSpec ? `<a class="ghost" href="#vs=${b.id}">다른 공과 비교</a>` : ""}
+          ${b.hasSpec ? `<a class="ghost" href="#vs=${b.id}">다른 공과 비교</a><button type="button" class="ghost" data-pick-lane="${esc(b.label)}">이 공으로 라인 보기</button>` : ""}
           <span class="shop-slot" data-id="${b.id}">${shopLink(b)}</span>
           <a class="ghost" href="https://search.shopping.naver.com/search/all?query=${encodeURIComponent(`${b.ko || b.name} 볼링공`)}" target="_blank" rel="noopener">네이버 쇼핑에서 찾기</a>
           ${b.source ? `<a class="ghost" href="${esc(b.source)}" target="_blank" rel="noopener">원자료 보기</a>` : ""}
@@ -1973,7 +1973,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z205", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z206", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2144,6 +2144,8 @@ function saveMine(p) {
   savePatterns();
   state.patternMode = "";
   state.draft = null;
+  // 패턴 내용이 바뀌었으니, 옛 패턴에서 손으로 맞춘 보정(두껍게·얇게, 옮긴 자리)은 버린다
+  state.tune = null;
   $("#maker").close();
   applyPreset(k);
 }
@@ -3012,7 +3014,9 @@ async function unpackRecords(code) {
     const ball = state.byId.get(x.ball), board = (v) => numIn(v, 1, 39);
     const games = (Array.isArray(x.games) ? x.games : []).filter((g) => typeof g?.s === "number").map((g) => ({ d: textIn(g.d), s: g.s })).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.d) && Number.isInteger(g.s) && g.s >= 0 && g.s <= 300).slice(-60);
     const lane = { preset: textIn(x.lane?.preset), length: numIn(x.lane?.length, 20, 60), volume: numIn(x.lane?.volume, 0, 60) ?? "", ratio: numIn(x.lane?.ratio, 0, 100) ?? "", speed: numIn(x.lane?.speed, 15, 36), rpm: numIn(x.lane?.rpm, 100, 650), sale: x.lane?.sale !== false, ball: ball?.label ?? "" };
-    return { key: textIn(x.key), ball: ball?.id ?? "", ballName: ball?.name ?? "", ballLabel: ball?.label ?? "", pattern: textIn(x.pattern), lane, stand: board(x.stand), arrow: board(x.arrow), breakBoard: board(x.breakBoard), calc: { stand: board(x.calc?.stand), arrow: board(x.calc?.arrow) }, ...(games.length && { games }) };
+    // 저장할 때의 퍼스널 넘버·스텝·회전 방향도 아는 값만 받는다
+    const t = x.throw ?? {}, thrown = { ...(numIn(t.gap, 2, 14) && { gap: numIn(t.gap, 2, 14) }), ...((t.walk === "angle" || t.walk === "straight") && { walk: t.walk }), ...(numIn(t.axis, 20, 70) && { axis: numIn(t.axis, 20, 70) }) };
+    return { key: textIn(x.key), ball: ball?.id ?? "", ballName: ball?.name ?? "", ballLabel: ball?.label ?? "", pattern: textIn(x.pattern), lane, ...(Object.keys(thrown).length && { throw: thrown }), stand: board(x.stand), arrow: board(x.arrow), breakBoard: board(x.breakBoard), calc: { stand: board(x.calc?.stand), arrow: board(x.calc?.arrow) }, ...(games.length && { games }) };
   }).filter((x) => /^[LR]\|/.test(x.key) && x.stand && x.arrow && x.breakBoard && x.calc.stand && x.calc.arrow && x.lane.length && x.lane.speed && x.lane.rpm);
   const p = data.profile ?? {}, profile = {};
   for (const [key, lo, hi] of [["speed", 15, 36], ["rpm", 100, 650], ["gap", 2, 14], ["axis", 20, 70]]) if (numIn(p[key], lo, hi)) profile[key] = numIn(p[key], lo, hi);
