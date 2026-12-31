@@ -300,10 +300,9 @@ function startOf(row) {
 // 글자 인식이 소수점을 자주 놓쳐 "104"(10.4)나 "7 6"(7.6)처럼 읽히므로 그렇게도 읽어 본다
 export function sheetEnds(rows, back, start) {
   let at = start;
-  rows.forEach((x, i) => {
-    const want = at + (back ? -1 : 1) * (x.n - (!back && i === 0 ? 1 : 0)) * x.s * 0.1408;
+  // 한 줄에서 거리로 읽을 수 있는 숫자들: [값, 첫 칸, 끝 칸, 소수점이 있었는지]
+  const numbers = (x) => {
     const after = x.t.slice(x.speedAt + 1), found = [];
-    // [값, 첫 칸, 끝 칸, 소수점이 있었는지]
     after.forEach((token, k) => {
       const digits = token.replace(/[^\d.]/g, "");
       if (!digits || !Number.isFinite(Number(digits))) return;
@@ -314,10 +313,30 @@ export function sheetEnds(rows, back, start) {
       }
       if (/^\d{1,2}$/.test(token) && /^\d$/.test(after[k + 1] ?? "")) found.push([Number(`${token}.${after[k + 1]}`), k, k + 1, true]);
     });
+    return found;
+  };
+  rows.forEach((x, i) => {
+    const want = at + (back ? -1 : 1) * (x.n - (!back && i === 0 ? 1 : 0)) * x.s * 0.1408;
+    const found = numbers(x);
+    // 통째로 빠져서 채운 줄은 적힌 숫자가 없다. 다음 줄에 적힌 시작 거리가 이 줄의 끝이고, 그 거리와 맞는 속도가 하나뿐이면 그 속도다
+    if (!x.t.length && rows[i + 1]) {
+      const next = numbers(rows[i + 1]).filter(([, , , exact]) => exact);
+      const fits = SPEEDS.map((s) => [s, next.map(([v]) => [Math.abs(v - (at + (back ? -1 : 1) * x.n * s * 0.1408)), v]).sort((a, b) => a[0] - b[0])[0]]).filter(([, hit]) => hit && hit[0] <= 0.15);
+      if (fits.length === 1) { x.s = fits[0][0]; x.z = Math.round(fits[0][1][1] * 10) / 10; at = x.z; return; }
+    }
     const starts = found.filter(([v]) => Math.abs(v - at) <= 0.3);
     // 끝 거리는 소수점까지 읽힌 값만 받는다. 피트를 정수로만 적는 표의 값은 계산보다 거칠다
-    const best = found.filter(([v, from, , exact]) => exact && v >= 0 && v <= 60 && starts.some((s) => s[2] + 1 === from)).map((c) => [Math.abs(c[0] - want), c[0]]).sort((a, b) => a[0] - b[0])[0];
+    // 시작 거리도 소수점까지 읽힌 것이어야 한다. 정수 표의 '끝 2, 피트 2'를 2.2로 붙여 읽지 않게
+    const ends = found.filter(([v, from, , exact]) => exact && v >= 0 && v <= 60 && starts.some((s) => s[3] && s[2] + 1 === from));
+    const nearest = (target) => ends.map((c) => [Math.abs(c[0] - target), c[0]]).sort((a, b) => a[0] - b[0])[0];
+    const best = nearest(want);
     if (best && best[0] <= 0.3) x.z = Math.round(best[1] * 10) / 10;
+    else {
+      // 지금 속도로는 맞는 끝 거리가 없는데 다른 속도 하나만 표의 거리와 맞으면, 속도를 잘못 읽은 것이다
+      const loads = x.n - (!back && i === 0 ? 1 : 0);
+      const fits = SPEEDS.filter((s) => s !== x.s).map((s) => [s, nearest(at + (back ? -1 : 1) * loads * s * 0.1408)]).filter(([, hit]) => hit && hit[0] <= 0.15);
+      if (loads > 0 && fits.length === 1) { x.s = fits[0][0]; x.z = Math.round(fits[0][1][1] * 10) / 10; x.guessed = true; }
+    }
     at = x.z ?? Math.round(want * 10) / 10;
   });
   return rows;
@@ -387,6 +406,20 @@ export async function readPatternPhoto(file, onStep = () => {}) {
     if (v > 55) v /= 10;
     return v >= 10 && v <= 55 ? Math.round(v) : null;
   };
+  // 한 줄이 통째로 안 읽힐 때가 있다. 줄 번호가 딱 한 곳에서 하나 건너뛰고, 전진·후진 합계에서 모자란 오일량이
+  // 이웃한 두 줄 사이의 보드(좌우 같은 보드) 한 줄로만 설명되면 그 줄을 채우고 확인 표시를 한다
+  const fillGap = (part, target) => {
+    const short = Math.round(target * 1000) - part.reduce((s, x) => s + x.oil, 0);
+    const gaps = part.map((x, i) => i).filter((i) => i + 1 < part.length && Number(part[i + 1].first) - Number(part[i].first) === 2);
+    if (short < 100 || gaps.length !== 1) return part;
+    const a = part[gaps[0]], b = part[gaps[0] + 1], fits = [];
+    for (let board = Math.min(a.l, b.l); board <= Math.max(a.l, b.l); board++) for (let n = 1; n <= 4; n++) if (Math.abs(n * a.m * (41 - 2 * board) - short) < 30) fits.push({ board, n });
+    if (fits.length !== 1) return part;
+    const row = { l: fits[0].board, r: fits[0].board, n: fits[0].n, m: a.m, s: a.s, oil: short, score: 0.3, guessed: true, first: String(Number(a.first) + 1), t: [], speedAt: a.speedAt, others: [] };
+    return [...part.slice(0, gaps[0] + 1), row, ...part.slice(gaps[0] + 1)];
+  };
+  const cut = turnOf(list);
+  if (parts && cut > 0) list = [...fillGap(list.slice(0, cut), header.forward), ...fillGap(list.slice(cut), header.reverse)];
   const turn = turnOf(list);
   settleSpeeds(turn < 0 ? list : list.slice(0, turn), false);
   if (turn > 0) settleSpeeds(list.slice(turn), true);

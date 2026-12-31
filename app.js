@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z147";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z148";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1808,7 +1808,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z147");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z148");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1850,7 +1850,7 @@ function editMine(k) {
   if (!p || !editable(p)) return;
   const rows = (list) => list.map(([l, r, n, m, s]) => ({ l, r, n, m, s }));
   const d = { name: p.name, way: "rows", open: "", length: p.length, drop: p.r[0]?.[5] ?? p.length - 5, volume: "", ratio: "", f: rows(p.f), r: rows(p.r), editing: k };
-  for (const dir of ["f", "r"]) p[dir].forEach((saved, i) => { const now = draftPattern(d)[dir][i]; if (now && Math.abs(now[6] - saved[6]) > 0.05) d[dir][i].z = saved[6]; });
+  for (const dir of ["f", "r"]) p[dir].forEach((saved, i) => { const now = draftPattern(d)[dir][i]; if (now && now[6] !== saved[6]) d[dir][i].z = saved[6]; });
   state.draft = d;
   state.patternMode = "";
   openMaker();
