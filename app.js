@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z219";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z220";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z219";
+const APP_V = "20261231z220";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1168,7 +1168,8 @@ function mergeLines(list) {
   for (const x of list) {
     const twin = out.findIndex((y) => y.key === x.key && y.ball === x.ball && (y.tag ?? "") === (x.tag ?? ""));
     if (twin < 0) { out.push(x); continue; }
-    const games = [...(out[twin].games ?? []), ...(x.games ?? [])].sort((a, b) => a.d.localeCompare(b.d)).slice(-60);
+    const games = [...(out[twin].games ?? []), ...(x.games ?? [])]// 같은 날이면 적은 시각 순(시각이 없는 옛 점수가 먼저). 마지막 점수 지우기가 가장 나중 것을 지우게
+      .sort((a, b) => a.d.localeCompare(b.d) || (a.c ?? 0) - (b.c ?? 0)).slice(-60);
     out[twin] = { ...out[twin], ...(games.length && { games }) };
   }
   return out;
@@ -2058,7 +2059,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z219", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z220", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
