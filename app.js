@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z134";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z135";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1475,7 +1475,7 @@ function stanceMark(stand) {
 const laneBoards = () => Array.from({ length: 38 }, (_, i) => i + 1).map((n) => `<line class="lane-board${n % 5 === 0 ? " five" : ""}" x1="${156 - n * W}" x2="${156 - n * W}" y1="${top - DECK}" y2="${top + LANE_LEN}"/>`).join("") + [5, 10, 15, 20, 25, 30, 35].map((n) => `<text class="board-no" x="${xOf(n)}" y="${top + LANE_LEN + 14}" text-anchor="middle">${n}</text>`).join("") + boardRule();
 const laneArrows = () => [5, 10, 15, 20, 25, 30, 35].map((board) => `<path class="lane-arrow" d="M${xOf(board) - 2.5} ${yOf(15 - Math.abs(20 - board) * 0.12) + 4} l2.5 -7 l2.5 7z"/>`).join("");
 const lanePins = (standing) => [3, 2, 1, 0].flatMap((row) => Array.from({ length: row + 1 }, (_, i) => (standing && !standing.has(PIN_START[row] + i) ? "" : `<g class="lane-pin-set"><path class="lane-pin" transform="translate(${PIN_X(row, i)} ${top - row * 15})" d="M0-17c2.2 0 3 1.7 2.8 3.4C2.6-11.500 2-10.600 2.300-9.200 2.800-7.200 4.400-6.200 4.400-3.600 4.400-1.800 3.200 0 2.600 0H-2.600C-3.200 0-4.400-1.800-4.400-3.600-4.400-6.200-2.800-7.200-2.300-9.200-2-10.600-2.600-11.500-2.800-13.600-3-15.300-2.200-17 0-17z"/><path class="lane-pin-band" transform="translate(${PIN_X(row, i)} ${top - row * 15})" d="M-2.300-10.600H2.300M-2.300-9.200H2.300"/></g>`))).join("");
-const ROLL_PARTS = `<g class="roll-ball" hidden><circle class="roll-skin" r="${BALL_R}"/><circle class="roll-mark"/><circle class="roll-hole"/><circle class="roll-hole"/><circle class="roll-hole"/></g><text class="roll-count" text-anchor="middle"></text>`;
+const ROLL_PARTS = `<path class="roll-trail" stroke-width="${(BALL_R * 1.5).toFixed(1)}"/><g class="roll-ball" hidden><circle class="roll-skin" r="${BALL_R}"/><path class="roll-streak"/><circle class="roll-mark"/><circle class="roll-hole"/><circle class="roll-hole"/><circle class="roll-hole"/></g><text class="roll-count" text-anchor="middle"></text>`;
 
 const pathOf = (points) => `M${points.map(([ft, board]) => `${xOf(board).toFixed(1)} ${yOf(ft).toFixed(1)}`).join(" L")}`;
 
@@ -1780,7 +1780,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z134");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z135");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2308,6 +2308,9 @@ function rollBall(svg) {
     return { x: a.x + ((b.x - a.x) * (a.y - y)) / (a.y - b.y || 1), y };
   };
   const dots = [...ball.querySelectorAll(".roll-hole, .roll-mark")];
+  // 눈에 보이는 차이: 공 뒤의 꼬리는 구속만큼, 빨간 점의 자국은 회전수만큼 길어진다(둘 다 같은 시간 동안 지나간 만큼)
+  const trail = svg.querySelector(".roll-trail"), streak = ball.querySelector(".roll-streak"), tail = [];
+  const TAIL_MS = 170, SMEAR_S = 0.05;
   let points = [[0, -0.35, -0.94], [-0.2, 0.35, 0.91], [0.2, 0.35, 0.91], [0, -0.1, 0.99]];
   const from = performance.now();
   let last = 0, hit = false;
@@ -2323,6 +2326,11 @@ function rollBall(svg) {
     last = t;
     ball.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${size.toFixed(3)})`);
     ball.setAttribute("opacity", fade.toFixed(2));
+    tail.push([x, y, now]);
+    while (tail.length > 2 && now - tail[0][2] > TAIL_MS) tail.shift();
+    trail.setAttribute("d", t < 1 && size === 1 ? `M${tail.map(([tx, ty]) => `${tx.toFixed(1)} ${ty.toFixed(1)}`).join(" L")}` : "");
+    const smear = turns * 2 * Math.PI * (SMEAR_S / seconds), marks = Array.from({ length: 9 }, (_, k) => spinPoint(points[0], -Math.cos(tilt), -Math.sin(tilt) * side, (-smear * k) / 8)).filter((p) => p[2] > 0.05);
+    streak.setAttribute("d", marks.length > 1 ? `M${marks.map(([px, py]) => `${(px * BALL_R * 0.92).toFixed(2)} ${(-py * BALL_R * 0.92).toFixed(2)}`).join(" L")}` : "");
     dots.forEach((dot, i) => {
       const [px, py, pz] = points[i];
       dot.setAttribute("cx", (px * BALL_R * 0.92).toFixed(2));
@@ -2335,6 +2343,7 @@ function rollBall(svg) {
     if (t >= 0.985 && !hit) { hit = true; knock(out || miss > 90 ? [] : miss > 3 ? pins.filter((p) => { const b = p.getBBox(); return Math.abs(b.x + b.width / 2 - x) < 32; }) : pins, x); }
     if (t < 1.3 && fade > 0) return requestAnimationFrame(frame);
     ball.setAttribute("hidden", "");
+    trail.setAttribute("d", "");
     count.setAttribute("x", 78);
     count.textContent = out ? "거터로 빠졌어요" : `${turns.toFixed(1)}바퀴, ${seconds.toFixed(1)}초`;
     setTimeout(() => {

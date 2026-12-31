@@ -1289,3 +1289,6 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 /* 화이트 모드의 거터: 검은 띠가 아니라 밝은 홈으로 */
 [data-theme="light"] .lane-gutter { fill: #dcdce1; }
 [data-theme="light"] .lane-groove { fill: #b4b4bc; }
+/* 굴러가는 공: 구속만큼 긴 꼬리, 회전수만큼 긴 회전 자국 */
+.roll-trail { fill: none; stroke: #101014; stroke-opacity: 0.3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.roll-streak { fill: none; stroke: #d70015; stroke-opacity: 0.75; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
