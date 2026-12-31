@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z195";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z196";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z195";
+const APP_V = "20261231z196";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1960,7 +1960,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z195", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z196", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3209,7 +3209,7 @@ function showLogo(btn) {
   btn.dataset.logo = "1";
   // 그림이 준비된 다음에 이름과 바꾼다. 가장 최근에 고른 그림만 보여 주고, 그 그림을 못 받으면 이름으로 되돌린다
   const turn = btn.logoTurn = (btn.logoTurn ?? 0) + 1;
-  return img.decode().then(() => { if (btn.dataset.logo && btn.logoTurn === turn) btn.classList.add("flash"); }, () => { if (btn.logoTurn === turn) hideLogo(btn); });
+  return btn.logoReady = img.decode().then(() => { if (btn.dataset.logo && btn.logoTurn === turn) btn.classList.add("flash"); }, () => { if (btn.logoTurn === turn) hideLogo(btn); });
 }
 function hideLogo(btn) {
   delete btn.dataset.logo;
@@ -3230,7 +3230,10 @@ async function popLogo(btn) {
   if (!btn.dataset.brand) return;
   const turn = btn.popping = {};
   clearTimeout(btn.backTimer);
-  await showLogo(btn);
+  showLogo(btn);
+  // 기다리는 사이 화면 색이 바뀌어 그림을 다시 받게 되면, 가장 나중 그림이 준비될 때까지 기다린다
+  let ready;
+  do { ready = btn.logoReady; await ready; } while (btn.logoReady !== ready);
   // 그림을 기다리는 사이 다시 눌렀으면 나중 것만 움직인다
   if (btn.popping !== turn) return;
   const img = btn.querySelector(".brand-flash"), from = new DOMMatrix(getComputedStyle(img).transform).a - 1;
