@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z210";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z211";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z210";
+const APP_V = "20261231z211";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -459,6 +459,17 @@ function myProfile() {
     <div class="my-head"><h2 class="my-title" id="my-balls">내 볼링공</h2>${bagBalls().length > 1 ? `<a class="head-link" href="#vs=${[...bagBalls()].sort((a, b) => b.hook - a.hook).slice(0, 2).map((b) => b.id).join(",")}">내 공끼리 비교</a>` : ""}</div>`;
 }
 
+// 적어 둔 점수를 패턴별로 모아, 어느 공이 잘 맞았는지 평균 순으로 보여 준다. 게임이 적으면 그대로 밝힌다
+function scoreTable() {
+  const played = state.lines.map((x, i) => ({ x, i, n: x.games?.length ?? 0 })).filter((r) => r.n);
+  if (!played.length) return "";
+  const avg = (g) => g.reduce((s, v) => s + v.s, 0) / g.length;
+  const groups = new Map();
+  for (const r of played) groups.set(r.x.pattern, [...(groups.get(r.x.pattern) ?? []), r]);
+  const body = [...groups].map(([pattern, rows]) => `<h3>${esc(pattern)}</h3><ul class="my-lines">${rows.sort((a, b) => avg(b.x.games) - avg(a.x.games)).map(({ x, i, n }) => `<li><button type="button" data-open-line="${i}"><strong>${esc(x.ballName || "공 안 고름")}</strong><span>평균 ${Math.round(avg(x.games))}, 최고 ${Math.max(...x.games.map((g) => g.s))}, ${n}게임${n < 3 ? " (게임이 적어요)" : ""}</span></button></li>`).join("")}</ul>`).join("");
+  return myPart("my-scores-sec", "패턴별 성적", body);
+}
+
 function myPage() {
   const lines = state.lines.map((x, i) => `<li><button type="button" data-open-line="${i}"><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "공 안 고름", `스탠스 ${x.stand}`, `에임스팟 ${x.arrow}`, scoreSum(x.games)].filter(Boolean).join(", "))}</span></button></li>`).join("");
   const patterns = state.patterns.mine.map((p) => `<li><button type="button" data-open-pattern="${esc(p.k)}"><strong>${esc(p.name)}</strong><span>${esc([`${p.length}피트`, p.volume && `${p.volume}mL`, p.ratio && `${p.ratio}:1`].filter(Boolean).join(", "))}</span></button></li>`).join("");
@@ -467,6 +478,7 @@ function myPage() {
   const wishSpec = wish.filter((b) => b.hasSpec);
   return (wish.length ? myPart("wish-sec", "찜한 공", (wishSpec.length > 1 ? `<a class="head-link wish-vs" href="#vs=${wishSpec.slice(0, 2).map((b) => b.id).join(",")}">찜한 공끼리 비교</a>` : "") + grid(wish, null)) : "")
     + (lines ? myPart("my-lines-sec", "내 라인", `<ul class="my-lines">${lines}</ul>`) : "")
+    + scoreTable()
     + (patterns ? myPart("my-patterns-sec", "내 패턴", `<ul class="my-lines">${patterns}</ul>`) : "")
     + (empty.length ? `<p class="note my-empty">${empty.join(", ")}은 저장하면 여기에 모여요.</p>` : "")
     + (seen.length ? myPart("my-seen", "최근 본 공", grid(seen, null)) : "")
@@ -1994,7 +2006,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z210", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z211", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2971,7 +2983,7 @@ $("#bagbar").addEventListener("input", (e) => {
 const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 
 // 공마다 적는 지공 메모. 지공은 라인 계산에 쓰지 않는다(USBC 시험에서 핀-PAP 3 3/8인치와 5인치가 거의 같게 굴렀다)
-const NOTE_FIELDS = [["pap", "PAP", "예: 옆 5 1/4, 위 3/8", 40], ["layout", "레이아웃", "예: 5 x 4 x 2", 40], ["memo", "메모", "지공한 날, 표면 손질처럼 남길 것", 200]];
+const NOTE_FIELDS = [["pap", "PAP", "예: 옆 5 1/4, 위 3/8", 40], ["layout", "레이아웃", "예: 5 x 4 x 2", 40], ["surface", "지금 표면", "예: 2000방, 폴리시 한 번", 40], ["memo", "메모", "지공한 날처럼 남길 것", 200]];
 
 // 표면 손질은 스톰 60~80게임, 모티브 50게임쯤, 기름 빼기는 30~50게임마다가 권장이라 가장 이른 때에 알린다
 const CARE = [["sand", "표면 손질", "손질했어요"], ["oil", "기름 빼기", "기름 뺐어요"]];
@@ -2983,7 +2995,7 @@ function careCard(b) {
   if (!rows.length) return "";
   return `<div class="care" id="care"><div class="care-top"><h2>공 관리</h2><span>모두 <b>${note.games ?? 0}</b>게임</span></div>
     <div class="care-add"><button type="button" data-games="-1" aria-label="1게임 빼기">−1</button><button type="button" data-games="1">+1게임</button><button type="button" data-games="3">+3게임</button></div>
-    ${rows.map(([key, name, done]) => { const n = note[key] ?? 0, every = careEvery(b, key), due = n >= every; return `<div class="care-row${due ? " due" : ""}"><p>${name}<b>${due ? "할 때예요" : `${every - n}게임 남음`}</b></p><progress max="${every}" value="${Math.min(n, every)}"></progress><button type="button" data-care="${key}">${done}</button></div>`; }).join("")}
+    ${rows.map(([key, name, done]) => { const n = note[key] ?? 0, every = careEvery(b, key), due = n >= every; const at = note[`${key}At`] ? new Date(note[`${key}At`]) : null; return `<div class="care-row${due ? " due" : ""}"><p>${name}<b>${due ? "할 때예요" : `${every - n}게임 남음`}</b>${at ? `<small>마지막 ${at.getMonth() + 1}월 ${at.getDate()}일</small>` : ""}</p><progress max="${every}" value="${Math.min(n, every)}"></progress><button type="button" data-care="${key}">${done}</button></div>`; }).join("")}
     ${tip("care", "친 게임 수를 넣으면 때를 알려 드려요.", `${b.brand === "Motiv" ? '<a href="https://www.motivbowling.com/resources/ball-maintenance.html" target="_blank" rel="noopener">모티브</a>는 50게임쯤' : '<a href="https://www.stormbowling.com/storm-bowling-ball-care-and-maintenance-guide" target="_blank" rel="noopener">스톰</a>은 60~80게임'}마다 표면을 손질하라고 해요. 기름은 보통 30~50게임마다 빼고, 칠 때마다 닦아 주는 게 먼저예요.`)}</div>`;
 }
 

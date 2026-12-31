@@ -1404,3 +1404,6 @@ html { -webkit-tap-highlight-color: transparent; }
 /* 목록의 가격 옆 품절 표시: 지금 살 수 있는 값이 아니라 품절일 때 본 값이다 */
 .tile .price i { margin-left: 6px; font-style: normal; font-weight: 500; font-size: 14px; color: var(--ink-3); }
 .wish-vs { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 6px; }
+.care-row p { flex-wrap: wrap; }
+.care-row p small { flex: 0 0 100%; order: 3; margin-top: 2px; font-size: 14px; font-weight: 500; color: var(--ink-3); }
+#my-scores-sec h3 { margin: 14px 0 6px; font-size: 17px; }
