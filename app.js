@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z215";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z216";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z215";
+const APP_V = "20261231z216";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -86,7 +86,7 @@ const state = {
   feed: "",
   seen: stored(SEEN_KEY, []),
   profile: stored(PROFILE_KEY, {}),
-  lines: stored(LINES_KEY, []),
+  lines: stored(LINES_KEY, []).map(fixKey),
   notes: stored(NOTE_KEY, {}),
   pick: { step: "same", base: "", use: "main", oil: "mid", move: "any", brand: "", ...stored(PICK_KEY, {}) },
   lane: { ...LANE_DEFAULT, ...stored(PROFILE_KEY, {}), ...stored(LANE_KEY, {}) },
@@ -249,6 +249,10 @@ function prepare(all, cores) {
   state.bag = new Set([...state.bag].filter((id) => state.byId.has(id)));
 }
 
+// 내 공 무게(13~16, 기본 15)와 그 무게의 스펙. 그 무게 자료가 없는 공은 15파운드 값을 쓰고 lb로 알린다
+const myWeight = () => ([13, 14, 16].includes(Number(state.profile.weight)) ? Number(state.profile.weight) : 15);
+const specAt = (b) => { const w = myWeight(), r = w === 15 ? null : state.weights?.[b.id]?.[w]; return r ? { rg: r[0], diff: r[1], mb: r[2] ?? null, lb: w } : { rg: b.rg, diff: b.diff, mb: b.mb, lb: 15 }; };
+const weightNote = (specs) => (myWeight() === 15 ? "15파운드 기준이에요." : `${myWeight()}파운드 기준이에요.${specs.some((s) => s && s.lb !== myWeight()) ? " 그 무게 자료가 없는 공은 15파운드 값이에요." : ""}`);
 // 등급과 그 근거. 근거가 없으면 빈 글
 const gradeText = (b) => (b.tier ? `${b.tier}${b.series ? " (같은 시리즈 기준)" : b.gradeRaw ? ` (${b.gradeFrom ?? "판매처 bowling.com"} 분류 ${b.gradeRaw})` : ""}` : "");
 // 가격과 본 곳. 품절일 때 본 값이면 그렇게 적는다
@@ -452,7 +456,7 @@ function myProfile() {
   const open = !hasProfile() || state.open.me;
   return `<details class="my-card" data-keep="me"${open ? " open" : ""}><summary><h2>내 투구</h2><span id="me-sum">${esc(profileLine())}</span></summary>
       <div class="profile"><label>구속 (km/h)<input id="me-speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>회전수 (RPM)<input id="me-rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 350"></label></div>
-      ${seg("hand", isLeft() ? "left" : "right", [["right", "오른손"], ["left", "왼손"]], "던지는 손")}<span class="set-title">공 회전 방향</span>${seg("axis", rollAxis(), ROLLS, "공 회전 방향")}<span class="set-title">스텝</span>${seg("walk", walkDrift() ? "angle" : "straight", WALKS, "걸어 들어가는 방향")}${gapField()}
+      ${seg("hand", isLeft() ? "left" : "right", [["right", "오른손"], ["left", "왼손"]], "던지는 손")}<span class="set-title">공 회전 방향</span>${seg("axis", rollAxis(), ROLLS, "공 회전 방향")}<span class="set-title">스텝</span>${seg("walk", walkDrift() ? "angle" : "straight", WALKS, "걸어 들어가는 방향")}${gapField()}<span class="set-title">내 공 무게 (파운드)</span>${seg("weight", String(myWeight()), [["13", "13"], ["14", "14"], ["15", "15"], ["16", "16"]], "내 공 무게")}<p class="note">공 화면의 스펙과 비교표가 이 무게 값으로 나와요. 추천과 라인 계산은 15파운드 기준 그대로예요.</p>
       <p class="note" id="me-note">${profileNote()}</p><div id="me-balance">${balanceNote(state.profile.speed, state.profile.rpm)}</div>${rpmMeter()}</details>
     <details class="my-card theme-card" data-keep="theme"${state.open.theme ? " open" : ""}><summary><h2>화면 색</h2><span id="theme-sum">${THEME_NAMES[themeMode()]}</span></summary><div class="hand theme-pick" role="group" aria-label="화면 색">${Object.entries(THEME_NAMES).map(([k, t]) => `<button type="button" data-theme-set="${k}" aria-pressed="${themeMode() === k}">${t}</button>`).join("")}</div><p class="note">기기 설정은 폰이나 컴퓨터의 밝은·어두운 설정을 따라가요.</p></details>
     <div class="my-counts">${counts.map(([to, name, n]) => `<button type="button" ${n || to === "#my-balls" ? "data-go" : "data-make"}="${to}"><b>${n}</b>${name}</button>`).join("")}</div>
@@ -1149,7 +1153,12 @@ function rollNumber(field, old) {
   gone.animate([{ transform: "none", opacity: 1 }, { transform: `translateY(${dir * -80}%)`, opacity: 0 }], timing).onfinish = () => { el.textContent = now; };
 }
 const handSide = () => (isLeft() ? "왼쪽" : "오른쪽");
-const lineKey = () => `${isLeft() ? "L" : "R"}|${state.lane.preset === "custom" ? `custom ${state.lane.length}` : state.lane.preset}`;
+// 직접 넣은 값은 길이, 오일량, 비율이 모두 같아야 같은 패턴이다
+const lineKey = () => `${isLeft() ? "L" : "R"}|${state.lane.preset === "custom" ? `custom ${state.lane.length}|${state.lane.volume ?? ""}|${state.lane.ratio ?? ""}` : state.lane.preset}`;
+// 전에는 길이만으로 구분했다. 그때 저장한 라인은 함께 저장된 오일량과 비율을 붙여 새 방식으로 옮긴다
+function fixKey(x) {
+  return /^[LR]\|custom [\d.]+$/.test(x?.key ?? "") && x.lane ? { ...x, key: `${x.key}|${x.lane.volume ?? ""}|${x.lane.ratio ?? ""}` } : x;
+}
 
 // 저장한 라인이 있으면 그대로 쓰고, 없으면 계산한 라인을 지금까지 저장한 라인과의 평균 차이만큼 옮긴다
 // 그 자리에서 던졌을 때 공이 goal 보드로 들어가려면 레인이 계산보다 얼마나 더 잡아야 하는지. 못 맞추면 null
@@ -1212,7 +1221,7 @@ function onScore(act) {
   const games = [...(saved.games ?? [])];
   // 공 관리(닦기·샌딩·오일 빼기)까지의 게임 수를 같이 움직인다
   // since: 지우는 점수를 적은 시각. 그 뒤에 손질했으면 손질 뒤 게임 수는 그대로 둔다
-  const care = (by, since = 0) => { const note = { ...state.notes[saved.ball] }; for (const key of ["games", "sand", "oil"]) if (!(since && note[`${key}At`] > since)) note[key] = Math.max(0, (note[key] ?? 0) + by); state.notes[saved.ball] = note; localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes)); };
+  const care = (by, since = 0) => { const note = { ...state.notes[saved.ball] }; for (const key of ["games", "sand", "oil"]) if (!(since && note[`${key}At`] > since)) { note[key] = Math.max(0, (note[key] ?? 0) + by); if (`${key}Was` in note) note[`${key}Was`] = Math.max(0, note[`${key}Was`] + by); } state.notes[saved.ball] = note; localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes)); };
   if (act === "score-undo") { const gone = games.pop(); if (gone?.c) care(-1, gone.c); }
   else {
     const raw = $("#my-score").value.trim(), score = Number(raw);
@@ -2025,7 +2034,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z215", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z216", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2447,11 +2456,12 @@ function renderCompare(ids) {
   state.comparing = a.id;
   const head = (x) => `<th scope="col"><a href="#b=${x.id}">${thumb(x, "lg")}<strong>${esc(x.name)}</strong><span>${esc([x.brand, x.year].filter(Boolean).join(", "))}</span></a></th>`;
   const num = (v, digits) => (v === null || v === undefined ? "" : v.toFixed(digits));
+  const sa = specAt(a), sb = b ? specAt(b) : null;
   const rows = !b ? "" : [
     ["HOOK (임의로 만든 점수)", num(a.hook, 1), num(b.hook, 1)], ["외피", a.cover, b.cover], ["커버스톡", a.coverstock, b.coverstock], ["출고 마감", a.finish, b.finish],
-    ["코어", a.core, b.core], ["코어 형태", a.coreType, b.coreType], ["RG", num(a.rg, 3), num(b.rg, 3)], ["Diff", num(a.diff, 3), num(b.diff, 3)],
-    ["매스바이어스", num(a.mb, 3), num(b.mb, 3)], ["등급", gradeText(a), gradeText(b)], ["판매 상태", a.status, b.status], ["가격", priceText(a), priceText(b)],
-  ].filter(([, x, y]) => x || y).map(([k, x, y]) => `<tr${x !== y ? ' class="diff"' : ""}><th scope="row">${k}</th><td>${esc(x || "자료 없음")}</td><td>${esc(y || "자료 없음")}</td></tr>`).join("");
+    ["코어", a.core, b.core], ["코어 형태", a.coreType, b.coreType], ["RG", num(sa.rg, 3), num(sb.rg, 3)], ["Diff", num(sa.diff, 3), num(sb.diff, 3)],
+    ["매스바이어스", num(sa.mb, 3), num(sb.mb, 3)], ["등급", gradeText(a), gradeText(b)], ["판매 상태", a.status, b.status], ["가격", priceText(a), priceText(b)],
+  ].filter(([, x, y]) => x || y).map(([k, x, y]) => `<tr data-k="${k}"${x !== y ? ' class="diff"' : ""}><th scope="row">${k}</th><td>${esc(x || "자료 없음")}</td><td>${esc(y || "자료 없음")}</td></tr>`).join("");
   let verdict = "";
   if (b && a.hasSpec && b.hasSpec) {
     const gap = b.hook - a.hook;
@@ -2467,20 +2477,21 @@ function renderCompare(ids) {
     <div class="vs-pick"><label for="vs-pick">비교할 공</label><input id="vs-pick" type="search" value="${b ? esc(b.label) : ""}" placeholder="제품명으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false">
       <div class="suggest" id="vs-suggest">${b ? "" : suggestions("", "vs", a.id)}</div>
       <small>${!b && (bagBalls().length || state.wish.size) ? "My Bag과 찜한 공을 먼저 보여 드려요. " : ""}후보를 누르면 바로 비교해요.</small></div>
-    ${b ? `${verdict}<div class="vs-wrap"><table class="vs"><thead><tr><td></td>${head(a)}${head(b)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">다른 칸은 밝게 표시했어요. 15파운드 기준이에요.</p>${a.hasSpec && b.hasSpec ? compareLane(a, b) : ""}` : ""}`;
+    ${b ? `${verdict}<div class="vs-wrap"><table class="vs"><thead><tr><td></td>${head(a)}${head(b)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note" id="vs-note">다른 칸은 밝게 표시했어요. ${weightNote([sa, sb])}</p>${a.hasSpec && b.hasSpec ? compareLane(a, b) : ""}` : ""}`;
 }
 
 // 큰 숫자는 15파운드 값이다. 다른 무게 자료가 있으면 숫자에 마우스를 올리거나 누를 때 표가 커지며 나온다
 function specBlock(b) {
   if (!b.hasSpec) return "";
   const cell = (v) => (v === null || v === undefined ? "" : v.toFixed(3));
-  const dl = `<dl class="specs">${[["RG", cell(b.rg)], ["Diff", cell(b.diff)], ["매스바이어스", cell(b.mb)]].filter(([, v]) => v).map(([k, v]) => `<div><dd>${v}</dd><dt>${k}</dt></div>`).join("")}</dl>`;
+  const s = specAt(b);
+  const dl = `<dl class="specs">${[["RG", cell(s.rg)], ["Diff", cell(s.diff)], ["매스바이어스", cell(s.mb)]].filter(([, v]) => v).map(([k, v]) => `<div><dd>${v}</dd><dt>${k}</dt></div>`).join("")}</dl>`;
   const more = state.weights[b.id];
-  if (!more) return `<div class="spec-box">${dl}</div>`;
+  if (!more) return `<div class="spec-box">${dl}${myWeight() === 15 ? "" : `<span class="spec-more">15파운드 값 <i>${myWeight()}파운드 자료 없음</i></span>`}</div>`;
   const rows = [["16", more[16]], ["15", [b.rg, b.diff, b.mb]], ["14", more[14]], ["13", more[13]]].filter(([, r]) => r);
   const mb = rows.some(([, r]) => r[2] !== null && r[2] !== undefined);
-  return `<div class="spec-box by-weight" role="button" tabindex="0" aria-expanded="false" aria-label="무게별 스펙 보기">${dl}<span class="spec-more">15파운드 <i>다른 무게</i></span>
-    <table class="weights"><thead><tr><th scope="col">무게</th><th scope="col">RG</th><th scope="col">Diff</th>${mb ? '<th scope="col"><span class="wide">매스바이어스</span><abbr class="narrow" title="매스바이어스">MB</abbr></th>' : ""}</tr></thead><tbody>${rows.map(([lb, r]) => `<tr${lb === "15" ? ' class="now"' : ""}><th scope="row">${lb}파운드</th><td>${cell(r[0])}</td><td>${cell(r[1])}</td>${mb ? `<td>${cell(r[2]) || "-"}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+  return `<div class="spec-box by-weight" role="button" tabindex="0" aria-expanded="false" aria-label="무게별 스펙 보기">${dl}<span class="spec-more">${s.lb}파운드${s.lb === myWeight() ? "" : ` 값 (${myWeight()}파운드 자료 없음)`} <i>다른 무게</i></span>
+    <table class="weights"><thead><tr><th scope="col">무게</th><th scope="col">RG</th><th scope="col">Diff</th>${mb ? '<th scope="col"><span class="wide">매스바이어스</span><abbr class="narrow" title="매스바이어스">MB</abbr></th>' : ""}</tr></thead><tbody>${rows.map(([lb, r]) => `<tr${lb === String(s.lb) ? ' class="now"' : ""}><th scope="row">${lb}파운드</th><td>${cell(r[0])}</td><td>${cell(r[1])}</td>${mb ? `<td>${cell(r[2]) || "-"}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
 }
 
 // 열려 있는 무게별 표를 닫는다. keep은 그대로 둔다
@@ -2718,6 +2729,16 @@ async function load() {
     // 13~16파운드 스펙. 받으면 열려 있는 공 화면의 스펙 칸에 표를 붙인다
     fetch("data/weights.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((weights) => {
       state.weights = weights;
+      // 비교 화면을 먼저 열었으면 15파운드 값이 적혀 있다. 내 무게 값으로 그 칸만 바꾼다
+      const vsBody = location.hash.startsWith("#vs=") && $("table.vs tbody");
+      if (vsBody && myWeight() !== 15) {
+        const pair = (new URLSearchParams(location.hash.slice(1)).get("vs") ?? "").split(",").map((id) => state.byId?.get(id));
+        if (pair.length === 2 && pair.every((b) => b?.hasSpec)) {
+          const [x, y] = pair.map(specAt), text = (v) => (v === null || v === undefined ? "자료 없음" : v.toFixed(3));
+          for (const [k, key] of [["RG", "rg"], ["Diff", "diff"], ["매스바이어스", "mb"]]) { const tr = vsBody.querySelector(`tr[data-k="${k}"]`); if (!tr) continue; tr.children[1].textContent = text(x[key]); tr.children[2].textContent = text(y[key]); tr.classList.toggle("diff", x[key] !== y[key]); }
+          if ($("#vs-note")) $("#vs-note").textContent = `다른 칸은 밝게 표시했어요. ${weightNote([x, y])}`;
+        }
+      }
       const box = $(".hero .spec-box"), ball = state.byId?.get(state.shownId);
       if (box && ball) box.outerHTML = specBlock(ball);
       if (ball && $("#facts-note")) $("#facts-note").textContent = factsNote(ball);
@@ -3033,19 +3054,22 @@ function careCard(b) {
 
 function onCare({ games, care }) {
   const id = state.shownId, before = state.notes[id], note = { ...before };
-  if (care) { note[care] = 0; note[`${care}At`] = Date.now(); }
-  else for (const key of ["games", "sand", "oil"]) note[key] = Math.max(0, (note[key] ?? 0) + Number(games));
+  // Was: 손질하지 않았다면 지금 몇 게임인지. 되돌릴 때 쓴다
+  if (care) { note[`${care}Was`] = note[care] ?? 0; note[care] = 0; note[`${care}At`] = Date.now(); }
+  else for (const key of ["games", "sand", "oil"]) { note[key] = Math.max(0, (note[key] ?? 0) + Number(games)); if (`${key}Was` in note) note[`${key}Was`] = Math.max(0, note[`${key}Was`] + Number(games)); }
   const keep = (value) => {
     if (value) state.notes[id] = value; else delete state.notes[id];
     localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes));
-    if ($("#care")) $("#care").outerHTML = careCard(state.byId.get(id));
+    // 그 사이 다른 공 화면으로 갔으면 그 화면의 관리 칸은 건드리지 않는다
+    if ($("#care") && state.shownId === id) $("#care").outerHTML = careCard(state.byId.get(id));
   };
   keep(note);
   // 되돌릴 때는 그 손질만 무른다. 그 사이 더한 게임 수와 적은 메모는 그대로 둔다
   if (care) toast(`${CARE.find(([key]) => key === care)[1]} 게임 수를 다시 세요`, () => {
     // 손질 뒤 더하거나 뺀 게임 수는 전체 게임 수의 변화로 센다(손질한 칸은 0에서 더 내려가지 못해 뺀 것이 안 남는다)
     const now = { ...state.notes[id] }, at = before?.[`${care}At`];
-    now[care] = Math.max(0, (before?.[care] ?? 0) + (now.games ?? 0) - (note.games ?? 0));
+    now[care] = now[`${care}Was`] ?? before?.[care] ?? 0;
+    delete now[`${care}Was`];
     if (at) now[`${care}At`] = at; else delete now[`${care}At`];
     keep(now);
   });
@@ -3100,9 +3124,9 @@ async function unpackRecords(code) {
     // 저장할 때의 퍼스널 넘버·스텝·회전 방향도 아는 값만 받는다
     const t = x.throw ?? {}, thrown = { ...(numIn(t.gap, 2, 14) && { gap: numIn(t.gap, 2, 14) }), ...((t.walk === "angle" || t.walk === "straight") && { walk: t.walk }), ...(numIn(t.axis, 20, 70) && { axis: numIn(t.axis, 20, 70) }) };
     return { key: textIn(x.key), ball: ball?.id ?? "", ballName: ball?.name ?? "", ballLabel: ball?.label ?? "", pattern: textIn(x.pattern), lane, ...(Object.keys(thrown).length && { throw: thrown }), stand: board(x.stand), arrow: board(x.arrow), breakBoard: board(x.breakBoard), calc: { stand: board(x.calc?.stand), arrow: board(x.calc?.arrow) }, ...(games.length && { games }) };
-  }).filter((x) => /^[LR]\|/.test(x.key) && x.stand && x.arrow && x.breakBoard && x.calc.stand && x.calc.arrow && x.lane.length && x.lane.speed && x.lane.rpm);
+  }).filter((x) => /^[LR]\|/.test(x.key) && x.stand && x.arrow && x.breakBoard && x.calc.stand && x.calc.arrow && x.lane.length && x.lane.speed && x.lane.rpm).map(fixKey);
   const p = data.profile ?? {}, profile = {};
-  for (const [key, lo, hi] of [["speed", 15, 36], ["rpm", 100, 650], ["gap", 2, 14], ["axis", 20, 70]]) if (numIn(p[key], lo, hi)) profile[key] = numIn(p[key], lo, hi);
+  for (const [key, lo, hi] of [["speed", 15, 36], ["rpm", 100, 650], ["gap", 2, 14], ["axis", 20, 70], ["weight", 13, 16]]) if (numIn(p[key], lo, hi)) profile[key] = numIn(p[key], lo, hi);
   if (p.hand === "left" || p.hand === "right") profile.hand = p.hand;
   if (p.walk === "angle" || p.walk === "straight") profile.walk = p.walk;
   const keys = (list) => (list ?? []).filter((k) => known.has(k));
@@ -3304,7 +3328,7 @@ async function onMyPage(e) {
   const go = e.target.closest("[data-go]"), me = e.target.closest("[data-me]");
   if (go) { glideTo($(go.dataset.go)); return; }
   if (me) {
-    state.profile[me.dataset.me] = me.dataset.me === "axis" ? Number(me.dataset.value) : me.dataset.value;
+    state.profile[me.dataset.me] = ["axis", "weight"].includes(me.dataset.me) ? Number(me.dataset.value) : me.dataset.value;
     localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
     $("#me-sum").textContent = profileLine();
     // 회전 방향도 균형 계산에 들어간다
