@@ -1,16 +1,19 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z174";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z175";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z174";
+const APP_V = "20261231z175";
 {
   const pageV = document.querySelector('script[src*="app.js?v="]')?.src.match(/v=(\w+)/)?.[1];
-  let tried = true;
+  // 새로 받은 주소(?fresh=)에서는 되풀이하지 않는다. 표식을 저장하지 못하는 브라우저에서도 한 번으로 끝난다
+  let tried = /[?&]fresh=/.test(location.search);
   // 이 파일 아래쪽에 같은 이름의 sessionStorage가 따로 정의돼 있어, 여기서는 브라우저의 것을 직접 쓴다
-  try { tried = window.sessionStorage.getItem("ballog-heal") === APP_V; } catch { /* 저장을 못 쓰는 브라우저에서는 되풀이하지 않는다 */ }
+  try { tried ||= window.sessionStorage.getItem("ballog-heal") === APP_V; } catch { /* 저장을 못 읽어도 주소로 가린다 */ }
   if (pageV && pageV !== APP_V && !tried) {
-    window.sessionStorage.setItem("ballog-heal", APP_V);
+    try { window.sessionStorage.setItem("ballog-heal", APP_V); } catch { /* 가득 찼거나 막혀 있어도 새로 받기는 한다 */ }
     const go = () => location.replace(`${location.pathname}?fresh=${Date.now()}${location.hash}`);
-    Promise.all([globalThis.caches?.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))), navigator.serviceWorker?.getRegistrations().then((rs) => Promise.all(rs.map((r) => r.unregister())))]).then(go, go);
+    // 같은 주소(github.io)를 쓰는 다른 사이트의 것은 건드리지 않고 Ballog의 저장소와 등록만 지운다
+    const here = new URL("./", location.href).href;
+    Promise.all([globalThis.caches?.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith("ballog")).map((k) => caches.delete(k)))), navigator.serviceWorker?.getRegistrations().then((rs) => Promise.all(rs.filter((r) => r.scope === here).map((r) => r.unregister())))]).then(go, go);
     throw new Error("Ballog: 화면과 프로그램의 버전이 달라 새로 받습니다");
   }
 }
@@ -207,8 +210,8 @@ function prepare(all, cores) {
     b.hasSpec = b.rg !== null && b.diff !== null;
     b.rough = surface(b.finish);
     b.hook = hookIndex(b);
-    b.tierGuess = !b.grade;
-    b.tier = b.grade === "로우" ? "엔트리" : b.grade || (b.cover === "폴리에스터" ? "스페어" : b.hook === null ? "" : b.hook >= 7 ? "하이" : b.hook >= 5 ? "미드" : "엔트리");
+    // 등급은 근거가 있는 것만 쓴다(제조사·총판의 분류, 같은 시리즈의 분류). HOOK 점수로 짐작하지 않는다
+    b.tier = b.grade === "로우" ? "엔트리" : b.grade || (b.cover === "폴리에스터" ? "스페어" : "");
     b.key = [b.name, b.ko, b.brand, b.name, ...(BRAND_KO[b.brand] ?? "").split(" "), b.ko].map(compact).join(" ");
     b.label = `${b.name} (${b.brand})`;
     b.coreImg = cores[`#${b.id}`] || cores[`${b.brand}|${b.core}`] || "";
@@ -295,11 +298,12 @@ const thumb = (b, cls = "") => {
 // 작은 사진이 아직 없는 새 공은 원본으로 보여 준다
 document.addEventListener("error", (e) => {
   const img = e.target, full = img.dataset?.full;
-  if (full) { delete img.dataset.full; img.src = full; return; }
+  // 다른 사진으로 다시 받는 동안에는 아래쪽의 '빈 동그라미로 바꾸기'가 끼어들지 않게 여기서 끝낸다
+  if (full) { delete img.dataset.full; img.src = full; e.stopImmediatePropagation(); return; }
   // 공 화면의 큰 사진이 안 열리면(사진을 올려 둔 곳에서 지워진 경우) 깨진 그림 표시 대신 뒤에 깔린 작은 사진을 보여 준다
   if (img.tagName !== "IMG") return;
   if (img.closest(".ball.cut")) img.remove();
-  else if (img.classList.contains("big") && !img.dataset.fell) { img.dataset.fell = "1"; img.src = img.style.backgroundImage.slice(5, -2); }
+  else if (img.classList.contains("big") && !img.dataset.fell) { img.dataset.fell = "1"; img.src = img.style.backgroundImage.slice(5, -2); e.stopImmediatePropagation(); }
 }, true);
 
 // 판매 여부는 모르지만 어디에 나온 공인지는 아는 경우
@@ -457,7 +461,7 @@ function bagGaps() {
     const picks = state.balls.filter((b) => b.tier === tier && b.status === "판매 중" && (tier !== "미드" || b.cover !== "우레탄") && !lines.has(b.brand + b.line) && lines.add(b.brand + b.line)).slice(0, 3);
     return `<div class="role missing"><h3>${tier} <b>비어 있어요</b></h3><p class="note">${use}이에요.</p>${grid(picks, null)}</div>`;
   }).join("");
-  return `<section><h2>빈자리 찾기</h2>${rows}${tip("roles", "꼭 네 가지를 다 갖출 필요는 없어요.", `지금 파는 공 중 최근 것을 보여 드려요. 등급이 안 적힌 공은 HOOK 점수로 나눴어요.${unknown ? ` 스펙 자료가 없는 ${unknown}개는 빼고 봤어요.` : ""}`)}</section>`;
+  return `<section><h2>빈자리 찾기</h2>${rows}${tip("roles", "꼭 네 가지를 다 갖출 필요는 없어요.", `지금 파는 공 중 최근 것을 보여 드려요. 등급은 제조사나 판매처가 나눈 것만 써요.${unknown ? ` 등급을 못 찾은 ${unknown}개는 빼고 봤어요.` : ""}`)}</section>`;
 }
 
 function surfaceGuide(b) {
@@ -509,6 +513,7 @@ function renderList() {
   $("#filter-done").textContent = `${rows.length.toLocaleString("ko-KR")}개 보기`;
   $("#list").innerHTML = rows.slice(0, state.shown).map((b) => `
     <li><a class="tile" href="#b=${b.id}">
+      ${b.tier ? `<b class="tier">${esc(b.tier)}</b>` : ""}
       ${thumb(b, "lg")}
       <strong>${esc(b.name)}</strong>
       <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${(state.tab !== "bag" || state.shared) && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
@@ -614,7 +619,7 @@ function renderDetail() {
   state.seen = [b.id, ...state.seen.filter((id) => id !== b.id)].slice(0, SEEN_MAX);
   localStorage.setItem(SEEN_KEY, JSON.stringify(state.seen));
   const inBag = state.bag.has(b.id);
-  const facts = [["커버스톡", b.coverstock], ["출고 마감", b.finish], ["코어", b.core], ["출시일", b.released && b.kr ? `${b.released} (한국)` : releaseText(b)], ["USBC 승인일", b.usbc], ["등급", b.tier ? `${b.tier}${b.tierGuess ? " (HOOK 점수로 추정)" : b.series ? " (같은 시리즈 기준)" : ""}` : ""]].filter(([, v]) => v);
+  const facts = [["커버스톡", b.coverstock], ["출고 마감", b.finish], ["코어", b.core], ["출시일", b.released && b.kr ? `${b.released} (한국)` : releaseText(b)], ["USBC 승인일", b.usbc], ["등급", b.tier ? `${b.tier}${b.series ? " (같은 시리즈 기준)" : b.gradeRaw ? ` (판매처 bowling.com 분류 ${b.gradeRaw})` : ""}` : b.cover === "폴리에스터" ? "" : "근거 있는 분류를 못 찾았어요"]].filter(([, v]) => v);
   let body = "";
   if (b.hasSpec) {
     const candidates = pool(b);
@@ -644,7 +649,7 @@ function renderDetail() {
     <header class="hero">
       <div class="anno">${thumb(b, "big")}<span class="dot d1" aria-hidden="true">1</span><span class="dot d2" aria-hidden="true">2</span></div>
       <div class="hero-text">
-        <p class="brand">${esc([b.brand, b.year].filter(Boolean).join(", "))}</p>
+        <p class="brand">${esc([b.brand, b.year].filter(Boolean).join(", "))}${b.tier ? ` <b class="tier-chip">${esc(b.tier)}</b>` : ""}</p>
         <h1>${esc(b.name)}</h1>
         ${b.ko ? `<p class="ko">${esc(b.ko)}</p>` : ""}
         <p class="status" data-status="${esc(b.status)}">${esc(!b.status || b.status === "미확인" ? MARKET[b.market] ?? "판매 여부는 아직 몰라요" : saleText(b) || b.status)}</p>
@@ -1933,7 +1938,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z174");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z175");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");

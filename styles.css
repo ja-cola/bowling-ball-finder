@@ -1364,3 +1364,8 @@ button.quick-line { border: 0; font: inherit; text-align: left; cursor: pointer;
 @media (max-width: 640px) { .tile .sale { font-size: 14px; line-height: 20px; } }
 .quick-line small { font-size: 14px; }
 .score-list small { font-size: 14px; }
+/* 공 화면 위쪽의 등급 표시 */
+.tier-chip { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: var(--action); color: var(--on-action); font-size: 15px; font-weight: 700; vertical-align: 2px; }
+/* 목록 카드 오른쪽 위의 등급 */
+.tile .tier { position: absolute; top: 12px; right: 12px; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--ink); background: var(--surface); }
+@media (min-width: 641px) { .tile .tier { top: 44px; right: 14px; } }

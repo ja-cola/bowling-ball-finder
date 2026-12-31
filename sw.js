@@ -6,14 +6,15 @@ let slowUntil = 0;
 self.addEventListener("install", () => self.skipWaiting());
 // 옛 저장소에는 화면과 프로그램의 짝이 안 맞는 파일이 남아 있을 수 있다. 지우고, 그때 열려 있던 화면은 새로 받게 한다
 self.addEventListener("activate", (e) => e.waitUntil((async () => {
-  const old = (await caches.keys()).filter((k) => k !== CACHE);
+  // 같은 주소를 쓰는 다른 사이트의 저장소는 건드리지 않는다
+  const old = (await caches.keys()).filter((k) => k.startsWith("ballog") && k !== CACHE);
   await Promise.all(old.map((k) => caches.delete(k)));
   await self.clients.claim();
   if (old.length) for (const c of await self.clients.matchAll({ type: "window" })) c.navigate(c.url).catch(() => {});
 })()));
 
 // app.js에는 자기 버전이 적혀 있다. 주소의 버전과 다르면(서버가 새 파일로 바뀌는 사이에 받은 것) 저장하지 않는다
-const paired = async (url, res) => !url.pathname.endsWith("/app.js") || (await res.text()).includes(url.searchParams.get("v"));
+const paired = async (url, res) => !url.pathname.endsWith("/app.js") || (await res.text()).includes(`const APP_V = "${url.searchParams.get("v")}";`);
 
 const versionOf = (html) => html.match(/app\.js\?v=(\w+)/)?.[1];
 
