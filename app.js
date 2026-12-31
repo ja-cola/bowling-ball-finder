@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z222";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z223";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z222";
+const APP_V = "20261231z223";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1623,9 +1623,9 @@ function lineFor(plan, ball) {
   const lay = Math.round(arrow + ((arrow - breakBoard) * 15) / (plan.length - 15));
   const found = physicsLine(plan, ball);
   if (found) return { ...found, delta, wall };
-  // 스탠스가 레인 끝(39)에서 잘리면 공 놓는 곳도 그 스탠스에 맞춘다. 안 그러면 화면의 숫자끼리 안 맞는다
+  // 스탠스는 1보드 단위로 보여 준다(반 보드 퍼스널이면 반올림되고, 레인 끝 39에서 잘린다). 그렇게 바뀌면 공 놓는 곳도 그 스탠스에 맞춘다. 안 그러면 화면의 숫자끼리 안 맞는다
   const stand = Math.min(Math.round(standOf(lay, arrow)), 39);
-  return { breakBoard, arrow, lay: stand < Math.round(standOf(lay, arrow)) ? layOf(stand, arrow) : lay, stand, delta, wall, noPocket: known };
+  return { breakBoard, arrow, lay: standOf(lay, arrow) === stand ? lay : layOf(stand, arrow), stand, delta, wall, noPocket: known };
 }
 
 // 패턴표 아래쪽 막대그래프: 보드마다 전진과 후진에 뿌린 양의 합
@@ -2063,7 +2063,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z222", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z223", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
