@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z212";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z213";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z212";
+const APP_V = "20261231z213";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -464,9 +464,11 @@ function scoreTable() {
   const played = state.lines.map((x, i) => ({ x, i, n: x.games?.length ?? 0 })).filter((r) => r.n);
   if (!played.length) return "";
   const avg = (g) => g.reduce((s, v) => s + v.s, 0) / g.length;
+  // 이름이 아니라 패턴 자체(손과 패턴 번호)로 묶는다. 이름이 같은 다른 패턴은 길이를 붙여 구분한다
   const groups = new Map();
-  for (const r of played) groups.set(r.x.pattern, [...(groups.get(r.x.pattern) ?? []), r]);
-  const body = [...groups].map(([pattern, rows]) => `<h3>${esc(pattern)}</h3><ul class="my-lines">${rows.sort((a, b) => avg(b.x.games) - avg(a.x.games)).map(({ x, i, n }) => `<li><button type="button" data-open-line="${i}"><strong>${esc(x.ballName || "공 안 고름")}</strong><span>평균 ${Math.round(avg(x.games))}, 최고 ${Math.max(...x.games.map((g) => g.s))}, ${n}게임${n < 3 ? " (게임이 적어요)" : ""}</span></button></li>`).join("")}</ul>`).join("");
+  for (const r of played) groups.set(r.x.key, [...(groups.get(r.x.key) ?? []), r]);
+  const names = [...groups.values()].map((rows) => rows[0].x.pattern), title = (x) => `${x.pattern}${names.filter((n) => n === x.pattern).length > 1 ? ` (${x.lane.length}피트${x.key[0] === "L" ? ", 왼손" : ""})` : ""}`;
+  const body = [...groups].map(([, rows]) => `<h3>${esc(title(rows[0].x))}</h3><ul class="my-lines">${rows.sort((a, b) => avg(b.x.games) - avg(a.x.games)).map(({ x, i, n }) => `<li><button type="button" data-open-line="${i}"><strong>${esc(x.ballName || "공 안 고름")}</strong><span>평균 ${Math.round(avg(x.games))}, 최고 ${Math.max(...x.games.map((g) => g.s))}, ${n}게임${n < 3 ? " (게임이 적어요)" : ""}</span></button></li>`).join("")}</ul>`).join("");
   return myPart("my-scores-sec", "패턴별 성적", body);
 }
 
@@ -2006,7 +2008,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z212", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z213", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3014,7 +3016,13 @@ function onCare({ games, care }) {
     if ($("#care")) $("#care").outerHTML = careCard(state.byId.get(id));
   };
   keep(note);
-  if (care) toast(`${CARE.find(([key]) => key === care)[1]} 게임 수를 다시 세요`, () => keep(before));
+  // 되돌릴 때는 그 손질만 무른다. 그 사이 더한 게임 수와 적은 메모는 그대로 둔다
+  if (care) toast(`${CARE.find(([key]) => key === care)[1]} 게임 수를 다시 세요`, () => {
+    const now = { ...state.notes[id] }, at = before?.[`${care}At`];
+    now[care] = (before?.[care] ?? 0) + (now[care] ?? 0);
+    if (at) now[`${care}At`] = at; else delete now[`${care}At`];
+    keep(now);
+  });
 }
 
 function noteCard(id) {
