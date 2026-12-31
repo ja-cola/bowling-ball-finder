@@ -40,7 +40,9 @@ export function simulate(standing, x0, aim, curve, rand = Math.random) {
       ball.u += SPEED * STEP;
       ball.x = path.x(ball.u); ball.y = ball.u * LONG; ball.vx = path.dir(ball.u) * SPEED; ball.vy = SPEED * LONG;
       // 핀에 닿기 전에 레인 밖으로 나가면 거터로 빠져 핀을 못 맞힌다. 가장 바깥 핀도 레인 가장자리의 공에는 닿지 않으므로 핀 옆을 지날 때도 같다
-      if (!gutter && ball.y <= LONG && (ball.x < BALL_R * 0.4 || ball.x > 1 - BALL_R * 0.4)) { gutter = true; hitAt = t; }
+      // 레인 끝을 넘는 걸음에서는 끝 지점의 자리로 본다(마지막 한 걸음 사이에 밖으로 나가는 공을 놓치지 않게)
+      const edge = path.x(Math.min(ball.u, 1));
+      if (!gutter && ball.u - SPEED * STEP <= 1 && (edge < BALL_R * 0.4 || edge > 1 - BALL_R * 0.4)) { gutter = true; hitAt = t; }
       if (gutter) { ball.x = ball.x < 0.5 ? -0.05 : 1.05; ball.free = true; ball.vx = 0; }
     } else if (!ball.gone) {
       ball.x += ball.vx * STEP; ball.y += ball.vy * STEP;

@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z234";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z235";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z234";
+const APP_V = "20261231z235";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1300,11 +1300,19 @@ function myLineBox(line, ball) {
     ${list ? `<h3>저장한 라인 ${state.lines.length}개</h3><ul class="my-lines">${list}</ul>` : ""}</section>`;
 }
 
+// 오일 화면의 구속·회전수가 My Bag에 적어 둔 값과 같은지 알려 주고, 다르면 되돌리는 버튼을 준다
+function laneProfileNote() {
+  const v = state.lane;
+  if (!hasProfile()) return '<p class="note wide">My Bag에 적어 두면 자동으로 들어와요.</p>';
+  return Number(v.speed) === Number(state.profile.speed) && Number(v.rpm) === Number(state.profile.rpm) ? '<p class="note wide">My Bag에 적어 둔 값이에요.</p>' : `<button type="button" class="ghost wide" data-act="use-profile">My Bag에 적어 둔 값으로 되돌리기 (구속 ${esc(state.profile.speed)}, 회전수 ${esc(state.profile.rpm)})</button>`;
+}
+
 function refreshLane() {
   if (!$("#lane-out")) return;
   const before = laneKey();
   $("#lane-out").innerHTML = laneResults();
   $("#setup-text").innerHTML = setupText();
+  if ($("#lane-profile-note")) $("#lane-profile-note").innerHTML = laneProfileNote();
   watchLane();
   animateLane(before);
 }
@@ -2107,7 +2115,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z234", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z235", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2367,7 +2375,7 @@ function renderLane() {
       <div class="wide"><span class="set-title">공 회전 방향</span><div class="hand rolls" role="group" aria-label="공 회전 방향">${ROLLS.map(([deg, name]) => `<button type="button" data-roll="${deg}" aria-pressed="${rollAxis() === deg}">${name}</button>`).join("")}</div><small>손이 공 뒤면 전진 롤, 공 옆을 감싸면 사이드 롤이에요. 모르면 중간으로 두세요.</small></div>
       <div class="wide"><span class="set-title">스텝</span><div class="hand walk" role="group" aria-label="걸어 들어가는 방향">${WALKS.map(([k, t]) => `<button type="button" data-walk="${k}" aria-pressed="${(k === "straight") === !walkDrift()}">${t}</button>`).join("")}</div><small>비스듬히 걸으면 드리프트, 출발한 보드에 그대로 멈추면 일자 스텝이에요.</small></div>
       <div class="wide">${gapField()}</div>
-      ${hasProfile() ? (Number(v.speed) === Number(state.profile.speed) && Number(v.rpm) === Number(state.profile.rpm) ? '<p class="note wide">My Bag에 적어 둔 값이에요.</p>' : `<button type="button" class="ghost wide" data-act="use-profile">My Bag에 적어 둔 값으로 되돌리기 (구속 ${esc(state.profile.speed)}, 회전수 ${esc(state.profile.rpm)})</button>`) : '<p class="note wide">My Bag에 적어 두면 자동으로 들어와요.</p>'}
+      <div class="wide" id="lane-profile-note">${laneProfileNote()}</div>
       <div class="wide myball"><span class="myball-title">My Ball</span>
       ${bagBalls().length ? `<div class="bagpick">${bagBalls().map((b) => `<button type="button" data-ball="${esc(b.label)}" aria-pressed="${v.ball === b.label}">${esc(b.name)}</button>`).join("")}</div>` : '<p class="note">My Bag에 공을 담아 두면 여기에 먼저 떠요.</p>'}
       <input id="lane-ball" type="search" value="${esc(v.ball)}" placeholder="다른 공은 제품명으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false" aria-label="My Ball 이름으로 찾기">
