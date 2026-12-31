@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z149";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z150";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1808,7 +1808,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z149");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z150");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1842,7 +1842,7 @@ function makerBody() {
 
 // 만들기 창은 줄이 끊김 없이 이어진다고 보고 거리를 계산한다. 파일이나 붙여 넣기로 넣은 패턴 가운데 줄 사이에 빈 구간이 있는 것은 고치면 그 구간이 사라지므로 고치기에서 뺀다
 const editable = (p) => p.mine && p.f && [...p.f, ...p.r].every((x) => x[4] > 0)
-  && p.f.every((x, i) => Math.abs(x[5] - (i ? p.f[i - 1][6] : 0)) < 0.05) && p.r.every((x, i) => !i || Math.abs(x[5] - p.r[i - 1][6]) < 0.05);
+  && p.f.every((x, i) => x[5] === (i ? p.f[i - 1][6] : 0)) && p.r.every((x, i) => !i || x[5] === p.r[i - 1][6]);
 
 // 저장한 내 패턴을 만들기 창으로 다시 연다. 계산과 다른 끝 거리(직접 적었던 값)만 z로 남긴다
 function editMine(k) {

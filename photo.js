@@ -322,7 +322,7 @@ export function sheetEnds(rows, back, start) {
     if (!x.t.length && rows[i + 1]) {
       // 다음 줄의 시작 거리로 볼 수 있는 숫자만: 바로 뒤에 그 줄의 끝 거리가 있고, 둘의 차이가 그 줄의 로드 수와 어떤 속도로 설명돼야 한다
       const nextRow = rows[i + 1], all = numbers(nextRow).filter(([, , , exact]) => exact);
-      const next = all.filter(([v, , to]) => all.some(([end, from]) => from === to + 1 && SPEEDS.some((s) => Math.abs(Math.abs(end - v) - nextRow.n * s * 0.1408) <= 0.15)));
+      const next = all.filter(([v, , to]) => all.some(([end, from]) => from === to + 1 && SPEEDS.some((s) => Math.abs((back ? v - end : end - v) - nextRow.n * s * 0.1408) <= 0.15)));
       const fits = SPEEDS.map((s) => [s, next.map(([v]) => [Math.abs(v - (at + (back ? -1 : 1) * x.n * s * 0.1408)), v]).sort((a, b) => a[0] - b[0])[0]]).filter(([, hit]) => hit && hit[0] <= 0.15);
       if (fits.length === 1) { x.s = fits[0][0]; x.z = Math.round(fits[0][1][1] * 10) / 10; at = x.z; return; }
     }
