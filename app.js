@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z177";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z178";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z177";
+const APP_V = "20261231z178";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1940,7 +1940,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z177");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z178");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2573,9 +2573,11 @@ async function load() {
   el.innerHTML = `<div class="empty loading"><p>공 목록을 불러오고 있어요</p><div class="skel" aria-hidden="true">${"<i></i>".repeat(8)}</div></div>`;
   try {
     // 자료 다섯 개를 한꺼번에 받는다. index.html이 미리 받기 시작한다
-    const side = Promise.all(["data/cores.json", "data/patterns.json", "data/photos.json", "data/fixes.json"].map((url) => fetch(url).then((r) => (r.ok ? r.json() : null), () => null)));
+    // 응답이 끝내 안 오는 연결에서는 25초 뒤에 그만두고 이유를 보여 준다(다시 시도한 뒤에도 마찬가지)
+    const wait = AbortSignal.timeout?.(25000);
+    const side = Promise.all(["data/cores.json", "data/patterns.json", "data/photos.json", "data/fixes.json"].map((url) => fetch(url, { signal: wait }).then((r) => (r.ok ? r.json() : null), () => null)));
     window.ballogStep = "공 자료 받는 중";
-    const res = await fetch("data/list.json");
+    const res = await fetch("data/list.json", { signal: wait });
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     state.exported = data.exported;
@@ -2622,8 +2624,10 @@ async function load() {
     prepare(data.balls, cores ?? {});
     preparePatterns(presets ?? []);
   } catch (err) {
-    window.ballogStep += ` 실패: ${String(err?.message ?? err).slice(0, 80)}`;
+    window.ballogStep += ` 실패: ${err?.name === "TimeoutError" ? "응답이 25초 넘게 안 왔어요" : String(err?.message ?? err).slice(0, 80)}`;
     window.ballogUp = true;
+    // 먼저 떠 있던 '시작 실패' 안내는 치운다. 진짜 이유는 아래에 적는다
+    document.getElementById("boot-fail")?.remove();
     el.innerHTML = '<div class="empty"><h2>공 목록을 불러오지 못했어요</h2><p>연결을 확인한 뒤 다시 시도하세요.</p><button type="button" class="primary" id="retry">다시 시도</button><p class="note" id="load-why"></p></div>';
     $("#load-why").textContent = window.ballogStep;
     $("#retry").addEventListener("click", load);
