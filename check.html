@@ -28,7 +28,7 @@
   /* 시험 파일은 ok = 1을, 진짜 physics.js는 CENTER = 20과 rollBall 함수를 내보낸다. 주소마다 그 파일의 것만 인정한다 */ function imp(u, real) { return import(u).then(function (m) { var good = real ? m.CENTER === 20 && typeof m.rollBall === "function" && !("ok" in m) : m.ok === 1 && !("CENTER" in m); if (!good) throw new Error("불러왔지만 내용이 다름"); return ""; }); }
   function tag(src, type) { return new Promise(function (yes, no) { var s = document.createElement("script"); if (type) s.type = type; s.src = src; s.onload = function () { if (!type && window.probeClassic !== 1) no(new Error("받았지만 실행 안 됨")); else yes(""); }; s.onerror = function () { no(new Error("불러오기 실패")); }; document.head.appendChild(s); }); }
   var k = "?k=" + Date.now();
-  row("읽기(fetch) probe/app.js?v=1", fetch("probe/app.js?v=1").then(function (r) { if (!r.ok) throw new Error("상태 " + r.status); return r.text().then(function (t) { if (t.replace(/\r/g, "") !== "export const ok = 1;\n") throw new Error("받았지만 내용이 다름"); return r.status + " · " + t.length + "자"; }); }));
+  row("읽기(fetch) probe/app.js?v=1", fetch("probe/app.js?v=1").then(function (r) { if (!r.ok) throw new Error("상태 " + r.status); return r.text().then(function (t) { if (t.replace(/\r\n/g, "\n") !== "export const ok = 1;\n") throw new Error("받았지만 내용이 다름"); return r.status + " · " + t.length + "자"; }); }));
   row("모듈 probe/app.js?v=1", imp("./probe/app.js?v=1"));
   row("모듈 probe/app.js", imp("./probe/app.js"));
   row("모듈 probe/main.js?v=1", imp("./probe/main.js?v=1"));
