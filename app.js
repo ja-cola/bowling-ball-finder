@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z118";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z119";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -576,7 +576,7 @@ function renderDetail() {
     ${inBag ? careCard(b) + noteCard(b.id) : ""}
     ${b.note ? `<p class="lead">${esc(b.note)}</p>` : ""}
     <section><h2>어떤 공이냐면</h2>
-      ${b.hook === null ? "" : `<div class="meter" role="img" aria-label="HOOK 점수 10 중 ${b.hook.toFixed(1)}"><span>덜 휨</span><div class="track"><i style="inset-inline-start:${((b.hook - 1) / 9 * 100).toFixed(1)}%"></i></div><span>많이 휨</span></div><p class="verdict">HOOK ${b.hook.toFixed(1)} / 10</p>${tip("hook", HOOK_SHORT, HOOK_MORE)}`}
+      ${b.hook === null ? "" : `<div class="meter" role="img" aria-label="HOOK 점수 10 중 ${b.hook.toFixed(1)}"><span>덜 휨</span><div class="track" style="--at:${((b.hook - 1) / 9 * 100).toFixed(1)}%"><i style="inset-inline-start:${((b.hook - 1) / 9 * 100).toFixed(1)}%"></i></div><span>많이 휨</span></div><p class="verdict">HOOK ${b.hook.toFixed(1)} / 10</p>${tip("hook", HOOK_SHORT, HOOK_MORE)}`}
       <dl class="traits">${traits(b).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       ${b.memo ? `<p class="note">${esc(memoText(b.memo))}</p>` : ""}
     </section>
@@ -1763,7 +1763,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z118");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z119");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2147,7 +2147,7 @@ function specBlock(b) {
   const rows = [["16", more[16]], ["15", [b.rg, b.diff, b.mb]], ["14", more[14]], ["13", more[13]]].filter(([, r]) => r);
   const mb = rows.some(([, r]) => r[2] !== null && r[2] !== undefined);
   return `<div class="spec-box by-weight" role="button" tabindex="0" aria-expanded="false" aria-label="무게별 스펙 보기">${dl}<span class="spec-more">15파운드 <i>다른 무게</i></span>
-    <table class="weights">${more.from ? `<caption>같은 코어를 쓰는 ${esc(more.from)}의 값이에요.</caption>` : ""}<thead><tr><th scope="col">무게</th><th scope="col">RG</th><th scope="col">Diff</th>${mb ? '<th scope="col"><span class="wide">매스바이어스</span><abbr class="narrow" title="매스바이어스">MB</abbr></th>' : ""}</tr></thead><tbody>${rows.map(([lb, r]) => `<tr${lb === "15" ? ' class="now"' : ""}><th scope="row">${lb}파운드</th><td>${cell(r[0])}</td><td>${cell(r[1])}</td>${mb ? `<td>${cell(r[2]) || "-"}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+    <table class="weights"><thead><tr><th scope="col">무게</th><th scope="col">RG</th><th scope="col">Diff</th>${mb ? '<th scope="col"><span class="wide">매스바이어스</span><abbr class="narrow" title="매스바이어스">MB</abbr></th>' : ""}</tr></thead><tbody>${rows.map(([lb, r]) => `<tr${lb === "15" ? ' class="now"' : ""}><th scope="row">${lb}파운드</th><td>${cell(r[0])}</td><td>${cell(r[1])}</td>${mb ? `<td>${cell(r[2]) || "-"}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
 }
 
 // 열려 있는 무게별 표를 닫는다. keep은 그대로 둔다
