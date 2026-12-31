@@ -295,6 +295,27 @@ function startOf(row) {
   return best?.at ?? null;
 }
 
+// 표에 적힌 줄마다의 끝 거리. 계산한 끝 거리(앞 줄의 끝 ± 로드 x 속도 x 0.1408피트)에서 0.3피트 안에 있는 숫자만 받는다.
+// 글자 인식이 소수점을 자주 놓쳐 "104"(10.4)나 "7 6"(7.6)처럼 읽히므로 그렇게도 읽어 본다
+function sheetEnds(rows, back, start) {
+  let at = start;
+  rows.forEach((x, i) => {
+    const want = at + (back ? -1 : 1) * (x.n - (!back && i === 0 ? 1 : 0)) * x.s * 0.1408;
+    const after = x.t.slice(x.speedAt + 1), found = [];
+    after.forEach((token, k) => {
+      const digits = token.replace(/[^\d.]/g, "");
+      if (!digits || !Number.isFinite(Number(digits))) return;
+      // 소수점 없이 읽힌 한두 자리 숫자는 받지 않는다. 피트를 정수로만 적는 표가 있어서, 그 값을 받으면 계산보다 거칠어진다
+      if (digits.includes(".")) found.push(Number(digits));
+      else if (digits.length >= 2) found.push(Number(digits) / 10);
+      if (/^\d{1,2}$/.test(token) && /^\d$/.test(after[k + 1] ?? "")) found.push(Number(`${token}.${after[k + 1]}`));
+    });
+    const best = found.filter((v) => v >= 0 && v <= 60).map((v) => [Math.abs(v - want), v]).sort((a, b) => a[0] - b[0])[0];
+    if (best && best[0] <= 0.3) x.z = Math.round(best[1] * 10) / 10;
+    at = x.z ?? Math.round(want * 10) / 10;
+  });
+}
+
 function headerOf(text) {
   const t = text.replace(/,/g, ".").replace(/[ \t]+/g, " ").replace(/([\dAO]{2})\s*FEET/gi, (m) => m.replace(/A/g, "4").replace(/O/g, "0"));
   // 소수점을 놓치면 299처럼 읽힌다
@@ -372,9 +393,11 @@ export async function readPatternPhoto(file, onStep = () => {}) {
     moved += x.n * x.s * 0.14;
   }
   if (header.length && header.drop > header.length) header.drop = null;
+  sheetEnds((turn < 0 ? list : list.slice(0, turn)).filter((x) => x.n > 0), false, 0);
+  if (turn > 0 && header.drop) sheetEnds(list.slice(turn).filter((x) => x.n > 0), true, header.drop);
   const swapped = list.filter((x) => x.fixed).length;
   const settled = header.volume && Math.abs(total(list) - header.volume) < 0.06;
-  const clean = (part) => part.filter((x) => x.n > 0).map(({ l, r, n, m, s, score, guessed }) => ({ l, r, n, m, s, check: Boolean(guessed) || swapped > 0 || l !== r || score > (settled ? 0.22 : 0.12) }));
+  const clean = (part) => part.filter((x) => x.n > 0).map(({ l, r, n, m, s, z, score, guessed }) => ({ l, r, n, m, s, ...(z !== undefined && { z }), check: Boolean(guessed) || swapped > 0 || l !== r || score > (settled ? 0.22 : 0.12) }));
   const f = clean(turn < 0 ? list : list.slice(0, turn)), r = clean(turn < 0 ? [] : list.slice(turn));
   // 시험한 사진에서 잘 읽힌 것은 평균 점수가 0.162 이하, 크게 틀린 것은 0.181 이상이었다.
   // 총 오일량을 못 읽으면 틀린 줄이 있어도 점수로는 가려낼 수 없어 받지 않는다.
