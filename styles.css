@@ -1403,3 +1403,4 @@ html { -webkit-tap-highlight-color: transparent; }
 @media (min-width: 360px) and (max-width: 520px) { .top .top-tools { gap: 8px; } .top .top-tools button { min-width: 44px; padding: 0 12px; } .top .top-tools [data-top="wish"] { gap: 6px; } .top .top-tools .theme-switch { width: 56px; padding: 0; } .top .theme-switch i { transform: translateX(22px); } [data-theme="light"] .top .theme-switch i { transform: none; } .top .theme-switch .sun { left: 8px; } .top .theme-switch .moon { right: 8px; } }
 /* 목록의 가격 옆 품절 표시: 지금 살 수 있는 값이 아니라 품절일 때 본 값이다 */
 .tile .price i { margin-left: 6px; font-style: normal; font-weight: 500; font-size: 14px; color: var(--ink-3); }
+.wish-vs { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: 6px; }

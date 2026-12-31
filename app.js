@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z209";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z210";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z209";
+const APP_V = "20261231z210";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -275,7 +275,9 @@ function filtered() {
   const brands = picked("#f-brand"), covers = picked("#f-cover");
   const spec = $("#f-spec").checked, sale = $("#f-sale").checked, recent = $("#f-recent").checked;
   const inBag = state.tab === "bag";
-  const powers = picked("#f-power"), sort = $("#f-sort").value;
+  const powers = picked("#f-power"), sort = $("#f-sort").value, budget = Number($("#f-budget").value);
+  // 예산을 고르면 가격을 아는 공 중에서만 고른다. 가격을 모르는 공을 싸다고 치지 않는다
+  const inBudget = (b) => !budget || (priceOf(b) !== null && priceOf(b) <= budget);
   const inPower = (b) => !powers.length || powers.includes(b.tier);
   state.guess = false;
   // 가방은 칠 때 고르는 순서대로, 센 공부터
@@ -285,7 +287,7 @@ function filtered() {
   state.guess = found.guess;
   const rows = found.rows.filter((b) =>
     (!spec || b.hasSpec) && (!sale || b.status === "판매 중") && (!recent || b.recent || LISTS[state.feed] || text) &&
-    (!brands.length || brands.includes(b.brand)) && (!covers.length || covers.includes(b.cover)) && inPower(b));
+    (!brands.length || brands.includes(b.brand)) && (!covers.length || covers.includes(b.cover)) && inPower(b) && inBudget(b));
   if ((LISTS[state.feed] || found.guess) && !sort) return rows;
   const date = (b) => b.released || b.usbc || "";
   if (sort.includes("-")) {
@@ -387,6 +389,7 @@ function activeChips() {
   const chip = (drop, label) => `<button type="button" data-drop="${esc(drop)}">${esc(label)} <b aria-hidden="true">×</b><span class="sr">빼기</span></button>`;
   const out = [...picked("#f-brand").map((v) => chip(`#f-brand|${v}`, v)), ...MULTI.flatMap((sel) => picked(sel).map((v) => chip(`${sel}|${v}`, v)))];
   if ($("#f-sort").value) out.push(chip("#f-sort|", SORT_NAMES[$("#f-sort").value] ?? "정렬"));
+  if ($("#f-budget").value) out.push(chip("#f-budget|", $("#f-budget").selectedOptions[0].textContent));
   for (const [id, base, label] of CHECK_NAMES) if ($(id).checked !== base) out.push(chip(`${id}|check`, label));
   return out.length > 1 ? out.join("") + '<button type="button" class="all" data-drop="all">모두 풀기</button>' : out.join("");
 }
@@ -394,12 +397,13 @@ function dropFilter(drop) {
   if (drop === "all") {
     for (const sel of ["#f-brand", ...MULTI]) setPicked(sel, []);
     $("#f-sort").value = "";
+    $("#f-budget").value = "";
     for (const [id, base] of CHECK_NAMES) $(id).checked = base;
     return;
   }
   const [sel, value] = drop.split("|");
   if (value === "check") $(sel).checked = CHECK_NAMES.find(([id]) => id === sel)[1];
-  else if (sel === "#f-sort") $(sel).value = "";
+  else if (sel === "#f-sort" || sel === "#f-budget") $(sel).value = "";
   else setPicked(sel, picked(sel).filter((v) => v !== value));
 }
 
@@ -412,6 +416,7 @@ function filterChips() {
   return group("나온 순서", pick("#f-sort", "", "최신순", sort === "" ) + pick("#f-sort", "old", "오래된순", sort === "old"))
     + group("RG, Diff, 훅성 순", [["rg-asc", "RG 낮은 순"], ["rg-desc", "RG 높은 순"], ["diff-asc", "Diff 낮은 순"], ["diff-desc", "Diff 높은 순"], ["hook-asc", "훅성 낮은 순"], ["hook-desc", "훅성 높은 순"]].map(([v, l]) => pick("#f-sort", v, l, sort === v)).join(""), "pairs")
     + group("가격", pick("#f-sort", "price-asc", "가격 낮은 순", sort === "price-asc") + pick("#f-sort", "price-desc", "가격 높은 순", sort === "price-desc"))
+    + group("예산 (가격을 아는 공만)", [...$("#f-budget").options].filter((o) => o.value).map((o) => pick("#f-budget", o.value, o.textContent, $("#f-budget").value === o.value)).join(""))
     + group("등급", fromSelect("#f-power", "전체"))
     + group("외피", fromSelect("#f-cover", "전체"))
     + (state.tab === "bag" ? "" : group("조건", check("#f-sale", "판매 중만") + check("#f-spec", "스펙 있는 공만") + check("#f-recent", "2020년 이후")));
@@ -459,7 +464,8 @@ function myPage() {
   const patterns = state.patterns.mine.map((p) => `<li><button type="button" data-open-pattern="${esc(p.k)}"><strong>${esc(p.name)}</strong><span>${esc([`${p.length}피트`, p.volume && `${p.volume}mL`, p.ratio && `${p.ratio}:1`].filter(Boolean).join(", "))}</span></button></li>`).join("");
   const wish = ballsOf(LISTS.wish()), seen = ballsOf(state.seen).slice(0, 4);
   const empty = [["찜한 공", wish.length], ["맞았던 라인", lines], ["직접 만든 패턴", patterns]].filter(([, has]) => !has).map(([name]) => name);
-  return (wish.length ? myPart("wish-sec", "찜한 공", grid(wish, null)) : "")
+  const wishSpec = wish.filter((b) => b.hasSpec);
+  return (wish.length ? myPart("wish-sec", "찜한 공", (wishSpec.length > 1 ? `<a class="head-link wish-vs" href="#vs=${wishSpec.slice(0, 2).map((b) => b.id).join(",")}">찜한 공끼리 비교</a>` : "") + grid(wish, null)) : "")
     + (lines ? myPart("my-lines-sec", "내 라인", `<ul class="my-lines">${lines}</ul>`) : "")
     + (patterns ? myPart("my-patterns-sec", "내 패턴", `<ul class="my-lines">${patterns}</ul>`) : "")
     + (empty.length ? `<p class="note my-empty">${empty.join(", ")}은 저장하면 여기에 모여요.</p>` : "")
@@ -518,7 +524,7 @@ function renderList() {
   $("#quick").innerHTML = quickRow();
   const rows = filtered();
   if (state.tab !== "bag") keepView();
-  const active = MULTI.reduce((n, id) => n + picked(id).length, 0) + ($("#f-sort").value ? 1 : 0) + (state.tab === "bag" ? 0 : [["#f-sale", false], ["#f-spec", false], ["#f-recent", true]].filter(([id, base]) => $(id).checked !== base).length);
+  const active = MULTI.reduce((n, id) => n + picked(id).length, 0) + ($("#f-sort").value ? 1 : 0) + ($("#f-budget").value ? 1 : 0) + (state.tab === "bag" ? 0 : [["#f-sale", false], ["#f-spec", false], ["#f-recent", true]].filter(([id, base]) => $(id).checked !== base).length);
   $("#filter-label").innerHTML = active ? `필터 <b>${active}</b>` : "필터";
   $("#filter-chips").innerHTML = filterChips();
   $("#active-chips").innerHTML = activeChips();
@@ -1189,15 +1195,16 @@ function onScore(act) {
   if (!saved) return;
   const games = [...(saved.games ?? [])];
   // 공 관리(닦기·샌딩·오일 빼기)까지의 게임 수를 같이 움직인다
-  const care = (by) => { const note = { ...state.notes[saved.ball] }; for (const key of ["games", "sand", "oil"]) note[key] = Math.max(0, (note[key] ?? 0) + by); state.notes[saved.ball] = note; localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes)); };
-  if (act === "score-undo") { if (games.pop()?.c) care(-1); }
+  // since: 지우는 점수를 적은 시각. 그 뒤에 손질했으면 손질 뒤 게임 수는 그대로 둔다
+  const care = (by, since = 0) => { const note = { ...state.notes[saved.ball] }; for (const key of ["games", "sand", "oil"]) if (!(since && note[`${key}At`] > since)) note[key] = Math.max(0, (note[key] ?? 0) + by); state.notes[saved.ball] = note; localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes)); };
+  if (act === "score-undo") { const gone = games.pop(); if (gone?.c) care(-1, gone.c); }
   else {
     const raw = $("#my-score").value.trim(), score = Number(raw);
     if (raw === "" || !Number.isInteger(score) || score < 0 || score > 300) { $("#my-error").textContent = "점수는 0에서 300 사이로 적어 주세요."; return; }
     state.scoreCare = !saved.ball || !$("#my-score-care") ? state.scoreCare : $("#my-score-care").checked;
     const counted = Boolean(saved.ball && state.scoreCare !== false);
     if (counted) care(1);
-    games.push({ d: new Date().toLocaleDateString("sv-SE"), s: score, ...(counted && { c: 1 }) });
+    games.push({ d: new Date().toLocaleDateString("sv-SE"), s: score, ...(counted && { c: Date.now() }) });
   }
   const next = { ...saved, games: games.slice(-60) };
   // 화면 전체를 다시 그리면 고치던 스탠스·에임스팟 입력이 사라지므로 점수 칸만 바꾼다
@@ -1455,7 +1462,9 @@ function findBall(text) {
 
 function suggestions(text, attr = "ball", skipId = "") {
   if (state.byLabel.has(text)) return "";
-  const list = (text.trim() ? matchBalls(text, 7) : bagBalls()).filter((b) => b.id !== skipId).slice(0, 6);
+  // 비교할 공을 고를 때는 가방의 공 다음에 찜한 공도 바로 보여 준다
+  const mine = attr === "vs" ? [...bagBalls(), ...ballsOf(LISTS.wish()).filter((b) => b.hasSpec && !state.bag.has(b.id))] : bagBalls();
+  const list = (text.trim() ? matchBalls(text, 7) : mine).filter((b) => b.id !== skipId).slice(0, attr === "vs" ? 8 : 6);
   return list.map((b) => `<button type="button" data-${attr}="${esc(attr === "ball" ? b.label : b.id)}">${thumb(b)}<span><strong>${esc(b.name)}</strong><small>${esc([b.ko, b.brand, b.year].filter(Boolean).join(", "))}</small></span></button>`).join("");
 }
 
@@ -1985,7 +1994,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z209", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z210", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2426,7 +2435,7 @@ function renderCompare(ids) {
     <header class="lane-head"><h1>공 비교</h1></header>
     <div class="vs-pick"><label for="vs-pick">비교할 공</label><input id="vs-pick" type="search" value="${b ? esc(b.label) : ""}" placeholder="제품명으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false">
       <div class="suggest" id="vs-suggest">${b ? "" : suggestions("", "vs", a.id)}</div>
-      <small>${!b && bagBalls().some((o) => o.id !== a.id) ? "My Bag의 공을 먼저 보여 드려요. " : ""}후보를 누르면 바로 비교해요.</small></div>
+      <small>${!b && (bagBalls().length || state.wish.size) ? "My Bag과 찜한 공을 먼저 보여 드려요. " : ""}후보를 누르면 바로 비교해요.</small></div>
     ${b ? `${verdict}<div class="vs-wrap"><table class="vs"><thead><tr><td></td>${head(a)}${head(b)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">다른 칸은 밝게 표시했어요. 15파운드 기준이에요.</p>${a.hasSpec && b.hasSpec ? compareLane(a, b) : ""}` : ""}`;
 }
 
@@ -2665,6 +2674,8 @@ async function load() {
     fetch("data/stores.json").then((r) => (r.ok ? r.json() : null)).catch(() => null).then((shops) => {
       state.shops = shops;
     if (shops && document.body.dataset.view === "list") renderList();
+      // 비교 화면을 먼저 열었으면 가격 줄이 빠져 있다. 다시 그린다
+      if (shops && location.hash.startsWith("#vs=") && $("table.vs")) render();
       const slot = $(".shop-slot");
       if (slot) slot.innerHTML = shopLink(state.byId?.get(slot.dataset.id));
     });
@@ -2916,7 +2927,7 @@ $("#filter-chips").addEventListener("click", (e) => {
     // 전체를 누르면 다 풀고, 나머지는 누를 때마다 넣었다 뺀다
     const now = picked(chip.dataset.sel), value = chip.dataset.val;
     setPicked(chip.dataset.sel, !value ? [] : now.includes(value) ? now.filter((v) => v !== value) : [...now, value]);
-  } else $(chip.dataset.sel).value = chip.getAttribute("aria-pressed") === "true" && chip.dataset.sel === "#f-sort" ? "" : chip.dataset.val;
+  } else $(chip.dataset.sel).value = chip.getAttribute("aria-pressed") === "true" && ["#f-sort", "#f-budget"].includes(chip.dataset.sel) ? "" : chip.dataset.val;
   state.shown = PAGE_SIZE;
   renderList();
 });
@@ -2937,6 +2948,7 @@ $("#filter-done").addEventListener("click", () => {
 $("#filter-reset").addEventListener("click", () => {
   for (const id of MULTI) setPicked(id, []);
   $("#f-sort").value = "";
+  $("#f-budget").value = "";
   $("#f-sale").checked = false;
   $("#f-spec").checked = false;
   $("#f-recent").checked = true;
@@ -2977,7 +2989,7 @@ function careCard(b) {
 
 function onCare({ games, care }) {
   const id = state.shownId, before = state.notes[id], note = { ...before };
-  if (care) note[care] = 0;
+  if (care) { note[care] = 0; note[`${care}At`] = Date.now(); }
   else for (const key of ["games", "sand", "oil"]) note[key] = Math.max(0, (note[key] ?? 0) + Number(games));
   const keep = (value) => {
     if (value) state.notes[id] = value; else delete state.notes[id];
@@ -3031,7 +3043,7 @@ async function unpackRecords(code) {
   const known = new Set([...state.presets, ...mine].map((p) => p.k));
   const lines = (data.lines ?? []).map((x) => {
     const ball = state.byId.get(x.ball), board = (v) => numIn(v, 1, 39);
-    const games = (Array.isArray(x.games) ? x.games : []).filter((g) => typeof g?.s === "number").map((g) => ({ d: textIn(g.d), s: g.s, ...(g.c === 1 && { c: 1 }) })).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.d) && Number.isInteger(g.s) && g.s >= 0 && g.s <= 300).slice(-60);
+    const games = (Array.isArray(x.games) ? x.games : []).filter((g) => typeof g?.s === "number").map((g) => ({ d: textIn(g.d), s: g.s, ...(Number.isFinite(g.c) && g.c > 0 && { c: g.c }) })).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.d) && Number.isInteger(g.s) && g.s >= 0 && g.s <= 300).slice(-60);
     const lane = { preset: textIn(x.lane?.preset), length: numIn(x.lane?.length, 20, 60), volume: numIn(x.lane?.volume, 0, 60) ?? "", ratio: numIn(x.lane?.ratio, 0, 100) ?? "", speed: numIn(x.lane?.speed, 15, 36), rpm: numIn(x.lane?.rpm, 100, 650), sale: x.lane?.sale !== false, ball: ball?.label ?? "" };
     // 저장할 때의 퍼스널 넘버·스텝·회전 방향도 아는 값만 받는다
     const t = x.throw ?? {}, thrown = { ...(numIn(t.gap, 2, 14) && { gap: numIn(t.gap, 2, 14) }), ...((t.walk === "angle" || t.walk === "straight") && { walk: t.walk }), ...(numIn(t.axis, 20, 70) && { axis: numIn(t.axis, 20, 70) }) };
@@ -3042,7 +3054,7 @@ async function unpackRecords(code) {
   if (p.hand === "left" || p.hand === "right") profile.hand = p.hand;
   if (p.walk === "angle" || p.walk === "straight") profile.walk = p.walk;
   const keys = (list) => (list ?? []).filter((k) => known.has(k));
-  const notes = Object.fromEntries(balls(Object.keys(data.notes ?? {})).map((id) => [id, Object.fromEntries(NOTE_FIELDS.map(([key, , , max]) => { const v = data.notes[id]?.[key]; return [key, typeof v === "string" ? v.slice(0, max) : ""]; }).concat(["games", "sand", "oil"].flatMap((key) => { const v = numIn(data.notes[id]?.[key], 0, 9999); return v === null ? [] : [[key, v]]; })))]));
+  const notes = Object.fromEntries(balls(Object.keys(data.notes ?? {})).map((id) => [id, Object.fromEntries(NOTE_FIELDS.map(([key, , , max]) => { const v = data.notes[id]?.[key]; return [key, typeof v === "string" ? v.slice(0, max) : ""]; }).concat(["games", "sand", "oil"].flatMap((key) => { const v = numIn(data.notes[id]?.[key], 0, 9999); return v === null ? [] : [[key, v]]; })).concat(["sandAt", "oilAt"].flatMap((key) => { const v = numIn(data.notes[id]?.[key], 1, 4e12); return v === null ? [] : [[key, v]]; })))]));
   return { bag: balls(data.bag), wish: balls(data.wish), lines, notes, profile, patterns: { mine, hidden: keys(data.patterns?.hidden), added: keys(data.patterns?.added) } };
 }
 
