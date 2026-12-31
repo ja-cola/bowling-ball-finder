@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z95";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z97";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1753,7 +1753,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z95");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z97");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2618,7 +2618,10 @@ async function renderRestore(code) {
 
 async function showLink(url, done) {
   const copied = await navigator.clipboard?.writeText(url).then(() => true, () => false);
-  $("#share-out").innerHTML = `${copied ? done : "아래 링크를 길게 눌러 복사하세요."}<input type="text" readonly value="${esc(url)}" aria-label="복사할 링크">`;
+  const out = $("#share-out");
+  // 링크를 만드는 사이 다른 화면으로 넘어갔으면 복사됐다는 것만 알린다
+  if (!out) { if (copied) toast("링크를 복사했어요"); return; }
+  out.innerHTML = `${copied ? done : "아래 링크를 길게 눌러 복사하세요."}<input type="text" readonly value="${esc(url)}" aria-label="복사할 링크">`;
 }
 
 document.querySelector(".top-tools").addEventListener("click", (e) => {
@@ -2758,7 +2761,7 @@ $("#brands").addEventListener("pointerout", (e) => {
 });
 
 // 누르면 로고가 살짝 커졌다가 원래 크기로 돌아온다. 커지기, 그대로 있기, 돌아오기(ms)
-const POP = { grow: 300, hold: 200, back: 400 };
+const POP = { grow: 300, hold: 200, back: 350 };
 async function popLogo(btn) {
   if (!btn.dataset.brand) return;
   const hovering = btn.matches(":hover") && matchMedia("(hover: hover)").matches;
@@ -2828,6 +2831,13 @@ logo.addEventListener("pointerenter", (e) => {
   logoTimer = setTimeout(strike, 1000);
 });
 logo.addEventListener("pointerleave", () => clearTimeout(logoTimer));
+// 로고를 누르면 찾던 조건까지 지우고 첫 화면을 새로 연다
+logo.addEventListener("click", (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  sessionStorage.removeItem(VIEW_KEY);
+  if (location.hash) location.assign(location.pathname); else location.reload();
+});
 // 마우스가 없는 폰에서는 20초마다 한 번 굴린다. 로고가 안 보이거나 창이 떠 있으면 건너뛴다
 if (matchMedia("(hover: none), (max-width: 640px)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   setInterval(() => {

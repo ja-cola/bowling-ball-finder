@@ -1142,3 +1142,57 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .leaving .play-text, .leaving .bag-lines { display: none; }
 #play .rack button { width: 47px; height: 47px; }
 #play .rack { gap: 6px; padding-block: 12px; }
+/* 컴퓨터: 추천은 왼쪽에 질문, 오른쪽에 결과. 스페어는 핀, 숫자, 레인을 나란히 */
+@media (min-width: 1081px) {
+  body:has(#pick-out) main, body:has(#detail .rack) main { max-width: 1440px; }
+  #detail:has(> #pick-out) { display: grid; grid-template-columns: 400px minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: 0 56px; align-items: start; }
+  #detail:has(> #pick-out) > .lane-head { grid-column: 1 / -1; }
+  #detail > .pick-mode { grid-column: 1; width: 100%; max-width: none; margin-top: 8px; }
+  #detail > .pick-form { grid-column: 1; margin-top: 14px; padding: 10px 20px 20px; border-radius: 20px; background: var(--surface); }
+  .pick-form .setup, .pick-form .hand { background: var(--surface-2); }
+  #detail > #pick-out { grid-column: 2; grid-row: 2 / span 2; }
+  #pick-out section { margin-top: 32px; }
+  #pick-out section:first-child { margin-top: 0; }
+  #pick-out > section:first-child > h2 { margin-top: 0; }
+  .pick-top { padding: 24px 28px 26px; border-radius: 24px; background: var(--surface); }
+  .pick-top .grid { grid-template-columns: minmax(0, 1fr); }
+  .pick-top .card { grid-template-columns: 190px minmax(0, 1fr) auto; gap: 28px; padding: 0; background: none; }
+  .pick-top .card .ball { width: 190px; height: 190px; }
+  .pick-top .card strong { font-size: 32px; line-height: 1.15; }
+  .pick-top .card strong ~ * { font-size: 17px; }
+  #detail:has(> .rack) { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 0 56px; align-items: start; }
+  #detail:has(> .rack) > .back { justify-self: start; }
+  #detail:has(> .rack) > .back, #detail:has(> .rack) > .lane-head { grid-column: 1 / -1; }
+  #detail > .rack { grid-column: 1; max-width: none; }
+  #detail > .spare-picks { grid-column: 1; }
+  #detail > #spare-out { grid-column: 2; grid-row: 3 / span 2; display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto auto 1fr; gap: 0 48px; margin-top: 24px; }
+  #spare-out > * { grid-column: 1; }
+  #spare-out > .specs { margin-top: 0; padding-top: 0; border-top: 0; }
+  #spare-out > .lane-fig { grid-column: 2; grid-row: 1 / span 4; margin-top: 0; }
+  #lane-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; margin: 28px 0 24px; }
+  #lane-form #pattern-box { display: contents; }
+  #lane-form > *, #lane-form #pattern-box > * { margin: 0; }
+  #lane-form .picked, #lane-form details[open] { grid-column: 1 / -1; }
+  #detail:has(> #pick-out) > .lane-head { margin-bottom: 26px; }
+  #detail:has(> .rack) { grid-template-rows: auto auto auto 1fr; }
+  #detail > .spare-picks { align-content: start; }
+  #pick-out .card { min-height: 128px; }
+  #pick-out section:not(.pick-top) .card .ball { width: 92px; height: 92px; }
+  #pick-out .card * { white-space: normal; }
+  #pick-out > .note, #pick-out > .tip { margin-top: 16px; }
+  #spare-out .specs dd { font-size: 64px; }
+}
+@media (min-width: 1081px) {
+  #lane-form > details:not([open]) { grid-column: auto; }
+  #pick-out section:not(.pick-top) .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+}
+@media (min-width: 1081px) and (max-width: 1360px) {
+  #detail:has(> #pick-out) { grid-template-columns: 360px minmax(0, 1fr); column-gap: 32px; }
+  #detail:has(> .rack) { grid-template-columns: 340px minmax(0, 1fr); column-gap: 32px; }
+  #detail > #spare-out { column-gap: 28px; }
+  #spare-out .specs { gap: 14px 24px; }
+  #spare-out .specs dd { font-size: 42px; }
+  .pick-top .card { grid-template-columns: 150px minmax(0, 1fr) auto; }
+  .pick-top .card .ball { width: 150px; height: 150px; }
+  .pick-top .card strong { font-size: 26px; }
+}
