@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z173";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z174";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z173";
+const APP_V = "20261231z174";
 {
   const pageV = document.querySelector('script[src*="app.js?v="]')?.src.match(/v=(\w+)/)?.[1];
   let tried = true;
@@ -294,10 +294,12 @@ const thumb = (b, cls = "") => {
 };
 // 작은 사진이 아직 없는 새 공은 원본으로 보여 준다
 document.addEventListener("error", (e) => {
-  const full = e.target.dataset?.full;
-  if (!full) return;
-  delete e.target.dataset.full;
-  e.target.src = full;
+  const img = e.target, full = img.dataset?.full;
+  if (full) { delete img.dataset.full; img.src = full; return; }
+  // 공 화면의 큰 사진이 안 열리면(사진을 올려 둔 곳에서 지워진 경우) 깨진 그림 표시 대신 뒤에 깔린 작은 사진을 보여 준다
+  if (img.tagName !== "IMG") return;
+  if (img.closest(".ball.cut")) img.remove();
+  else if (img.classList.contains("big") && !img.dataset.fell) { img.dataset.fell = "1"; img.src = img.style.backgroundImage.slice(5, -2); }
 }, true);
 
 // 판매 여부는 모르지만 어디에 나온 공인지는 아는 경우
@@ -1931,7 +1933,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z173");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z174");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
