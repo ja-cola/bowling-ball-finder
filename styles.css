@@ -13,19 +13,6 @@
   --ok: #30d158;
   color-scheme: dark;
 }
-[data-theme="light"] {
-  --bg: #f5f5f7;
-  --surface: #ffffff;
-  --surface-2: #fafafc;
-  --field: #ffffff;
-  --ink: #1d1d1f;
-  --ink-2: #6e6e73;
-  --ink-3: #86868b;
-  --line: #d2d2d7;
-  --link: #0066cc;
-  --ok: #1a7f37;
-  color-scheme: light;
-}
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--line) var(--bg); background: var(--bg); }
@@ -1237,3 +1224,26 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 @starting-style { #toast:not([hidden]) { opacity: 0; transform: translate(-50%, 14px); } }
 /* HOOK 막대: 점 왼쪽을 파랗게 채워 그래프처럼 보이게 */
 .meter .track { background: linear-gradient(90deg, var(--link) var(--at, 0%), var(--line) var(--at, 0%)); }
+/* 화이트 모드. My Bag의 '화면 색'에서 고른다 */
+.hand.theme-pick { grid-template-columns: repeat(3, 1fr); }
+:root[data-theme="light"] { --bg: #f2f2f7; --surface: #ffffff; --surface-2: #e8e8ed; --field: #ffffff; --ink: #1d1d1f; --ink-2: #48484a; --ink-3: #6e6e73; --line: #d1d1d6; --link: #0066cc; --action: #1d63f5; --on-action: #ffffff; --ok: #1a7f37; color-scheme: light; }
+[data-theme="light"] .top { background: rgba(242, 242, 247, 0.8); }
+[data-theme="light"] .nav a { background: rgba(255, 255, 255, 0.96); color: rgba(0, 0, 0, 0.82); box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.1), 0 6px 20px rgba(0, 0, 0, 0.16); }
+[data-theme="light"] .nav a[aria-current="page"] { background: #1d1d1f; color: #fff; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.3); }
+[data-theme="light"] .tip > summary span, [data-theme="light"] .tip > summary i, [data-theme="light"] .spec-more i { color: rgba(0, 0, 0, 0.56); }
+[data-theme="light"] :is(.role.missing h3 b, .photo-rule b, #photo-alert h2, .my-line .error, .care .due b, .tile .due) { color: #8f5300; }
+[data-theme="light"] .care .due progress::-webkit-progress-value { background: #b86e00; }
+[data-theme="light"] :is(.sale.soon, .status[data-status="출시 예정"]) { color: #7a5f00; }
+[data-theme="light"] :is(.tune p, .play-text) { color: #1a7f37; }
+[data-theme="light"] :is(.tune p.miss, .play-text.miss) { color: #8f5300; }
+[data-theme="light"] :is(#maker .danger, .maker-foot p) { color: #c4001a; }
+[data-theme="light"] .photo-check { background: #fff1d1; }
+[data-theme="light"] .photo-check.good { background: #dcf5e2; }
+[data-theme="light"] .rack button[aria-pressed="true"] { background: #1d1d1f; border-color: #1d1d1f; color: #fff; }
+[data-theme="light"] :is(.bag-lines button[aria-pressed="true"] small, .lane-form .picked small, .ways button[aria-pressed="true"]) { color: #c7c7cc; }
+[data-theme="light"] .picked .picked-go { color: #7cc0ff; }
+[data-theme="light"] .r1 h3 i { box-shadow: 0 0 0 1.5px #8e8e93; }
+[data-theme="light"] .shoe-body, [data-theme="light"] .shoe-lace { stroke: #c7c7cc; }
+[data-theme="light"] :is(.weights, .core-img.zoom, .core-img:hover) { box-shadow: 0 16px 44px rgba(0, 0, 0, 0.22); }
+/* 브랜드 로고는 어두운 바탕에 맞춰 만든 그림이라, 로고가 나오는 동안은 버튼을 어둡게 한다 */
+[data-theme="light"] .brands button.flash { background: #1d1d1f; border-radius: 12px; }

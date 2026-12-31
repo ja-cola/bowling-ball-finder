@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z121";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z122";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -366,6 +366,7 @@ function myPage() {
     + (empty.length ? `<p class="note my-empty">${empty.join(", ")}은 저장하면 여기에 모여요.</p>` : "")
     + (seen.length ? myPart("my-seen", "최근 본 공", grid(seen, null)) : "")
     + bagGaps()
+    + `<section class="my-part"><h2>화면 색</h2><div class="hand theme-pick" role="group" aria-label="화면 색">${[["auto", "기기 설정"], ["light", "화이트"], ["dark", "블랙"]].map(([k, t]) => `<button type="button" data-theme-set="${k}" aria-pressed="${themeMode() === k}">${t}</button>`).join("")}</div><p class="note">기기 설정은 폰이나 컴퓨터의 밝은·어두운 설정을 따라가요.</p></section>`
     + `<section class="my-part"><h2>백업하고 보내기</h2><p class="note">기록은 이 브라우저에만 있어요. 폰을 바꿀 땐 백업 링크를 쓰세요.</p>
       <div class="my-actions"><button type="button" class="primary" data-act="backup">내 기록 백업</button>${state.bag.size ? '<button type="button" class="ghost" data-act="share">볼링백만 보내기</button>' : ""}<button type="button" class="ghost" data-act="intro">사용법 다시 보기</button></div><output id="share-out"></output></section>`;
 }
@@ -1763,7 +1764,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z121");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z122");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2677,6 +2678,24 @@ async function showLink(url, done) {
   if (!out) { if (copied) toast("링크를 복사했어요"); return; }
   out.innerHTML = `${copied ? done : "아래 링크를 길게 눌러 복사하세요."}<input type="text" readonly value="${esc(url)}" aria-label="복사할 링크">`;
 }
+
+// 화면 색: 기기 설정 따라가기(auto), 화이트(light), 블랙(dark). 고르지 않았으면 폰은 기기 설정을 따라가고 컴퓨터는 블랙이다
+const THEME_KEY = "bowling-theme";
+const lightPref = matchMedia("(prefers-color-scheme: light)");
+const themeMode = () => localStorage.getItem(THEME_KEY) || (matchMedia("(max-width: 640px), (pointer: coarse)").matches ? "auto" : "dark");
+function applyTheme() {
+  const mode = themeMode(), light = mode === "light" || (mode === "auto" && lightPref.matches);
+  if (light) document.documentElement.dataset.theme = "light"; else delete document.documentElement.dataset.theme;
+  $('meta[name="theme-color"]').content = light ? "#f2f2f7" : "#000000";
+  for (const btn of document.querySelectorAll("[data-theme-set]")) btn.setAttribute("aria-pressed", btn.dataset.themeSet === mode);
+}
+lightPref.addEventListener("change", applyTheme);
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-theme-set]");
+  if (!btn) return;
+  localStorage.setItem(THEME_KEY, btn.dataset.themeSet);
+  applyTheme();
+});
 
 document.querySelector(".top-tools").addEventListener("click", (e) => {
   const act = e.target.closest("[data-top]")?.dataset.top;
