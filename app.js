@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z131";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z132";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -559,7 +559,7 @@ function renderDetail() {
   body += fold("brand", section(`${esc(b.brand)}의 다른 공`, grid(brandBalls.filter((o) => !lineIds.has(o.id)).slice(0, 8), null), "최근에 나온 순서예요."));
 
   el.innerHTML = `
-    <a class="back" href="#">목록으로</a>
+    ${backLink("")}
     <header class="hero">
       <div class="anno">${thumb(b, "big")}<span class="dot d1" aria-hidden="true">1</span><span class="dot d2" aria-hidden="true">2</span></div>
       <div class="hero-text">
@@ -1780,7 +1780,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z131");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z132");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1985,7 +1985,7 @@ function renderLane() {
   document.title = "오일 패턴, Ballog";
   const field = (id, label, hint, attrs) => `<label>${label}<input id="lane-${id}" inputmode="decimal" value="${esc(v[id])}" ${attrs}><small>${hint}</small></label>`;
   el.innerHTML = `
-    <a class="back" href="#">목록으로</a>
+    ${backLink("")}
     <header class="lane-head"><h1>오일 패턴</h1><a class="head-link" href="#spare">스페어 치는 법</a>
       <p class="lead">패턴을 고르면 어디 서서 어디를 볼지 나와요.</p></header>
     <form class="lane-form" id="lane-form">
@@ -2105,7 +2105,7 @@ function renderSpare() {
   document.body.dataset.view = "detail";
   document.title = "스페어 잡는 법, Ballog";
   $("#detail").innerHTML = `
-    <a class="back" href="#lane">오일 패턴으로</a>
+    ${backLink("#lane")}
     <header class="lane-head"><h1>스페어</h1><p class="lead">남은 핀을 누르면 어디 서서 어디를 보고 칠지 알려 드려요.</p></header>
     ${pinRack("pin", state.spare)}
     <div class="spare-picks">${SPARES.map((s) => `<button type="button" data-spare="${s.join()}">${s.join("-")}</button>`).join("")}<button type="button" data-spare="">지우기</button></div>
@@ -2168,7 +2168,7 @@ function renderCompare(ids) {
     verdict = `<p class="verdict">${role}</p><p class="note">${hook} ${roll}${score >= 40 ? ` 스펙은 ${score}%쯤 비슷해요.` : ""}</p>`;
   }
   el.innerHTML = `
-    <a class="back" href="#b=${a.id}">${esc(a.name)}로 돌아가기</a>
+    ${backLink(`#b=${a.id}`)}
     <header class="lane-head"><h1>공 비교</h1></header>
     <div class="vs-pick"><label for="vs-pick">비교할 공</label><input id="vs-pick" type="search" value="${b ? esc(b.label) : ""}" placeholder="제품명으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false">
       <div class="suggest" id="vs-suggest">${b ? "" : suggestions("", "vs", a.id)}</div>
@@ -2211,6 +2211,32 @@ function currentId() {
   return new URLSearchParams(location.hash.slice(1)).get("b") || "";
 }
 
+// 지나온 화면. 뒤로 가는 버튼은 첫 화면이 아니라 온 곳으로 돌아가고, 보던 자리도 되돌린다
+const trail = { list: [location.hash.replace(/^#$/, "")], scroll: new Map(), back: false };
+function noteMove(oldURL) {
+  const from = new URL(oldURL).hash.replace(/^#$/, ""), to = location.hash.replace(/^#$/, ""), t = trail.list;
+  trail.scroll.set(from, window.scrollY);
+  if (t.at(-2) === to) { t.pop(); trail.back = true; return; }
+  trail.back = false;
+  // 비교 화면 안에서 공을 고르거나 바꾸는 것은 같은 화면으로 친다
+  if (from.startsWith("#vs=") && to.startsWith("#vs=") && t.at(-1) === from) t[t.length - 1] = to;
+  else if (t.at(-1) !== to) t.push(to);
+  if (t.length > 40) t.shift();
+}
+function placeName(hash) {
+  if (hash === "") return "목록으로";
+  const known = { "#bag": "My Bag으로", "#pick": "추천으로", "#lane": "오일 패턴으로", "#spare": "스페어로" }[hash];
+  if (known) return known;
+  if (hash.startsWith("#vs=")) return "공 비교로";
+  const ball = hash.startsWith("#b=") && state.byId.get(new URLSearchParams(hash.slice(1)).get("b"));
+  return ball ? `${ball.name} 화면으로` : null;
+}
+// fallback: 링크로 바로 들어와서 온 곳이 없을 때 갈 곳
+function backLink(fallback) {
+  const prev = trail.list.at(-2), to = prev !== undefined && placeName(prev) ? prev : fallback;
+  return `<a class="back" href="${esc(to || "#")}">${esc(placeName(to))}</a>`;
+}
+
 function render() {
   // 자료를 받는 동안 메뉴를 누르면 여기서 멈추고, 다 받은 뒤 그 화면을 그린다
   if (!state.byLabel) return;
@@ -2233,6 +2259,12 @@ function render() {
     const last = state.lastId && document.querySelector(`.tile[href="#b=${state.lastId}"] .ball`);
     if (last) last.style.viewTransitionName = "ball";
     window.scrollTo(0, hash === "" || hash === "#" ? state.listScroll || 0 : 0);
+  }
+  // 뒤로 돌아온 화면은 보던 자리로
+  if (trail.back) {
+    trail.back = false;
+    const y = trail.scroll.get(hash.replace(/^#$/, ""));
+    if (y !== undefined) window.scrollTo(0, y);
   }
 }
 
@@ -3155,7 +3187,8 @@ $("#list").addEventListener("click", (e) => {
   for (const el of document.querySelectorAll("#list .ball")) el.style.viewTransitionName = "";
   tile.querySelector(".ball").style.viewTransitionName = "ball";
 });
-window.addEventListener("hashchange", () => {
+window.addEventListener("hashchange", (e) => {
+  noteMove(e.oldURL);
   if (!document.startViewTransition) { render(); return; }
   // 화면을 빨리 두 번 옮기면 앞의 움직임은 건너뛴다
   const move = document.startViewTransition(render);
