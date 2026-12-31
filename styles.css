@@ -412,10 +412,10 @@ section h2, .empty h2, .lane-side h2 { font-size: 34px; }
   .brand-head img { height: 60px; }
 }
 .brands button { position: relative; }
-.brands button.flash > span { animation: brand-name 1.6s ease both; }
-.brand-flash { position: absolute; left: 50%; top: 50%; height: 1.3em; width: 104%; object-fit: contain; transform: translate(-50%, -50%); pointer-events: none; animation: brand-logo 1.6s ease both; }
-@keyframes brand-name { 0% { opacity: 1; } 14%, 82% { opacity: 0; } 100% { opacity: 1; } }
-@keyframes brand-logo { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.86); } 14%, 82% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
+.brands button > span { transition: opacity 0.18s; }
+.brands button.flash > span { opacity: 0; }
+.brand-flash { position: absolute; left: 50%; top: 50%; height: 1.3em; width: 104%; object-fit: contain; transform: translate(-50%, -50%); pointer-events: none; opacity: 0; transition: opacity 0.18s; }
+.brands button.flash .brand-flash { opacity: 1; }
 .logo .word { display: inline-block; white-space: nowrap; }
 .logo .l { position: relative; display: inline-block; }
 .logo .l b { font-weight: inherit; }
@@ -1115,3 +1115,13 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .why { font-size: 16px; }
 .why .traits { color: var(--ink); }
 .method .tip > summary { font-weight: 400; }
+/* 넓은 화면: 레인 그림 오른쪽 아래가 비지 않게 접힌 칸들을 옆으로 올린다 */
+@media (min-width: 1081px), (min-width: 901px) and (min-height: 721px) {
+  #lane-out { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto repeat(7, min-content) 1fr; column-gap: 48px; }
+  #lane-out > * { grid-column: 1 / -1; min-width: 0; }
+  #lane-out > .bag-lines { grid-row: 1; }
+  #lane-out > .lane-view { display: contents; }
+  #lane-out .lane-fig { grid-column: 1; grid-row: 2 / span 8; }
+  #lane-out .lane-side { grid-column: 2; grid-row: 2; }
+  #lane-out > .jump, #lane-out > section:has(> .fold) { grid-column: 2; }
+}

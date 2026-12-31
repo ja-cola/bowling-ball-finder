@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z90";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z91";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1713,7 +1713,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z90");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z91");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2700,17 +2700,32 @@ async function onMyPage(e) {
 }
 $("#bagbar").addEventListener("click", onMyPage);
 $("#bag-gaps").addEventListener("click", onMyPage);
-function flashLogo(btn) {
-  if (!btn.dataset.brand || btn.querySelector(".brand-flash")) return;
-  const img = new Image();
-  img.className = "brand-flash";
-  img.alt = "";
-  img.onload = () => {
-    btn.append(img);
-    btn.classList.add("flash");
-    img.addEventListener("animationend", () => { img.remove(); btn.classList.remove("flash"); }, { once: true });
-  };
-  img.src = brandLogo(btn.dataset.brand);
+// 브랜드 이름 자리에 로고를 보여 준다. 마우스를 올린 동안 보이고, 폰에서는 누르면 잠깐 보인다
+function showLogo(btn) {
+  if (!btn?.dataset.brand) return;
+  if (!btn.querySelector(".brand-flash")) btn.append(Object.assign(new Image(), { className: "brand-flash", alt: "", src: brandLogo(btn.dataset.brand) }));
+  btn.dataset.logo = "1";
+  // 그림이 준비된 다음에 이름과 바꾼다. 로고를 못 받으면 이름을 그대로 둔다
+  return btn.querySelector(".brand-flash").decode().then(() => { if (btn.dataset.logo) btn.classList.add("flash"); }, () => {});
+}
+function hideLogo(btn) {
+  delete btn.dataset.logo;
+  btn.classList.remove("flash");
+}
+$("#brands").addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") showLogo(e.target.closest("button")); });
+$("#brands").addEventListener("pointerout", (e) => {
+  const btn = e.target.closest("button");
+  if (btn && e.pointerType === "mouse" && !btn.contains(e.relatedTarget)) hideLogo(btn);
+});
+
+// 누르면 로고가 살짝 커졌다가 원래 크기로 돌아온다
+async function popLogo(btn) {
+  if (!btn.dataset.brand) return;
+  const hovering = btn.matches(":hover") && matchMedia("(hover: hover)").matches;
+  clearTimeout(btn.logoTimer);
+  await showLogo(btn);
+  if (!calmMotion()) btn.querySelector(".brand-flash").animate([{ transform: "translate(-50%, -50%) scale(1)" }, { transform: "translate(-50%, -50%) scale(1.18)", offset: 0.4 }, { transform: "translate(-50%, -50%) scale(1)" }], { duration: 380, easing: "ease-in-out" });
+  if (!hovering) btn.logoTimer = setTimeout(() => hideLogo(btn), 1400);
 }
 
 const logo = document.querySelector(".logo");
@@ -2910,7 +2925,7 @@ $("#brands").addEventListener("click", (e) => {
   const btn = e.target.closest("button");
   if (!btn) return;
   $("#f-brand").value = btn.dataset.brand;
-  flashLogo(btn);
+  popLogo(btn);
   for (const el of $("#brands").children) el.setAttribute("aria-pressed", el === btn);
   state.shown = PAGE_SIZE;
   renderList();
