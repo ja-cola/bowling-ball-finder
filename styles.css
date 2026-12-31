@@ -1354,3 +1354,9 @@ button.quick-line { border: 0; font: inherit; text-align: left; cursor: pointer;
 @media (min-width: 641px) { .to-top { bottom: 28px; right: 28px; } }
 /* 폰 카드: 판매 표시가 없는 카드도 이름이 같은 높이에서 시작하게 그 줄만큼 비워 둔다 */
 @media (max-width: 640px) { .tile:not(:has(.sale))::before { content: ""; order: 0; height: 24px; flex: none; } }
+/* 폰: 필터가 열려 있는 동안에는 아래 메뉴를 숨기고, '○○개 보기' 줄을 화면 맨 아래에 붙인다(그 사이로 아래 내용이 비치지 않게) */
+@media (max-width: 640px) {
+  body:has(#filter-panel:not([hidden])) .nav { display: none; }
+  body:has(#filter-panel:not([hidden])) .filter-foot { bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); border-radius: 0; }
+  body:has(#filter-panel:not([hidden])) .to-top { display: none; }
+}

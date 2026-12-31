@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z167";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z168";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1137,7 +1137,7 @@ function scoreBox(saved) {
   const games = saved.games ?? [];
   return `<div class="scores"><h3>게임 점수</h3>
     <div class="score-add"><input id="my-score" type="number" inputmode="numeric" min="0" max="300" step="1" placeholder="예: 213" aria-label="이 라인으로 친 게임 점수"><button type="button" class="ghost" data-act="score-add">적기</button></div>
-    <p class="note" id="score-sum">${games.length ? scoreSum(games) : "이 라인으로 친 점수를 적어 두면 어떤 패턴에서 어떤 공이 잘 맞았는지 쌓여요."}</p>
+    <p class="note" id="score-sum">${games.length ? scoreSum(games) + (games.length > 8 ? ". 아래는 최근 8게임이에요." : "") : "이 라인으로 친 점수를 적어 두면 어떤 패턴에서 어떤 공이 잘 맞았는지 쌓여요."}</p>
     ${games.length ? `<ol class="score-list">${games.slice(-8).map((g) => `<li><b>${g.s}</b><small>${Number(g.d.slice(5, 7))}.${Number(g.d.slice(8))}</small></li>`).join("")}</ol><button type="button" class="text-btn" data-act="score-undo">마지막 점수 지우기</button>` : ""}</div>`;
 }
 function onScore(act) {
@@ -1916,7 +1916,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z167");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z168");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
