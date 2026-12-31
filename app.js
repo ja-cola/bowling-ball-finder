@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z83";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z84";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -608,11 +608,11 @@ const tuneNow = () => (state.tune?.key === tuneKey() ? state.tune : { key: tuneK
 
 // 서는 곳과 겨냥을 옮긴 만큼 꺾이는 곳과 핀 도착점이 얼마나 움직이는지. 꺾인 뒤 휘는 양은 같다고 본다
 function tuneLine(line, plan, ball) {
-  const { stand, arrow, feel = 1, zero = 0 } = tuneNow();
+  const { stand, arrow, feel = line.feel ?? 1, zero = 0 } = tuneNow();
   if (line.physics) {
     const at = (ds, da) => simulate(plan, ball, layOf(line.stand + ds, line.arrow + da), line.arrow + da, rollAxis(), feel);
     const start = at(0, 0), next = at(1, 0), perBoard = start.gutter || next.gutter ? null : next.hit - start.hit;
-    if (!stand && !arrow && feel === 1) return { ...line, off: start.hit - POCKET, perBoard, tuned: false };
+    if (!stand && !arrow && feel === (line.feel ?? 1)) return { ...line, off: start.hit - POCKET, perBoard, tuned: false };
     const now = at(stand, arrow);
     return { ...line, ...now, feel, stand: line.stand + stand, arrow: line.arrow + arrow, lay: layOf(line.stand + stand, line.arrow + arrow), off: now.gutter ? 99 : now.hit - POCKET, perBoard, tuned: true };
   }
@@ -646,25 +646,21 @@ function hitBar(line) {
 
 // 맞은 모양을 보고 이 레인이 공을 얼마나 잡는지 다시 맞춘 다음, 포켓으로 돌아오는 가장 작은 이동을 찾는다.
 // 옮기는 규칙은 USBC를 따른다: 빗나간 쪽으로 서고 에임은 그대로, 많이 옮길 때는 발 2보드에 에임 1보드
-function moveFor(miss, plan, ball, line, feel) {
+function moveFor(miss, plan, ball, line) {
   const dir = Math.sign(miss), run = (f, s, a) => simulate(plan, ball, layOf(s, a), a, rollAxis(), f);
   if (line.physics) {
-    let best = null;
-    for (let f = feel * 0.5; f <= feel * 1.8; f += feel * 0.01) {
-      const r = run(f, line.stand, line.arrow), gap = r.gutter ? 99 : Math.abs(r.hit - POCKET - miss);
-      if (!best || gap < best.gap) best = { f, gap };
-    }
-    if (best.gap < 0.6) {
+    const real = feelFor(plan, ball, line.stand, line.arrow, POCKET + miss);
+    if (real) {
       let move = null;
       for (const ds of [0.5, 1, 1.5, 2, 3, 4, 5, 6]) for (const da of [0, ds / 2]) {
         const s = line.stand + dir * ds, a = line.arrow + dir * da;
         if (da % 0.5 || s < 1 || s > 39 || a < 1) continue;
-        const r = run(best.f, s, a);
+        const r = run(real, s, a);
         if (r.gutter) continue;
         const cost = Math.abs(r.hit - POCKET) + ds * 0.06 + (da ? 0.15 : 0) + (ds % 1 || da % 1 ? 0.15 : 0) + (r.angle < 3 ? 0.4 : 0);
         if (!move || cost < move.cost) move = { cost, ds: dir * ds, da: dir * da, off: Math.abs(r.hit - POCKET) };
       }
-      if (move && move.off <= 1) return { ...move, feel: best.f };
+      if (move && move.off <= 1) return { ...move, feel: real };
     }
   }
   return Math.abs(miss) > 2 ? { ds: dir * 2, da: dir } : { ds: dir, da: 0 };
@@ -673,8 +669,8 @@ function moveFor(miss, plan, ball, line, feel) {
 function onHit(kind) {
   if (kind === "corner") { state.corner = !state.corner; drawTune('[data-hit="corner"]'); return; }
   const plan = lanePlan(state.lane), ball = findBall(state.lane.ball), base = lineToUse(plan, ball), line = tuneLine(base, plan, ball), now = tuneNow();
-  const [name, miss] = HITS[kind], move = moveFor(miss, plan, ball, line, now.feel ?? 1);
-  const next = { ...now, stand: now.stand + move.ds, arrow: now.arrow + move.da, feel: move.feel ?? now.feel ?? 1 };
+  const [name, miss] = HITS[kind], move = moveFor(miss, plan, ball, line);
+  const next = { ...now, stand: now.stand + move.ds, arrow: now.arrow + move.da, ...(move.feel && { feel: move.feel }) };
   if (line.stand + move.ds < 1 || line.stand + move.ds > 39) { toast("더 옮길 자리가 없어요. 공을 바꿔 보세요"); return; }
   state.corner = false;
   next.said = { why: name ? `${name} 맞았으면` : `살짝 ${miss < 0 ? "얇게" : "두껍게"} 맞은 거예요.`, stand: [line.stand, line.stand + move.ds], arrow: [line.arrow, line.arrow + move.da] };
@@ -783,8 +779,8 @@ function onTune(value) {
 // 바깥쪽, 추천, 안쪽 가운데 고른 라인으로 옮긴다
 function onWay(value) {
   const [stand, arrow] = value.split(",").map(Number);
-  const { feel = 1 } = tuneNow();
-  state.tune = stand || arrow || feel !== 1 ? { key: tuneKey(), stand, arrow, feel } : null;
+  const { feel } = tuneNow();
+  state.tune = stand || arrow || feel ? { key: tuneKey(), stand, arrow, ...(feel && { feel }) } : null;
   drawTune(`[data-way="${value}"]`);
 }
 
@@ -838,6 +834,20 @@ const handSide = () => (isLeft() ? "왼쪽" : "오른쪽");
 const lineKey = () => `${isLeft() ? "L" : "R"}|${state.lane.preset === "custom" ? `custom ${state.lane.length}` : state.lane.preset}`;
 
 // 저장한 라인이 있으면 그대로 쓰고, 없으면 계산한 라인을 지금까지 저장한 라인과의 평균 차이만큼 옮긴다
+// 그 자리에서 던졌을 때 공이 goal 보드로 들어가려면 레인이 계산보다 얼마나 더 잡아야 하는지. 못 맞추면 null
+const feels = new Map();
+function feelFor(plan, ball, stand, arrow, goal) {
+  const key = JSON.stringify([tuneKey(), ball?.id, stand, arrow, goal]);
+  if (feels.has(key)) return feels.get(key);
+  // 거터로 빠지면 마지막으로 있던 보드를 본다
+  const hit = (f) => { const r = simulate(plan, ball, layOf(stand, arrow), arrow, rollAxis(), f); return r.gutter ? r.path.at(-1)[1] : r.hit; };
+  let lo = 0.4, hi = 2;
+  for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2; if (hit(mid) < goal) lo = mid; else hi = mid; }
+  const feel = Math.abs(hit(lo) - goal) < 0.6 ? lo : null;
+  feels.set(key, feel);
+  return feel;
+}
+
 function lineToUse(plan, ball) {
   const calc = lineFor(plan, ball);
   const saved = state.lines.find((x) => x.key === lineKey() && x.ball === (ball?.id ?? ""));
@@ -857,9 +867,12 @@ function lineToUse(plan, ball) {
   const stand = clamp(calc.stand + shift("stand"), 5, 39), arrow = clamp(calc.arrow + shift("arrow"), 2, 35);
   const lay = layOf(stand, arrow), moved = { stand: stand - calc.stand, arrow: arrow - calc.arrow };
   if (!calc.physics) return { ...calc, calc, count, stand, arrow, lay, moved };
-  // 옮긴 자리가 이 사람에게는 포켓이므로, 계산한 길도 포켓에 오도록 맞춘다
-  const shifted = simulate(plan, ball, lay, arrow), bend = shifted.gutter ? 0 : shifted.hit - calc.hit;
-  return { ...calc, ...shifted, calc, count, stand, arrow, lay, moved, path: shifted.path.map(([ft, board]) => [ft, board - bend * (ft / 60) ** 2]) };
+  // 옮긴 자리가 이 사람에게는 포켓이므로, 레인이 공을 잡는 정도를 그 자리에서 포켓에 들어가도록 다시 맞춘다
+  const feel = moved.stand || moved.arrow ? feelFor(plan, ball, stand, arrow, POCKET) : 1;
+  if (!feel) return { ...calc, calc, count };
+  // 바깥쪽, 안쪽도 같은 만큼 옮기고, 그래도 포켓에 들어가는 것만 남긴다
+  const ways = calc.ways.filter((x) => { const s = stand + x.stand, a = arrow + x.arrow, r = simulate(plan, ball, layOf(s, a), a, rollAxis(), feel); return s <= 39 && a >= 1 && !r.gutter && Math.abs(r.hit - POCKET) <= 1; });
+  return { ...calc, ...simulate(plan, ball, lay, arrow, rollAxis(), feel), feel, calc, count, stand, arrow, lay, moved, ways };
 }
 
 function myLineBox(line, ball) {
@@ -1552,7 +1565,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z83");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z84");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
