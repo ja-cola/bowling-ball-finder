@@ -1,0 +1,1 @@
+window.probeClassic = 1;

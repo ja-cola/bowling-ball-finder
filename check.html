@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ballog 점검</title>
+<style>body{margin:0;padding:20px 16px 60px;background:#000;color:#fff;font:17px/1.5 system-ui,sans-serif}h1{font-size:22px;margin:0 0 6px}p{margin:0 0 14px;color:#aaa;font-size:15px}ol{margin:0;padding:0;list-style:none}li{display:grid;grid-template-columns:34px 1fr;gap:4px 8px;padding:10px 0;border-top:1px solid #333}li b{font-size:20px}li span{font-size:16px}li small{grid-column:2;color:#999;font-size:14px;word-break:break-all}.ok b{color:#30d158}.no b{color:#ff453a}</style>
+</head>
+<body>
+<h1>Ballog 점검</h1>
+<p>프로그램 파일을 여러 방법으로 불러 봐요. 이 화면을 끝까지 내려서 사진으로 보내 주세요.</p>
+<ol id="out"></ol>
+<p id="env" style="margin-top:16px"></p>
+<script>
+(function () {
+  var out = document.getElementById("out"), n = 0, ver = "20261231z186";
+  function row(name, p) {
+    var li = document.createElement("li"), i = ++n;
+    li.innerHTML = "<b>…</b><span></span><small></small>";
+    li.children[1].textContent = i + ". " + name;
+    out.appendChild(li);
+    var done = false;
+    function set(ok, why) { if (done) return; done = true; li.className = ok ? "ok" : "no"; li.children[0].textContent = ok ? "O" : "X"; li.children[2].textContent = why || ""; }
+    setTimeout(function () { set(false, "8초 동안 응답 없음"); }, 8000);
+    try { p.then(function (v) { set(true, v || ""); }, function (e) { set(false, String(e && (e.name + ": " + e.message)).slice(0, 110)); }); } catch (e) { set(false, String(e)); }
+  }
+  function imp(u) { return import(u).then(function (m) { return m.ok === 1 || m.CENTER ? "" : "내용이 다름"; }); }
+  function tag(src, type) { return new Promise(function (yes, no) { var s = document.createElement("script"); if (type) s.type = type; s.src = src; s.onload = function () { yes(""); }; s.onerror = function () { no(new Error("불러오기 실패")); }; document.head.appendChild(s); }); }
+  var k = "?k=" + Date.now();
+  row("읽기(fetch) probe/app.js?v=1", fetch("probe/app.js?v=1").then(function (r) { return r.status + ""; }));
+  row("모듈 probe/app.js?v=1", imp("./probe/app.js?v=1"));
+  row("모듈 probe/app.js", imp("./probe/app.js"));
+  row("모듈 probe/main.js?v=1", imp("./probe/main.js?v=1"));
+  row("모듈 probe/main.js", imp("./probe/main.js"));
+  row("모듈 probe/ballog.js", imp("./probe/ballog.js"));
+  row("모듈 probe/physics.js", imp("./probe/physics.js"));
+  row("모듈 probe/a.mjs", imp("./probe/a.mjs"));
+  row("모듈 진짜 physics.js?v=" + ver, imp("./physics.js?v=" + ver));
+  row("일반 스크립트 probe/classic.js", tag("probe/classic.js" + k));
+  row("모듈 태그 probe/main.js", tag("probe/main.js" + k, "module"));
+  row("blob 주소로 모듈", imp(URL.createObjectURL(new Blob(["export const ok = 1;"], { type: "text/javascript" }))));
+  row("data 주소로 모듈", imp("data:text/javascript,export const ok = 1;"));
+  row("화면에 적은 모듈", new Promise(function (yes, no) { window.probeInline = yes; var s = document.createElement("script"); s.type = "module"; s.textContent = "window.probeInline('');"; document.head.appendChild(s); setTimeout(function () { no(new Error("실행 안 됨")); }, 3000); }));
+  row("화면에 적은 일반 스크립트", new Promise(function (yes, no) { window.probeInline2 = yes; var s = document.createElement("script"); s.textContent = "window.probeInline2('');"; document.head.appendChild(s); setTimeout(function () { no(new Error("실행 안 됨")); }, 3000); }));
+  document.getElementById("env").textContent = (navigator.standalone ? "홈 화면 앱" : "브라우저") + " · " + navigator.userAgent.replace(/^Mozilla\/5\.0 /, "").slice(0, 120);
+})();
+</script>
+</body>
+</html>
