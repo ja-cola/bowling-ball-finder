@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z80";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z81";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -162,9 +162,18 @@ function reason(base, other) {
   return parts.join(", ");
 }
 
+// 자료마다 다르게 적힌 마감을 한 가지로 맞춘다. "4,000"을 그대로 두면 숫자로 읽지 못해 표면이 거칠게 계산된다
+const tidy = (text) => text.replace(/[®™©]/g, "").replace(/\s+/g, " ").trim();
+const tidyFinish = (finish) => finish && tidy(tidy(finish).replace(/(\d),(\d{3})(?!\d)/g, "$1$2").replace(/siaa?ir/gi, "Siaair").replace(/micro[\s-]*pad/gi, "Micro Pad")
+  .replace(/(\d)\s*-?\s*grit\b/gi, "$1").replace(/\b(polished|polish|compound|crown|factory|abralon)\b/gi, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase())
+  .replace(/(\d)(?:\s*(?:,|&|\/|\band\b))+\s*(?=\d)/gi, "$1, ").replace(/(?<!\bw)\s*\/\s*/gi, ", ").replace(/\s*,\s*/g, ", "));
+const tidyCover = (cover) => cover && tidy(cover).replace(/\b(Urethane|Particle)( \1\b)+/gi, "$1");
+
 function prepare(all, cores) {
   const raw = all.filter((b) => b.group !== "기타 브랜드" || SOLD_IN_KOREA.has(b.brand));
   for (const b of raw) {
+    b.finish = tidyFinish(b.finish);
+    b.coverstock = tidyCover(b.coverstock);
     b.year = (b.released || b.usbc || "").slice(0, 4);
     b.recent = Number(b.year) >= 2020;
     b.hasSpec = b.rg !== null && b.diff !== null;
@@ -1461,7 +1470,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z80");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z81");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
