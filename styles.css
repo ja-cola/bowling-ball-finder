@@ -982,7 +982,7 @@ button.picked { position: relative; width: 100%; border: 0; font: inherit; text-
   .nav { gap: 4px; padding-inline: 8px; }
   .nav a { font-size: 14px; }
   .line-bar { padding-inline: 12px; }
-  .line-bar span { font-size: 13px; }
+  .line-bar span { font-size: 14px; }
   .line-bar b { font-size: 19px; }
   .head-link { padding: 0 12px; font-size: 14px; }
 }
