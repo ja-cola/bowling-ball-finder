@@ -928,7 +928,7 @@ dialog { word-break: keep-all; overflow-wrap: anywhere; }
 .my-counts [data-make] b { color: var(--ink-2); }
 .my-empty { margin-top: 28px; }
 /* 폰에서는 레인 그림이 첫 화면에 보이도록 위쪽을 얇게 한다 */
-@media (max-width: 640px) {
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) {
   body:has(#lane-form) main { padding-top: 14px; }
   body:has(#lane-form) .lane-head h1 { font-size: 26px; }
   body:has(#lane-form) .lane-head .lead { display: none; }
@@ -968,3 +968,15 @@ button.picked { position: relative; width: 100%; border: 0; font: inherit; text-
 @media (max-width: 640px) { #toast { bottom: calc(82px + env(safe-area-inset-bottom)); } body:has(.line-bar) #toast { bottom: calc(150px + env(safe-area-inset-bottom)); } }
 @media (prefers-reduced-motion: no-preference) { #toast { animation: toast-in 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); } }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 14px); } }
+/* 폰을 가로로 돌리면 왼쪽에 레인, 오른쪽에 조절 버튼 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .top, body > header { position: static; }
+  .line-bar { display: none; }
+  body:has(.line-bar) { padding-bottom: 24px; }
+  body:has(#lane-form) .back, #detail:has(.rack) .back { display: none; }
+  .lane-view { grid-template-columns: minmax(0, 1fr); }
+  #lane-out .lane-fig { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 28px; align-content: start; max-width: none; }
+  #lane-out .lane-svg { grid-column: 1; grid-row: 1 / span 5; width: auto; height: calc(100svh - 24px); min-height: 290px; max-width: none; max-height: none; margin: 0; }
+  #lane-out .lane-fig > :not(.lane-svg) { grid-column: 2; margin: 0; }
+  #lane-out .lane-fig { scroll-margin-top: 12px; }
+}

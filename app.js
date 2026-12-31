@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z75";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z76";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1452,7 +1452,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z75");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z76");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1942,17 +1942,37 @@ async function load() {
   document.body.dataset.view = "detail";
   el.innerHTML = '<div class="empty"><p>공 목록을 불러오고 있어요</p></div>';
   try {
-    const res = await fetch("data/balls.json");
+    // 자료 다섯 개를 한꺼번에 받는다. index.html이 미리 받기 시작한다
+    const side = Promise.all(["data/cores.json", "data/patterns.json", "data/photos.json", "data/fixes.json"].map((url) => fetch(url).then((r) => (r.ok ? r.json() : null), () => null)));
+    const res = await fetch("data/list.json");
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     state.exported = data.exported;
-    const [cores, presets, circles, fixes] = await Promise.all(["data/cores.json", "data/patterns.json", "data/photos.json", "data/fixes.json"].map((url) => fetch(url).then((r) => (r.ok ? r.json() : null), () => null)));
+    const [cores, presets, circles, fixes] = await side;
     state.circles = circles ?? {};
     // 노션 도감에 아직 옮기지 못한 권장 레인, 외피, 판매 상태
     for (const b of data.balls) {
+      // 원본 사진 주소가 올 때까지는 목록의 작은 사진을 쓴다
+      b.photo = b.bare ? "" : small(b);
+      b.source = "";
       Object.assign(b, fixes?.[b.id]);
       if (b.released > dayText(0)) b.status = "출시 예정";
     }
+    const fill = fetch("data/rest.json").then((r) => (r.ok ? r.json() : {}), () => ({})).then((rest) => {
+      for (const b of data.balls) {
+        const [photo, source] = rest[b.id] ?? [];
+        if (photo && !fixes?.[b.id]?.photo) b.photo = photo;
+        if (source) b.source = source;
+      }
+      // 이미 그린 목록 사진에도 원본 주소를 적어 둔다. 그래야 나중에 같은 칸으로 보고 다시 그리지 않는다
+      for (const img of document.querySelectorAll("img[data-full]")) {
+        const ball = state.byId.get(img.getAttribute("src").match(/^thumbs\/(\w+)\.webp/)?.[1]);
+        if (ball) img.dataset.full = ball.photo;
+      }
+    });
+    // 공 화면이나 비교 화면으로 바로 들어왔으면 원본 주소까지 기다린다
+    if (/[#&](b|vs)=/.test(location.hash)) await fill;
+    else fill.then(() => { if (/[#&](b|vs)=/.test(location.hash)) render(); });
     prepare(data.balls, cores ?? {});
     preparePatterns(presets ?? []);
   } catch {
@@ -1965,7 +1985,8 @@ async function load() {
   fillSelect($("#f-cover"), tally("cover"));
   const brandRank = (v) => (BRAND_ORDER.indexOf(v) + 1) || BRAND_ORDER.length + 1;
 $("#brands").innerHTML = ["", ...tally("brand").sort((a, b) => brandRank(a) - brandRank(b))].map((v) => `<button type="button" data-brand="${esc(v)}" aria-pressed="${v === ""}"><span>${esc(v || "전체")}</span></button>`).join("");
-  for (const v of tally("brand")) new Image().src = brandLogo(v);
+  // 로고는 첫 화면이 다 뜬 뒤에 받는다
+  setTimeout(() => { for (const v of tally("brand")) new Image().src = brandLogo(v); }, 2500);
   brandEdges();
   bringView();
   render();
