@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z141";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z142";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1766,7 +1766,7 @@ const TOP_FIELDS = { length: ["패턴 길이 (피트)", 30, 55, 1], drop: ["후�
 function draftResult() {
   const p = draftPattern(state.draft);
   const t = oilTotals(p);
-  return `<svg viewBox="0 0 156 390" role="img" aria-label="지금 넣은 값으로 그린 오일 모양"><rect class="lane-wood" y="22" width="156" height="360"/><g class="lane-oil">${oilCells(weigh(p))}</g><line class="lane-end" x1="0" x2="156" y1="${22 + (60 - p.length) * 6}" y2="${22 + (60 - p.length) * 6}"/></svg>
+  return `<svg viewBox="0 ${top} 156 ${LANE_LEN}" role="img" aria-label="지금 넣은 값으로 그린 오일 모양"><rect class="lane-wood" y="${top}" width="156" height="${LANE_LEN}"/><g class="lane-oil">${oilCells(weigh(p))}</g><line class="lane-end" x1="0" x2="156" y1="${yOf(p.length)}" y2="${yOf(p.length)}"/></svg>
     <dl><div><dt>총 오일량</dt><dd>${t.volume}mL</dd></div><div><dt>비율</dt><dd>${t.ratio ? `${t.ratio}:1` : "-"}</dd></div><div><dt>전진 오일</dt><dd>${(p.f.at(-1)?.[6] ?? 0).toFixed(1)}피트까지</dd></div><div><dt>후진 오일</dt><dd>${p.r.length ? `${p.r[0][5].toFixed(1)} → ${p.r.at(-1)[6].toFixed(1)}피트` : "-"}</dd></div></dl>`;
 }
 
@@ -1798,7 +1798,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z141");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z142");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
