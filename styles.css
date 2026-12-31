@@ -1319,3 +1319,5 @@ button.quick-line { border: 0; font: inherit; text-align: left; cursor: pointer;
   #bagbar > .my-card { width: calc(50% - 11px); align-self: flex-start; }
   #bagbar > .theme-card { margin-top: 0; }
 }
+#me-balance:empty { display: none; }
+#me-balance { margin-top: 8px; }

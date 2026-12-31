@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z151";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z152";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -312,6 +312,19 @@ const memoText = (memo) => memo.split(" / ").map((part) => MEMO_WORDS.reduce((te
 const specLine = (b) => [b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `Diff ${b.diff.toFixed(3)}` : "스펙 자료 없음"].filter(Boolean).join(", ");
 
 const hasProfile = () => Number(state.profile.speed) > 0 && Number(state.profile.rpm) > 0;
+// 구속과 회전수의 균형. 손에서 나갈 때 27~29km/h(17~18마일)에 300~350 RPM, 1마일 빨라질 때마다 50 RPM씩이 균형이라는 어림 기준이다
+// (bowlingball.com BowlVersity "Ball Speed Versus Rev Rate", MOTIV "Am I rev or speed dominant")
+function balanceOf(speed, rpm) {
+  if (!(Number(speed) > 0 && Number(rpm) > 0)) return null;
+  const mph = Number(speed) / 1.609, low = Math.round((50 * mph - 550) / 10) * 10, high = low + 50;
+  const kind = rpm > high + 25 ? "rev" : rpm < low - 25 ? "speed" : "even";
+  return { kind, low: Math.max(100, low), high: Math.max(150, high) };
+}
+const BALANCE_TEXT = { even: "구속과 회전이 균형 잡힌 편이에요.", rev: "구속에 비해 회전이 많은 편이에요. 공이 일찍 꺾이니 펄이나 약한 공이 다루기 쉬워요.", speed: "회전에 비해 구속이 빠른 편이에요. 공이 덜 꺾이니 솔리드나 강한 공이 맞아요." };
+function balanceNote(speed, rpm) {
+  const b = balanceOf(speed, rpm);
+  return b ? tip("balance", BALANCE_TEXT[b.kind], `구속 ${speed}km/h면 회전수 ${b.low}~${b.high} RPM쯤이 균형이에요. 프로샵에서 흔히 쓰는 어림 기준이고, 구속은 손에서 나갈 때 값이라 전광판 숫자보다 조금 빨라요. 추천과 라인 계산에는 구속과 회전수가 그대로 들어가요.`) : "";
+}
 const profileNote = () => (hasProfile() ? "적어 뒀어요. 오일 패턴 화면이 이 값으로 시작해요." : "둘 다 적어 두면 오일 패턴 화면이 이 값으로 시작해요.");
 
 function filterChips() {
@@ -358,7 +371,7 @@ function myProfile() {
   return `<details class="my-card" data-keep="me"${open ? " open" : ""}><summary><h2>내 투구</h2><span id="me-sum">${esc(profileLine())}</span></summary>
       <div class="profile"><label>구속 (km/h)<input id="me-speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>회전수 (RPM)<input id="me-rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 350"></label></div>
       ${seg("hand", isLeft() ? "left" : "right", [["right", "오른손"], ["left", "왼손"]], "던지는 손")}<span class="set-title">공 회전 방향</span>${seg("axis", rollAxis(), ROLLS, "공 회전 방향")}<span class="set-title">스텝</span>${seg("walk", walkDrift() ? "angle" : "straight", WALKS, "걸어 들어가는 방향")}${gapField()}
-      <p class="note" id="me-note">${profileNote()}</p>${rpmMeter()}</details>
+      <p class="note" id="me-note">${profileNote()}</p><div id="me-balance">${balanceNote(state.profile.speed, state.profile.rpm)}</div>${rpmMeter()}</details>
     <details class="my-card theme-card" data-keep="theme"${state.open.theme ? " open" : ""}><summary><h2>화면 색</h2><span id="theme-sum">${THEME_NAMES[themeMode()]}</span></summary><div class="hand theme-pick" role="group" aria-label="화면 색">${Object.entries(THEME_NAMES).map(([k, t]) => `<button type="button" data-theme-set="${k}" aria-pressed="${themeMode() === k}">${t}</button>`).join("")}</div><p class="note">기기 설정은 폰이나 컴퓨터의 밝은·어두운 설정을 따라가요.</p></details>
     <div class="my-counts">${counts.map(([to, name, n]) => `<button type="button" ${n || to === "#my-balls" ? "data-go" : "data-make"}="${to}"><b>${n}</b>${name}</button>`).join("")}</div>
     <div class="my-head"><h2 class="my-title" id="my-balls">내 볼링공</h2>${bagBalls().length > 1 ? `<a class="head-link" href="#vs=${[...bagBalls()].sort((a, b) => b.hook - a.hook).slice(0, 2).map((b) => b.id).join(",")}">내 공끼리 비교</a>` : ""}</div>`;
@@ -1651,7 +1664,7 @@ function renderPick() {
       ${ask(["step", "어떤 공을 찾으세요?", PICK_STEP])}`
     : `${PICK_ASK.map(ask).join("")}
       <details class="setup pick-more" data-keep="pick"${state.open.pick ? " open" : ""}><summary><span>구속, 회전수, 브랜드</span><b>바꾸기</b></summary><div>
-      <div class="profile"><label>구속 (km/h)<input data-pick-num="speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>회전수 (RPM)<input data-pick-num="rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 300"></label><p class="note">모르면 비워 두세요. 26km/h, 300 RPM으로 볼게요.</p></div>
+      <div class="profile"><label>구속 (km/h)<input data-pick-num="speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>회전수 (RPM)<input data-pick-num="rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 300"></label><p class="note">모르면 비워 두세요. 26km/h, 300 RPM으로 볼게요.</p>${balanceNote(state.profile.speed, state.profile.rpm)}</div>
       <label class="pick-brand">브랜드<select data-pick-brand><option value="">전체</option>${brands.map((b) => `<option${b === state.pick.brand ? " selected" : ""}>${esc(b)}</option>`).join("")}</select></label></div></details>`;
   $("#detail").innerHTML = `
     <header class="lane-head"><h1>볼링공 추천</h1></header>
@@ -1808,7 +1821,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z151");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z152");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2703,6 +2716,7 @@ $("#bagbar").addEventListener("input", (e) => {
     localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
   }
   $("#me-note").textContent = profileNote();
+  $("#me-balance").innerHTML = balanceNote(state.profile.speed, state.profile.rpm);
   $("#me-sum").textContent = profileLine();
 });
 const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
