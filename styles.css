@@ -1383,3 +1383,12 @@ html { -webkit-tap-highlight-color: transparent; }
 [data-theme="light"] .theme-switch i { transform: none; }
 .theme-switch:active i { scale: 0.92; }
 @media (prefers-reduced-motion: reduce) { .theme-switch i { transition: none; } }
+/* 폰에서는 버튼 네 개(스위치, 검색, 찜, 도움말)가 로고와 한 줄에 들어가야 한다. 좁을수록 스위치, 버튼, 로고를 조금씩 줄인다 */
+@media (max-width: 420px) { .top-tools { gap: 4px; } .top-tools .theme-switch { width: 52px; } .theme-switch i { transform: translateX(18px); } .theme-switch .sun { left: 7px; } .theme-switch .moon { right: 7px; } }
+@media (max-width: 400px) { .top-tools { gap: 3px; } .top-tools button { min-width: 40px; padding: 0 8px; } .top-tools .theme-switch { width: 48px; padding: 0; } .theme-switch i { transform: translateX(14px); } .theme-switch .sun { left: 5px; } .theme-switch .moon { right: 5px; } .logo { gap: 6px; font-size: 23px; } .logo svg:first-child { width: 26px; height: 26px; } }
+@media (max-width: 520px) { .top { gap: 8px; } .top-tools [data-top="wish"] { gap: 3px; padding: 0 8px; } }
+@media (max-width: 400px) { .top-tools [data-top="wish"] { padding: 0 6px; } }
+@media (max-width: 359px) { .top { padding-inline: 8px; } .logo { gap: 5px; font-size: 19px; } .logo svg:first-child { width: 24px; height: 24px; } .top-tools { gap: 2px; } .top-tools .theme-switch { width: 44px; } .theme-switch i { transform: translateX(10px); } .theme-switch .sun { left: 3px; } .theme-switch .moon { right: 3px; } }
+/* 화면 색을 바꿀 때: 옛 화면이 사라지며 새 화면이 겹쳐 나온다. 공 사진만 따로 움직이지 않게 한 장으로 넘긴다 */
+.theme-swap::view-transition-old(root), .theme-swap::view-transition-new(root) { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+.theme-swap .ball { view-transition-name: none !important; }

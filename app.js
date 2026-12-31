@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z197";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z198";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z197";
+const APP_V = "20261231z198";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1041,9 +1041,7 @@ function wearNote(line, ball) {
 }
 
 const stanceNote = (line) => `<section class="stance"><h2>스탠스 조절</h2><p class="note">−, +로 옮겨 보세요. 스탠스는 출발할 때 ${isLeft() ? "오른발" : "왼발"} 안쪽의 보드예요. 여기서 1보드 안쪽에 서면 ${line.perBoard === null ? "공이 거터로 갈 수 있어요" : Math.abs(line.perBoard) < 0.3 ? "핀 쪽에서는 거의 같은 곳으로 와요. 조금 빗나가도 괜찮은 자리예요" : `핀 쪽에서 ${Math.abs(line.perBoard).toFixed(1)}보드쯤 ${line.perBoard < 0 ? "바깥" : "안"}쪽으로 가요`}. 두껍게 맞으면 ${isLeft() ? "오른쪽" : "왼쪽"}으로, 얇게 맞으면 ${handSide()}으로 옮기세요.</p>
-  <div class="hand walk" role="group" aria-label="걸어 들어가는 방향">${WALKS.map(([k, t]) => `<button type="button" data-walk="${k}" aria-pressed="${(k === "straight") === !walkDrift()}">${t}</button>`).join("")}</div>
-    <p class="note walk-note">비스듬히 걸으면 드리프트, 출발한 보드에 그대로 멈추면 일자 스텝이에요.</p>
-  ${gapField()}</section>`;
+  <p class="note">스텝과 퍼스널 넘버는 맨 위 내 투구의 "바꾸기"에서 바꿔요.</p></section>`;
 
 function onTune(value) {
   if (value === "reset") state.tune = null;
@@ -1960,7 +1958,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z197", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z198", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2206,6 +2204,8 @@ function renderLane() {
       ${field("rpm", "회전수 (RPM)", "스트로커 250, 트위너 350, 크랭커 450, 투핸드 500쯤이에요", 'type="number" min="100" max="650" step="10" required')}
       <div class="wide hand" role="group" aria-label="던지는 손">${[["right", "오른손"], ["left", "왼손"]].map(([k, t]) => `<button type="button" data-hand="${k}" aria-pressed="${isLeft() === (k === "left")}">${t}</button>`).join("")}</div>
       <div class="wide"><span class="set-title">공 회전 방향</span><div class="hand rolls" role="group" aria-label="공 회전 방향">${ROLLS.map(([deg, name]) => `<button type="button" data-roll="${deg}" aria-pressed="${rollAxis() === deg}">${name}</button>`).join("")}</div><small>손이 공 뒤면 전진 롤, 공 옆을 감싸면 사이드 롤이에요. 모르면 중간으로 두세요.</small></div>
+      <div class="wide"><span class="set-title">스텝</span><div class="hand walk" role="group" aria-label="걸어 들어가는 방향">${WALKS.map(([k, t]) => `<button type="button" data-walk="${k}" aria-pressed="${(k === "straight") === !walkDrift()}">${t}</button>`).join("")}</div><small>비스듬히 걸으면 드리프트, 출발한 보드에 그대로 멈추면 일자 스텝이에요.</small></div>
+      <div class="wide">${gapField()}</div>
       ${hasProfile() ? (Number(v.speed) === Number(state.profile.speed) && Number(v.rpm) === Number(state.profile.rpm) ? '<p class="note wide">My Bag에 적어 둔 값이에요.</p>' : `<button type="button" class="ghost wide" data-act="use-profile">My Bag에 적어 둔 값으로 되돌리기 (구속 ${esc(state.profile.speed)}, 회전수 ${esc(state.profile.rpm)})</button>`) : '<p class="note wide">My Bag에 적어 두면 자동으로 들어와요.</p>'}
       <div class="wide myball"><span class="myball-title">My Ball</span>
       ${bagBalls().length ? `<div class="bagpick">${bagBalls().map((b) => `<button type="button" data-ball="${esc(b.label)}" aria-pressed="${v.ball === b.label}">${esc(b.name)}</button>`).join("")}</div>` : '<p class="note">My Bag에 공을 담아 두면 여기에 먼저 떠요.</p>'}
@@ -2739,6 +2739,7 @@ $("#detail").addEventListener("click", (e) => {
   if (walk) {
     state.profile.walk = walk.dataset.walk;
     localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
+    for (const btn of document.querySelectorAll("[data-walk]")) btn.setAttribute("aria-pressed", (btn.dataset.walk === "straight") === !walkDrift());
     refreshLane();
     return;
   }
@@ -3049,11 +3050,24 @@ function applyTheme() {
   // 로고가 떠 있거나 받는 중인 브랜드는 이 색에 맞는 그림으로 다시 받는다
   for (const btn of document.querySelectorAll("#brands button[data-logo]")) showLogo(btn);
 }
-lightPref.addEventListener("change", applyTheme);
+// 색을 바꿀 때 옛 화면과 새 화면을 겹쳐서 넘긴다. 그 기능이 없는 브라우저나 움직임을 줄인 기기에서는 바로 바꾼다
+function swapTheme() {
+  if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) { applyTheme(); return; }
+  const root = document.documentElement;
+  root.classList.add("theme-swap");
+  // 넘어가는 중에 또 바꾸면 앞 전환이 취소되며 끝난다. 가장 나중 전환이 끝났을 때만 표시를 지운다
+  const move = swapTheme.last = document.startViewTransition(applyTheme), done = () => { if (swapTheme.last === move) root.classList.remove("theme-swap"); };
+  // 탭이 가려져 있으면 브라우저가 전환을 취소한다. 색은 이미 바뀌었으니 그 실패는 조용히 넘긴다
+  move.ready.catch(() => {});
+  move.finished.then(done, done);
+}
+lightPref.addEventListener("change", swapTheme);
 // 맨 위의 스위치: 지금 보이는 색의 반대로 바꾼다. 기기 설정을 따르던 것은 여기서 고른 색으로 고정된다
 $(".theme-switch")?.addEventListener("click", () => {
-  localStorage.setItem(THEME_KEY, document.documentElement.dataset.theme === "light" ? "dark" : "light");
-  applyTheme();
+  // 화면이 아니라 저장된 값으로 지금 색을 판단한다. 넘어가는 중에 또 눌러도 한 번도 안 씹힌다
+  const mode = themeMode(), light = mode === "light" || (mode === "auto" && lightPref.matches);
+  localStorage.setItem(THEME_KEY, light ? "dark" : "light");
+  swapTheme();
 });
 // 첫 칠 뒤 앱이 뜨기 전에 기기 설정이 바뀌었을 수 있으니 한 번 맞춘다
 applyTheme();
@@ -3061,7 +3075,7 @@ document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-theme-set]");
   if (!btn) return;
   localStorage.setItem(THEME_KEY, btn.dataset.themeSet);
-  applyTheme();
+  swapTheme();
 });
 
 document.addEventListener("click", (e) => {
