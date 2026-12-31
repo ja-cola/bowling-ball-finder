@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z126";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z127";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1771,7 +1771,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z126");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z127");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2700,6 +2700,8 @@ function applyTheme() {
   for (const btn of document.querySelectorAll("[data-theme-set]")) btn.setAttribute("aria-pressed", btn.dataset.themeSet === mode);
 }
 lightPref.addEventListener("change", applyTheme);
+// 첫 칠 뒤 앱이 뜨기 전에 기기 설정이 바뀌었을 수 있으니 한 번 맞춘다
+applyTheme();
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-theme-set]");
   if (!btn) return;
