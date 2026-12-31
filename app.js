@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z123";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z124";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -707,7 +707,14 @@ function moveFor(miss, plan, ball, line) {
 const loadImage = (src) => new Promise((done, fail) => { const img = new Image(); img.onload = () => done(img); img.onerror = fail; img.src = src; });
 
 // 화면의 레인 그림을 모양 그대로 이미지로 바꾼다. 스타일시트는 따라가지 않으므로 계산된 색과 굵기를 하나씩 적어 넣는다
-async function laneImage(svg) {
+// 내보내는 그림은 늘 검은 바탕이다. 색을 읽는 동안만 블랙 모드로 둔다(async 함수는 첫 await 전까지 한 번에 실행된다)
+function laneImage(svg) {
+  const root = document.documentElement, was = root.dataset.theme;
+  delete root.dataset.theme;
+  try { return laneImageDark(svg); } finally { if (was) root.dataset.theme = was; }
+}
+
+async function laneImageDark(svg) {
   const copy = svg.cloneNode(true), from = [...svg.querySelectorAll("*")], [, , w, h] = svg.getAttribute("viewBox").split(" ").map(Number);
   [...copy.querySelectorAll("*")].forEach((el, i) => {
     const style = getComputedStyle(from[i]);
@@ -1764,7 +1771,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z123");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z124");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2682,7 +2689,9 @@ async function showLink(url, done) {
 // 화면 색: 기기 설정 따라가기(auto), 화이트(light), 블랙(dark). 고르지 않았으면 폰은 기기 설정을 따라가고 컴퓨터는 블랙이다
 const THEME_KEY = "bowling-theme";
 const lightPref = matchMedia("(prefers-color-scheme: light)");
-const themeMode = () => localStorage.getItem(THEME_KEY) || (matchMedia("(max-width: 640px), (pointer: coarse)").matches ? "auto" : "dark");
+// 기본값은 처음 열 때 한 번만 정한다. 창 폭을 바꿔도 화면 색과 고른 표시가 어긋나지 않는다
+const THEME_DEFAULT = matchMedia("(max-width: 640px), (pointer: coarse)").matches ? "auto" : "dark";
+const themeMode = () => localStorage.getItem(THEME_KEY) || THEME_DEFAULT;
 function applyTheme() {
   const mode = themeMode(), light = mode === "light" || (mode === "auto" && lightPref.matches);
   if (light) document.documentElement.dataset.theme = "light"; else delete document.documentElement.dataset.theme;
