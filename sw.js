@@ -1,10 +1,19 @@
-const CACHE = "ballog";
+const CACHE = "ballog-2";
 const WAIT_MS = 1200;
 // 인터넷이 느린 것을 알면 잠시 동안은 기다리지 않고 저장해 둔 것을 바로 쓴다
 let slowUntil = 0;
 
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+// 옛 저장소에는 화면과 프로그램의 짝이 안 맞는 파일이 남아 있을 수 있다. 지우고, 그때 열려 있던 화면은 새로 받게 한다
+self.addEventListener("activate", (e) => e.waitUntil((async () => {
+  const old = (await caches.keys()).filter((k) => k !== CACHE);
+  await Promise.all(old.map((k) => caches.delete(k)));
+  await self.clients.claim();
+  if (old.length) for (const c of await self.clients.matchAll({ type: "window" })) c.navigate(c.url).catch(() => {});
+})()));
+
+// app.js에는 자기 버전이 적혀 있다. 주소의 버전과 다르면(서버가 새 파일로 바뀌는 사이에 받은 것) 저장하지 않는다
+const paired = async (url, res) => !url.pathname.endsWith("/app.js") || (await res.text()).includes(url.searchParams.get("v"));
 
 const versionOf = (html) => html.match(/app\.js\?v=(\w+)/)?.[1];
 
@@ -12,7 +21,12 @@ const versionOf = (html) => html.match(/app\.js\?v=(\w+)/)?.[1];
 async function savePage(cache, key, res) {
   const version = versionOf(await res.clone().text());
   const files = ["app.js", "physics.js", "styles.css"].map((name) => new URL(`${name}?v=${version}`, key).href);
-  await Promise.all(files.map(async (url) => { if (!(await cache.match(url))) await cache.add(url); }));
+  await Promise.all(files.map(async (url) => {
+    if (await cache.match(url)) return;
+    const file = await fetch(url);
+    if (!file.ok || !(await paired(new URL(url), file.clone()))) throw new Error("화면과 짝이 안 맞는 파일");
+    await cache.put(url, file);
+  }));
   await cache.put(key, res);
   for (const old of await cache.keys()) if (old.url.includes("?v=") && !old.url.endsWith(`?v=${version}`)) await cache.delete(old);
 }
@@ -23,7 +37,7 @@ async function respond(e, url) {
     const hit = await cache.match(url.href);
     if (hit) return hit;
     const res = await fetch(e.request);
-    if (res.ok) e.waitUntil(cache.put(url.href, res.clone()));
+    if (res.ok && (await paired(url, res.clone()))) e.waitUntil(cache.put(url.href, res.clone()));
     return res;
   }
   const key = url.origin + url.pathname, hit = await cache.match(key);

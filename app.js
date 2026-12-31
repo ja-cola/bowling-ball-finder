@@ -1,4 +1,19 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z172";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z173";
+
+// 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
+const APP_V = "20261231z173";
+{
+  const pageV = document.querySelector('script[src*="app.js?v="]')?.src.match(/v=(\w+)/)?.[1];
+  let tried = true;
+  // 이 파일 아래쪽에 같은 이름의 sessionStorage가 따로 정의돼 있어, 여기서는 브라우저의 것을 직접 쓴다
+  try { tried = window.sessionStorage.getItem("ballog-heal") === APP_V; } catch { /* 저장을 못 쓰는 브라우저에서는 되풀이하지 않는다 */ }
+  if (pageV && pageV !== APP_V && !tried) {
+    window.sessionStorage.setItem("ballog-heal", APP_V);
+    const go = () => location.replace(`${location.pathname}?fresh=${Date.now()}${location.hash}`);
+    Promise.all([globalThis.caches?.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))), navigator.serviceWorker?.getRegistrations().then((rs) => Promise.all(rs.map((r) => r.unregister())))]).then(go, go);
+    throw new Error("Ballog: 화면과 프로그램의 버전이 달라 새로 받습니다");
+  }
+}
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1916,7 +1931,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z172");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z173");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2610,6 +2625,9 @@ $("#brands").innerHTML = ["", ...tally("brand").sort((a, b) => brandRank(a) - br
   bringView();
   render();
   showIntro();
+  // 시작이 끝났다. index.html의 안내(시작 실패)가 떠 있었다면 치운다
+  window.ballogUp = true;
+  document.getElementById("boot-fail")?.remove();
 }
 
 $("#more").addEventListener("click", () => { state.shown += PAGE_SIZE; renderList(); });
