@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z97";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z98";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -404,10 +404,10 @@ function bringView() {
   if (!old) return;
   state.feed = old.feed;
   VIEW_IDS.forEach((id, i) => { const el = $(`#${id}`); if (el.type === "checkbox") el.checked = old.set[i]; else el.value = old.set[i]; });
-  for (const el of $("#brands").children) el.setAttribute("aria-pressed", el.dataset.brand === $("#f-brand").value);
 }
 
 function renderList() {
+  markBrand();
   const rows = filtered();
   if (state.tab !== "bag") keepView();
   const active = ["#f-cover", "#f-power", "#f-sort"].filter((id) => $(id).value).length + (state.tab === "bag" ? 0 : [["#f-sale", false], ["#f-spec", false], ["#f-recent", true]].filter(([id, base]) => $(id).checked !== base).length);
@@ -1753,7 +1753,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z97");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z98");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2742,7 +2742,15 @@ async function onMyPage(e) {
 }
 $("#bagbar").addEventListener("click", onMyPage);
 $("#bag-gaps").addEventListener("click", onMyPage);
-// 브랜드 이름 자리에 로고를 보여 준다. 마우스를 올린 동안 보이고, 폰에서는 누르면 잠깐 보인다
+// 고른 브랜드는 다른 브랜드를 고를 때까지 로고로 보여 준다
+function markBrand() {
+  for (const el of $("#brands").children) {
+    const on = el.dataset.brand === $("#f-brand").value;
+    el.setAttribute("aria-pressed", on);
+    if (on) showLogo(el); else if (!el.matches(":hover")) hideLogo(el);
+  }
+}
+// 브랜드 이름 자리에 로고를 보여 준다. 마우스를 올린 동안과 고른 동안 보인다
 function showLogo(btn) {
   if (!btn?.dataset.brand) return;
   if (!btn.querySelector(".brand-flash")) btn.append(Object.assign(new Image(), { className: "brand-flash", alt: "", src: brandLogo(btn.dataset.brand) }));
@@ -2757,19 +2765,14 @@ function hideLogo(btn) {
 $("#brands").addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") showLogo(e.target.closest("button")); });
 $("#brands").addEventListener("pointerout", (e) => {
   const btn = e.target.closest("button");
-  if (btn && e.pointerType === "mouse" && !btn.contains(e.relatedTarget)) hideLogo(btn);
+  if (btn && e.pointerType === "mouse" && !btn.contains(e.relatedTarget) && btn.getAttribute("aria-pressed") !== "true") hideLogo(btn);
 });
 
-// 누르면 로고가 살짝 커졌다가 원래 크기로 돌아온다. 커지기, 그대로 있기, 돌아오기(ms)
-const POP = { grow: 300, hold: 200, back: 350 };
+// 누르면 로고가 살짝 커졌다가 원래 크기로 돌아온다. 멈추는 자리 없이 한 번의 곡선으로 움직인다
 async function popLogo(btn) {
   if (!btn.dataset.brand) return;
-  const hovering = btn.matches(":hover") && matchMedia("(hover: hover)").matches;
-  clearTimeout(btn.logoTimer);
   await showLogo(btn);
-  const size = (n) => `translate(-50%, -50%) scale(${n})`, total = POP.grow + POP.hold + POP.back;
-  btn.querySelector(".brand-flash").animate([{ transform: size(1) }, { transform: size(1.2), offset: POP.grow / total }, { transform: size(1.2), offset: (POP.grow + POP.hold) / total }, { transform: size(1) }].map((k) => ({ ...k, easing: "ease-in-out" })), { duration: total });
-  if (!hovering) btn.logoTimer = setTimeout(() => hideLogo(btn), 1900);
+  btn.querySelector(".brand-flash").animate(track(40, (t) => ({ transform: `translate(-50%, -50%) scale(${1 + 0.1 * Math.sin(Math.PI * t ** 0.75) ** 2})` })), { duration: 1000 });
 }
 
 const logo = document.querySelector(".logo");
@@ -2977,7 +2980,6 @@ $("#brands").addEventListener("click", (e) => {
   if (!btn) return;
   $("#f-brand").value = btn.dataset.brand;
   popLogo(btn);
-  for (const el of $("#brands").children) el.setAttribute("aria-pressed", el === btn);
   state.shown = PAGE_SIZE;
   renderList();
 });
