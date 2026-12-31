@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z105";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z106";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1515,7 +1515,11 @@ const COVER_MOVE = { 솔리드: "일찍 잡혀서 부드럽게 꺾여요", 하�
 
 const PICK_STEP = [["same", "비슷한 공"], ["more", "더 센 공"], ["less", "더 약한 공"], ["control", "컨트롤용"]];
 const pickMode = () => state.pick.mode ?? (bagBalls().length ? "ball" : "cond");
-const pickBase = () => state.byId.get(state.pick.base) ?? bagBalls()[0] ?? null;
+// 전에 고른 기준 공이 지금은 스펙이 없을 수 있다(자료를 바로잡으며 비운 공). 그때는 가방의 공이나 빈 상태로 돌아간다
+const pickBase = () => {
+  const saved = state.byId.get(state.pick.base);
+  return saved?.hasSpec ? saved : bagBalls()[0] ?? null;
+};
 
 const controlFor = (base, pool) => pool.filter((b) => isControl(b) && b.hook <= base.hook - 0.4)
   .map((b) => ({ b, cost: Math.abs(base.hook - 1.5 - b.hook) + ({ 우레탄: 0, 솔리드: 1.2 }[b.cover] ?? 2) })).sort((x, y) => x.cost - y.cost).map((r) => r.b);
@@ -1757,7 +1761,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z105");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z106");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
