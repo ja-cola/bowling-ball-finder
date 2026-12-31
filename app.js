@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z100";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z101";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -45,7 +45,7 @@ const state = {
   balls: [], byId: new Map(), tab: "all", shown: PAGE_SIZE,
   bag: new Set(stored(BAG_KEY, [])),
   wish: new Set(stored(WISH_KEY, [])),
-  simSale: true, simOther: false, spare: new Set([10]), leaving: false, leave: new Set(), open: {},
+  simSale: true, simOther: false, spare: new Set([10]), weights: {}, leaving: false, leave: new Set(), open: {},
   patterns: { hidden: [], added: [], mine: [], detail: false, ...stored(PATTERN_KEY, {}) },
   circles: {}, presets: [], patternMode: "", patternQuery: "", draft: null,
   feed: "",
@@ -562,7 +562,7 @@ function renderDetail() {
           <li><b>외피</b><strong>${esc(b.cover || "미확인")}</strong><span>${esc([b.coverstock, b.finish].filter(Boolean).join(", "))}</span></li>
           <li><b>코어</b><strong>${esc(b.core || (b.coreType && b.coreType !== "제조사 미표기" ? b.coreType : "이름 미확인"))}</strong><span>${esc(b.core && b.coreType && b.coreType !== "제조사 미표기" ? b.coreType : "")}</span>${b.coreImg ? `<img class="core-img" src="${esc(b.coreImg)}" alt="${esc(b.core)} 코어 모양" loading="lazy" referrerpolicy="no-referrer">` : `<a class="core-link" href="https://www.google.com/search?udm=2&q=${encodeURIComponent(`${b.brand} ${b.name} core`)}" target="_blank" rel="noopener">코어 그림이 아직 없어요. 구글에서 보기</a>`}</li>
         </ol>
-        ${b.hasSpec ? `<dl class="specs">${[["RG", b.rg.toFixed(3)], ["Diff", b.diff.toFixed(3)], ["매스바이어스", b.mb !== null ? b.mb.toFixed(3) : ""]].filter(([, v]) => v).map(([k, v]) => `<div><dd>${v}</dd><dt>${k}</dt></div>`).join("")}</dl>` : ""}
+        ${specBlock(b)}
         <div class="actions">
           <button type="button" class="primary" id="bag-toggle" aria-pressed="${inBag}">${inBag ? "My Bag에서 빼기" : "My Bag에 담기"}</button>
           <button type="button" class="ghost" id="wish-toggle" aria-pressed="${state.wish.has(b.id)}">${state.wish.has(b.id) ? "찜 빼기" : "찜하기"}</button>
@@ -583,7 +583,7 @@ function renderDetail() {
     ${body}
     ${fold("surface", surfaceGuide(b))}
     ${fold("facts", `<section><h2>스펙</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
-      <p class="note">RG와 Diff는 15파운드 기준이에요. 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.</p></section>`)}
+      <p class="note">RG와 Diff는 15파운드 기준이에요.${state.weights[b.id] ? " 위쪽 숫자를 누르면 다른 무게도 나와요." : ""} 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.</p></section>`)}
     <section class="method"><h2>어떻게 계산했나요</h2>
       ${b.hook === null ? "" : `<h3>이 공의 HOOK 점수</h3>${tip("hook-fit", "얼마나 정확한가요", `회사가 권장 레인을 밝힌 공 ${LANE_CHECKED}개와 견주면 센 공과 약한 공의 순서가 꽤 비슷했어요(상관계수 0.76, 1이면 똑같아요). 맞힌 비율은 아니에요. 다르게 나오는 공도 있어서, 그 공들은 회사 말을 절반 반영했어요.`)}${sumTable(hookParts(b), "HOOK 점수", b.hook)}<h3>비슷한 공</h3>`}
       ${tip("sim-how", "어떻게 비교하나요", `두 공의 RG 차이(0.03을 한 단위로), Diff 차이(0.008), 매스바이어스 차이(0.008), 외피 종류, 코어의 대칭 여부, 표면 마감의 거칠기를 모두 합쳐서 얼마나 다른지 계산해요. 다른 점이 없으면 100%이고, 많이 다를수록 낮아져요. 사람이 고른 게 아니라 모든 공을 같은 공식으로 계산했어요. 자료는 볼링공 도감(${esc(state.exported)} 기준, ${state.balls.length.toLocaleString("ko-KR")}개)에서 가져왔어요. 스펙이 없는 공은 계산에서 빠져요.`)}</section>`;
@@ -1757,7 +1757,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z100");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z101");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2131,6 +2131,24 @@ function renderCompare(ids) {
     ${b ? `${verdict}<div class="vs-wrap"><table class="vs"><thead><tr><td></td>${head(a)}${head(b)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note">다른 칸은 밝게 표시했어요. 15파운드 기준이에요.</p>` : ""}`;
 }
 
+// 큰 숫자는 15파운드 값이다. 다른 무게 자료가 있으면 숫자에 마우스를 올리거나 누를 때 표가 커지며 나온다
+function specBlock(b) {
+  if (!b.hasSpec) return "";
+  const cell = (v) => (v === null || v === undefined ? "" : v.toFixed(3));
+  const dl = `<dl class="specs">${[["RG", cell(b.rg)], ["Diff", cell(b.diff)], ["매스바이어스", cell(b.mb)]].filter(([, v]) => v).map(([k, v]) => `<div><dd>${v}</dd><dt>${k}</dt></div>`).join("")}</dl>`;
+  const more = state.weights[b.id];
+  if (!more) return `<div class="spec-box">${dl}</div>`;
+  const rows = [["16", more[16]], ["15", [b.rg, b.diff, b.mb]], ["14", more[14]], ["13", more[13]]].filter(([, r]) => r);
+  const mb = rows.some(([, r]) => r[2] !== null && r[2] !== undefined);
+  return `<div class="spec-box by-weight" role="button" tabindex="0" aria-expanded="false" aria-label="무게별 스펙 보기">${dl}<span class="spec-more">15파운드 <i>다른 무게</i></span>
+    <table class="weights"><thead><tr><th scope="col">무게</th><th scope="col">RG</th><th scope="col">Diff</th>${mb ? '<th scope="col"><span class="wide">매스바이어스</span><abbr class="narrow" title="매스바이어스">MB</abbr></th>' : ""}</tr></thead><tbody>${rows.map(([lb, r]) => `<tr${lb === "15" ? ' class="now"' : ""}><th scope="row">${lb}파운드</th><td>${cell(r[0])}</td><td>${cell(r[1])}</td>${mb ? `<td>${cell(r[2]) || "-"}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+}
+
+// 열려 있는 무게별 표를 닫는다. keep은 그대로 둔다
+function closeSpecs(keep) {
+  for (const el of document.querySelectorAll(".spec-box.open")) if (el !== keep) { el.classList.remove("open"); el.setAttribute("aria-expanded", "false"); }
+}
+
 function currentId() {
   return new URLSearchParams(location.hash.slice(1)).get("b") || "";
 }
@@ -2275,6 +2293,12 @@ async function load() {
       Object.assign(b, fixes?.[b.id]);
       if (b.released > dayText(0)) b.status = "출시 예정";
     }
+    // 13~16파운드 스펙. 받으면 열려 있는 공 화면의 스펙 칸에 표를 붙인다
+    fetch("data/weights.json").then((r) => (r.ok ? r.json() : {}), () => ({})).then((weights) => {
+      state.weights = weights;
+      const box = $(".hero .spec-box"), ball = state.byId?.get(state.shownId);
+      if (box && ball) box.outerHTML = specBlock(ball);
+    });
     const fill = fetch("data/rest.json").then((r) => (r.ok ? r.json() : {}), () => ({})).then((rest) => {
       for (const b of data.balls) {
         const [photo, source] = rest[b.id] ?? [];
@@ -2403,6 +2427,9 @@ $("#detail").addEventListener("click", (e) => {
     renderLane();
     return;
   }
+  const spec = e.target.closest(".spec-box.by-weight");
+  closeSpecs(spec);
+  if (spec) { spec.setAttribute("aria-expanded", String(spec.classList.toggle("open"))); return; }
   if (e.target.classList.contains("core-img")) { e.target.classList.toggle("zoom"); return; }
   if (e.target.id === "wish-toggle") {
     const id = state.shownId, on = !state.wish.has(id), before = [...state.wish];
@@ -2889,6 +2916,13 @@ function glideTo(el) {
   };
   pageFrame = requestAnimationFrame(step);
 }
+// 키보드로 다른 곳으로 넘어가면 표를 닫는다
+$("#detail").addEventListener("focusout", (e) => { if (e.target.matches?.(".spec-box.by-weight")) closeSpecs(); });
+$("#detail").addEventListener("keydown", (e) => {
+  if (!e.target.matches(".spec-box.by-weight")) return;
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.target.click(); }
+  if (e.key === "Escape") closeSpecs();
+});
 // 직접 스크롤하면 자동 이동을 멈춘다
 for (const type of ["wheel", "touchstart"]) window.addEventListener(type, () => cancelAnimationFrame(pageFrame), { passive: true });
 
