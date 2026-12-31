@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z211";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z212";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z211";
+const APP_V = "20261231z212";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -510,7 +510,7 @@ function surfaceGuide(b) {
   return section("표면 손보기", `<dl class="traits">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`, "패드 번호가 낮을수록 표면이 거칠어져서 일찍 굴러요. 일반적인 방법이라 공마다 차이가 있어요. 대회에서는 경기 중에 표면을 바꾸는 걸 막는 경우가 있으니 규정을 확인하세요.");
 }
 
-const VIEW_IDS = ["q", "f-brand", "f-cover", "f-power", "f-sort", "f-spec", "f-sale", "f-recent"];
+const VIEW_IDS = ["q", "f-brand", "f-cover", "f-power", "f-sort", "f-spec", "f-sale", "f-recent", "f-budget"];
 function keepView() {
   sessionStorage.setItem(VIEW_KEY, JSON.stringify({ feed: state.feed, set: VIEW_IDS.map((id) => { const el = $(`#${id}`); return el.type === "checkbox" ? el.checked : el.multiple ? picked(`#${id}`) : el.value; }) }));
 }
@@ -2006,7 +2006,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z211", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z212", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2687,7 +2687,12 @@ async function load() {
       state.shops = shops;
     if (shops && document.body.dataset.view === "list") renderList();
       // 비교 화면을 먼저 열었으면 가격 줄이 빠져 있다. 다시 그린다
-      if (shops && location.hash.startsWith("#vs=") && $("table.vs")) render();
+      // 화면을 다시 그리면 적던 검색어와 보던 자리가 사라지므로 가격 줄만 붙인다
+      const body = location.hash.startsWith("#vs=") && $("table.vs tbody");
+      if (shops && body && ![...body.querySelectorAll("th")].some((th) => th.textContent === "가격")) {
+        const [x, y] = location.hash.slice(4).split(",").map((id) => state.byId?.get(id)).map((b) => (b ? priceText(b) : ""));
+        if (x || y) body.insertAdjacentHTML("beforeend", `<tr${x !== y ? ' class="diff"' : ""}><th scope="row">가격</th><td>${esc(x || "자료 없음")}</td><td>${esc(y || "자료 없음")}</td></tr>`);
+      }
       const slot = $(".shop-slot");
       if (slot) slot.innerHTML = shopLink(state.byId?.get(slot.dataset.id));
     });
@@ -3025,7 +3030,8 @@ function noteCard(id) {
 
 function onNote() {
   const id = state.shownId, note = Object.fromEntries([...document.querySelectorAll("[data-note]")].map((el) => [el.dataset.note, el.value.trim()]));
-  const { games, sand, oil } = state.notes[id] ?? {}, all = { ...note, ...(games !== undefined && { games }), ...(sand !== undefined && { sand }), ...(oil !== undefined && { oil }) };
+  // 메모 칸이 아닌 값(게임 수, 손질한 시각)은 그대로 둔다
+  const kept = Object.fromEntries(Object.entries(state.notes[id] ?? {}).filter(([key]) => !NOTE_FIELDS.some(([field]) => field === key))), all = { ...kept, ...note };
   if (Object.values(all).some(Boolean)) state.notes[id] = all; else delete state.notes[id];
   localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes));
   $("#drill-note").textContent = "저장했어요.";
