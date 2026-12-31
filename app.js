@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z137";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z138";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1117,6 +1117,8 @@ function onMyLine(act) {
 }
 
 function setLine(line) {
+  // 저장한 라인을 여는 것이므로, 저장하지 않고 옮겨 보던 값은 버린다
+  state.tune = null;
   Object.assign(state.lane, line.lane, { ball: line.ballLabel, noBall: !line.ballLabel });
   state.profile.hand = line.key[0] === "L" ? "left" : "right";
   localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
@@ -1791,7 +1793,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z137");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z138");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
