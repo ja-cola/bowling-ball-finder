@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z143";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z144";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1163,7 +1163,11 @@ function laneCost(b, plan, target) {
 }
 
 // 로드 한 줄: [왼쪽 시작 보드, 오른쪽 끝 보드, 로드 수, 보드당 µL, 속도 IPS, 시작 ft, 끝 ft]
-const FT_PER_LOAD = 0.14; // 속도 1 IPS마다 로드 하나가 나아가는 거리
+// 속도 1 IPS마다 로드 하나가 나아가는 거리(피트). 원래 표가 있는 패턴 51개(580줄)에 맞춘 값이고, 표처럼 줄마다 0.1피트로 반올림한다
+const FT_PER_LOAD = 0.1408;
+const tenth = (x) => Math.round(x * 10) / 10;
+// 표에 적힌 끝 거리를 직접 적은 줄은 그 값을 쓴다
+const endGiven = (x) => x.z !== "" && x.z !== null && x.z !== undefined && Number.isFinite(Number(x.z));
 const NEW_ROW = { l: 2, r: 2, n: 2, s: 18, m: 50 };
 
 function preparePatterns(presets) {
@@ -1227,7 +1231,7 @@ function draftPattern(d) {
   // 보드 번호는 정수, 거리는 레인 안(60피트)으로 맞춘다
   const rows = (list) => list.map((x) => ({ ...x, l: Math.round(x.l), r: Math.round(x.r) })).filter(ok);
   const f = rows(d.f).map((x) => {
-    const to = Math.min(60, at + (x.n - (first ? 1 : 0)) * x.s * FT_PER_LOAD);
+    const to = endGiven(x) ? clamp(Number(x.z), at, 60) : Math.min(60, tenth(at + (x.n - (first ? 1 : 0)) * x.s * FT_PER_LOAD));
     first = false;
     const row = [x.l, x.r, x.n, x.m, x.s, at, to];
     at = to;
@@ -1236,7 +1240,7 @@ function draftPattern(d) {
   // 숫자를 고치느라 칸을 비우면 0으로 본다
   at = clamp(Number(d.drop) || 0, 0, 60);
   const r = rows(d.r).map((x) => {
-    const to = Math.max(0, at - x.n * x.s * FT_PER_LOAD);
+    const to = endGiven(x) ? clamp(Number(x.z), 0, at) : Math.max(0, tenth(at - x.n * x.s * FT_PER_LOAD));
     const row = [x.l, x.r, x.n, x.m, x.s, at, to];
     at = to;
     return row;
@@ -1761,7 +1765,11 @@ function patternFinder() {
 }
 
 const MAKE_WAYS = [["photo", "사진"], ["rows", "한 줄씩"], ["file", "파일"], ["paste", "붙여 넣기"], ["simple", "길이만"]];
-const ROW_FIELDS = [["l", "왼쪽 시작 보드", 1, 39, 1], ["r", "오른쪽 끝 보드", 1, 39, 1], ["n", "로드 수", 1, 20, 1], ["s", "기계 속도", 10, 30, 4], ["m", "보드당 오일량 (µL)", 5, 100, 1]];
+const ROW_FIELDS = [["l", "왼쪽 시작 보드", 1, 39, 1], ["r", "오른쪽 끝 보드", 1, 39, 1], ["n", "로드 수", 1, 20, 1], ["s", "기계 속도", 10, 30, 4], ["m", "보드당 오일량 (µL)", 5, 100, 1], ["z", "끝 거리 (피트)", 0, 60, 0.1]];
+// 줄마다 끝 거리. 적어 둔 값이 없으면 계산한 값이다
+function draftEnds(dir) {
+  return state.draft[dir].map((x, i) => draftPattern({ ...state.draft, [dir]: state.draft[dir].slice(0, i + 1) })[dir].at(-1)?.[6] ?? "");
+}
 const TOP_FIELDS = { length: ["패턴 길이 (피트)", 30, 55, 1], drop: ["후진 시작 (피트)", 10, 55, 1], volume: ["총 오일량 (mL)", 10, 40, 0.1], ratio: ["비율 (:1)", 1, 50, 0.1] };
 
 function draftResult() {
@@ -1777,10 +1785,11 @@ function stepper(path, label, value, min, max, step) {
 const topStep = (key) => stepper(key, TOP_FIELDS[key][0], state.draft[key], ...TOP_FIELDS[key].slice(1));
 
 function draftRows(dir, title) {
+  const ends = draftEnds(dir);
   const rows = state.draft[dir].map((x, i) => {
     const id = `${dir}.${i}`;
     const open = state.draft.open === id;
-    return `<div class="load${open ? " open" : ""}"><button type="button" class="load-head" data-draft-open="${id}" aria-expanded="${open}"><b>${i + 1}</b> ${x.l}L–${x.r}R <span>${x.n}로드, 속도 ${x.s}, ${x.m}µL</span>${x.check ? "<em>확인</em>" : ""}</button>${open ? `<div class="load-body">${ROW_FIELDS.map(([k, label, ...lim]) => stepper(`${id}.${k}`, label, x[k], ...lim)).join("")}<button type="button" class="ghost danger" data-draft-del="${id}">이 줄 지우기</button></div>` : ""}</div>`;
+    return `<div class="load${open ? " open" : ""}"><button type="button" class="load-head" data-draft-open="${id}" aria-expanded="${open}"><b>${i + 1}</b> ${x.l}L–${x.r}R <span>${x.n}로드, 속도 ${x.s}, ${x.m}µL</span>${x.check ? "<em>확인</em>" : ""}</button>${open ? `<div class="load-body">${ROW_FIELDS.map(([k, label, ...lim]) => stepper(`${id}.${k}`, label, k === "z" ? (endGiven(x) ? x.z : ends[i]) : x[k], ...lim)).join("")}<p class="note">끝 거리는 로드 수와 속도로 계산한 값이에요. 표와 다르면 표의 값으로 고치세요.</p><button type="button" class="ghost danger" data-draft-del="${id}">이 줄 지우기</button></div>` : ""}</div>`;
   }).join("");
   return `<section class="loads"><h3>${title}</h3>${rows}<button type="button" class="ghost" data-draft-add="${dir}">+ ${title} 줄 추가</button></section>`;
 }
@@ -1799,7 +1808,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z143");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z144");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1839,8 +1848,12 @@ function openMaker() {
 
 function setDraft(path, value) {
   const [dir, i, key] = path.split(".");
-  if (key) Object.assign(state.draft[dir][Number(i)], { [key]: value, check: false });
-  else {
+  if (key) {
+    const row = state.draft[dir][Number(i)];
+    Object.assign(row, { [key]: value, check: false });
+    // 로드 수나 속도를 바꾸면 적어 둔 끝 거리는 맞지 않으니 버리고 다시 계산한다
+    if (key === "n" || key === "s") { delete row.z; const end = document.getElementById(`d-${dir}.${i}.z`); if (end) end.value = draftEnds(dir)[Number(i)]; }
+  } else {
     state.draft[dir] = value;
     const { photo } = state.draft;
     if (photo) photo.guessed = photo.guessed.filter((name) => name !== { length: "패턴 길이", drop: "후진 시작" }[dir]);

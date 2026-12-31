@@ -295,6 +295,20 @@ function startOf(row) {
   return best?.at ?? null;
 }
 
+// 표에 적힌 그 줄의 끝 거리(피트). 시작과 끝으로 보이는 이웃한 두 숫자의 차이가 로드 x 속도 x 0.14피트와 맞을 때만 받는다
+function endOf(row, back, first) {
+  const move = (row.n - (first ? 1 : 0)) * row.s * 0.14;
+  const values = row.t.map((x) => Number(x.replace(/[^\d.]/g, "") || NaN)).map((v) => (v > 60 ? v / 10 : v));
+  let best = null;
+  for (let i = 3; i + 1 < values.length; i++) {
+    const [from, to] = [values[i], values[i + 1]];
+    if (!(from >= 0 && from <= 60 && to >= 0 && to <= 60) || !/\./.test(row.t[i + 1])) continue;
+    const miss = Math.abs((back ? from - to : to - from) - move);
+    if (miss < 0.45 && (!best || miss < best.miss)) best = { miss, from, to };
+  }
+  return best;
+}
+
 function headerOf(text) {
   const t = text.replace(/,/g, ".").replace(/[ \t]+/g, " ").replace(/([\dAO]{2})\s*FEET/gi, (m) => m.replace(/A/g, "4").replace(/O/g, "0"));
   // 소수점을 놓치면 299처럼 읽힌다
@@ -374,8 +388,9 @@ export async function readPatternPhoto(file, onStep = () => {}) {
   if (header.length && header.drop > header.length) header.drop = null;
   const swapped = list.filter((x) => x.fixed).length;
   const settled = header.volume && Math.abs(total(list) - header.volume) < 0.06;
-  const clean = (part) => part.filter((x) => x.n > 0).map(({ l, r, n, m, s, score, guessed }) => ({ l, r, n, m, s, check: Boolean(guessed) || swapped > 0 || l !== r || score > (settled ? 0.22 : 0.12) }));
-  const f = clean(turn < 0 ? list : list.slice(0, turn)), r = clean(turn < 0 ? [] : list.slice(turn));
+  // z: 표에 적힌 끝 거리. 읽히면 계산한 거리 대신 이 값을 쓴다
+  const clean = (part, back) => part.filter((x) => x.n > 0).map((x, i) => { const { l, r, n, m, s, score, guessed } = x, end = endOf(x, back, !back && i === 0); return { l, r, n, m, s, ...(end && { z: end.to }), check: Boolean(guessed) || swapped > 0 || l !== r || score > (settled ? 0.22 : 0.12) }; });
+  const f = clean(turn < 0 ? list : list.slice(0, turn), false), r = clean(turn < 0 ? [] : list.slice(turn), true);
   // 시험한 사진에서 잘 읽힌 것은 평균 점수가 0.162 이하, 크게 틀린 것은 0.181 이상이었다.
   // 총 오일량을 못 읽으면 틀린 줄이 있어도 점수로는 가려낼 수 없어 받지 않는다.
   const doubt = list.reduce((s, x) => s + x.score, 0) / list.length;
