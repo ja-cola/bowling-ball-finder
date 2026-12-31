@@ -1053,3 +1053,27 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 .hit-say b { font-size: 19px; }
 .hand.mates { grid-template-columns: repeat(4, 1fr); }
 .wear dd b { font-size: 20px; }
+.card-open { width: 100%; min-height: 52px; margin-top: 10px; border: 0; border-radius: 14px; background: var(--surface); color: var(--link); font-size: 17px; font-weight: 600; cursor: pointer; }
+#card { width: min(420px, calc(100vw - 32px)); max-height: calc(100svh - 24px); padding: 14px; border: 0; border-radius: 22px; background: var(--surface); color: var(--ink); overflow-y: auto; }
+#card::backdrop { background: rgba(0, 0, 0, 0.75); }
+#card[open] { display: grid; gap: 8px; }
+#card img { width: auto; max-width: 100%; max-height: 52svh; margin: 0 auto; border-radius: 14px; }
+#card .primary, #card .ghost { display: grid; place-items: center; width: 100%; min-height: 50px; font-size: 17px; font-weight: 600; }
+#card .note { margin: 0; text-align: center; }
+/* 공 관리 */
+.care { display: grid; gap: 14px; max-width: 520px; margin: 8px 0 14px; padding: 18px 16px; border-radius: 18px; background: var(--surface); }
+.care-top { display: flex; align-items: baseline; justify-content: space-between; }
+.care h2 { margin: 0; font-size: 22px; }
+.care-add { display: grid; grid-template-columns: 1fr 2fr 2fr; gap: 8px; }
+.care button { min-height: 48px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--ink); font-size: 16px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.care-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; }
+.care-row p { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 16px; }
+.care-row button { grid-column: 2; grid-row: 1 / span 2; }
+.care progress { width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--line); overflow: hidden; appearance: none; }
+.care progress::-webkit-progress-bar { background: var(--line); }
+.care progress::-webkit-progress-value { background: var(--ink-2); border-radius: 4px; }
+.care progress::-moz-progress-bar { background: var(--ink-2); }
+.care .due b, .tile .due { color: #ffb340; }
+.care .due progress::-webkit-progress-value { background: #ffb340; }
+.care .note { margin: 0; }
+.tile .due { order: 10; font-size: 14px; font-weight: 600; }

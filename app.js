@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z84";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z85";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -425,6 +425,7 @@ function renderList() {
       <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${(state.tab !== "bag" || state.shared) && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
       <span class="spec">${[b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `Diff ${b.diff.toFixed(3)}` : "", b.hook !== null ? `HOOK ${b.hook.toFixed(1)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
       ${state.tab === "bag" && !state.shared && state.notes[b.id]?.layout ? `<span class="layout">레이아웃 ${esc(state.notes[b.id].layout)}</span>` : ""}
+      ${state.tab === "bag" && !state.shared && careDue(b).length ? `<span class="due">${careDue(b).join(", ")} 할 때</span>` : ""}
       ${saleText(b) ? `<em class="sale${b.status === "출시 예정" ? " soon" : ""}">${saleText(b)}</em>` : ""}
     </a></li>`).join("");
   $("#feeds").hidden = state.tab === "bag";
@@ -569,7 +570,7 @@ function renderDetail() {
         <p class="note" id="wish-note" aria-live="polite"></p>
       </div>
     </header>
-    ${inBag ? noteCard(b.id) : ""}
+    ${inBag ? careCard(b) + noteCard(b.id) : ""}
     ${b.note ? `<p class="lead">${esc(b.note)}</p>` : ""}
     <section><h2>어떤 공이냐면</h2>
       ${b.hook === null ? "" : `<div class="meter" role="img" aria-label="HOOK 점수 10 중 ${b.hook.toFixed(1)}"><span>덜 휨</span><div class="track"><i style="inset-inline-start:${((b.hook - 1) / 9 * 100).toFixed(1)}%"></i></div><span>많이 휨</span></div><p class="verdict">HOOK ${b.hook.toFixed(1)} / 10</p><p class="note">${HOOK_NOTE} 구속이나 회전수, 지공에 따라 달라져요.</p>`}
@@ -664,6 +665,78 @@ function moveFor(miss, plan, ball, line) {
     }
   }
   return Math.abs(miss) > 2 ? { ds: dir * 2, da: dir } : { ds: dir, da: 0 };
+}
+
+const loadImage = (src) => new Promise((done, fail) => { const img = new Image(); img.onload = () => done(img); img.onerror = fail; img.src = src; });
+
+// 화면의 레인 그림을 모양 그대로 이미지로 바꾼다. 스타일시트는 따라가지 않으므로 계산된 색과 굵기를 하나씩 적어 넣는다
+async function laneImage(svg) {
+  const copy = svg.cloneNode(true), from = [...svg.querySelectorAll("*")], [, , w, h] = svg.getAttribute("viewBox").split(" ").map(Number);
+  [...copy.querySelectorAll("*")].forEach((el, i) => {
+    const style = getComputedStyle(from[i]);
+    for (const key of ["fill", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "paint-order", "opacity", "display", "visibility", "font-size", "font-weight", "text-anchor"]) el.style.setProperty(key, style.getPropertyValue(key));
+    el.style.fontFamily = "sans-serif";
+  });
+  copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  copy.setAttribute("width", w * 4);
+  copy.setAttribute("height", h * 4);
+  const img = await loadImage(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`);
+  return { img, ratio: w / h };
+}
+
+async function drawCard() {
+  const plan = lanePlan(state.lane), ball = findBall(state.lane.ball), line = tuneLine(lineToUse(plan, ball), plan, ball);
+  const pattern = allPatterns().find((p) => p.k === state.lane.preset), font = getComputedStyle(document.body).fontFamily;
+  const W2 = 1080, H2 = 1350, canvas = Object.assign(document.createElement("canvas"), { width: W2, height: H2 }), c = canvas.getContext("2d");
+  c.fillStyle = "#000";
+  c.fillRect(0, 0, W2, H2);
+  const { img, ratio } = await laneImage($("#lane-out .lane-svg")), tall = 1190, wide = tall * ratio;
+  c.drawImage(img, W2 - wide - 30, 80, wide, tall);
+  const room = W2 - wide - 120;
+  // 칸보다 긴 말은 줄을 나누고, 그래도 길면 글자를 줄인다
+  const write = (text, y, size, color, weight = 700, lines = 1) => {
+    c.fillStyle = color;
+    let rows;
+    for (; ; size -= 2) {
+      c.font = `${weight} ${size}px ${font}`;
+      rows = [""];
+      for (const word of text.split(" ")) { const next = `${rows.at(-1)} ${word}`.trim(); if (c.measureText(next).width <= room || !rows.at(-1)) rows[rows.length - 1] = next; else rows.push(word); }
+      if ((rows.length <= lines && rows.every((r) => c.measureText(r).width <= room)) || size <= 20) break;
+    }
+    rows.forEach((r, i) => c.fillText(r, 60, y + i * size * 1.2));
+    return y + (rows.length - 1) * size * 1.2;
+  };
+  let y = write(pattern?.name ?? "직접 넣은 패턴", 130, 52, "#fff", 700, 3);
+  y = write([`${plan.length}피트`, plan.ratio && `${plan.ratio}:1`].filter(Boolean).join(", "), y + 56, 32, "#a1a1a6", 500);
+  if (ball) {
+    const photo = await loadImage(small(ball)).catch(() => null);
+    if (photo) { c.save(); c.beginPath(); c.arc(150, y + 150, 90, 0, 7); c.clip(); c.drawImage(photo, 60, y + 60, 180, 180); c.restore(); y += 250; }
+    y = write(ball.name, y + 56, 42, "#fff", 700, 2);
+  }
+  for (const [label, value] of [["스탠스", line.stand], ["에임스팟", line.arrow], ["브레이크 스팟", line.breakBoard]]) {
+    write(label, y + 82, 32, "#a1a1a6", 500);
+    y = write(String(value), y + 168, 88, "#fff", 800);
+  }
+  write(`${state.lane.speed}km/h, ${state.lane.rpm} RPM, ${isLeft() ? "왼손" : "오른손"}`, 1218, 30, "#a1a1a6", 500, 2);
+  c.fillStyle = "#fff";
+  c.font = `700 36px ${font}`;
+  c.fillText("Ballog", 60, 1310);
+  c.fillStyle = "#a1a1a6";
+  c.font = `500 26px ${font}`;
+  c.fillText(`${location.host}${location.pathname.replace(/\/$/, "")}`, 195, 1309);
+  return new Promise((done) => { canvas.toBlob(done, "image/png"); });
+}
+
+async function openCard() {
+  const box = $("#card"), blob = await drawCard(), file = new File([blob], "ballog-line.png", { type: "image/png" }), url = URL.createObjectURL(blob), can = navigator.canShare?.({ files: [file] });
+  box.innerHTML = `<img src="${url}" alt="지금 라인을 담은 그림">${can ? '<button type="button" class="primary" data-card="share">보내기</button>' : ""}<a class="${can ? "ghost" : "primary"}" href="${url}" download="ballog-line.png">사진으로 저장</a>${can ? "" : '<p class="note">저장이 안 되면 그림을 길게 눌러 저장하세요.</p>'}<button type="button" class="ghost" data-card="close">닫기</button>`;
+  box.onclick = (e) => {
+    const { card } = e.target.dataset;
+    if (card === "share") navigator.share({ files: [file] }).catch((err) => { if (err.name !== "AbortError") toast("보내지 못했어요. 사진으로 저장해서 보내 주세요"); });
+    if (card === "close" || e.target === box) box.close();
+  };
+  box.onclose = () => URL.revokeObjectURL(url);
+  box.showModal();
 }
 
 function onHit(kind) {
@@ -1290,7 +1363,7 @@ function laneDiagram(plan, line, ball) {
     ${stanceMark(line.stand)}
     ${ROLL_PARTS}
   </svg>
-  <button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>${wayBar(line)}${hitBar(line)}
+  <button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>${wayBar(line)}${hitBar(line)}${line.noPocket ? "" : '<button type="button" class="card-open" data-act="card">이 라인 그림으로 보내기</button>'}
   <figcaption>${known ? `진할수록 오일이 많아요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""}` : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b>"} 아래는 보드 번호, 오른쪽은 거리(피트), 점은 브레이크 스팟이에요. 확률은 USBC 핀 실험으로 낸 어림값이고, 실제 기록은 200점 볼러가 50%, PBA 선수가 58%쯤이에요.</figcaption></figure>`;
 }
 
@@ -1565,7 +1638,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z84");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z85");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2131,6 +2204,7 @@ $("#detail").addEventListener("click", (e) => {
     return;
   }
   if (e.target.closest('[data-act="patterns-open"]')) { const list = $(".pattern-more"); list.open = !list.open; return; }
+  if (e.target.closest('[data-act="card"]')) { openCard(); return; }
   const hit = e.target.closest("[data-hit]");
   if (hit) { onHit(hit.dataset.hit); return; }
   const mates = e.target.closest("[data-mates]");
@@ -2211,6 +2285,8 @@ $("#detail").addEventListener("click", (e) => {
     if (!on) toast("찜에서 뺐어요", () => { state.wish = new Set(before); localStorage.setItem(WISH_KEY, JSON.stringify(before)); render(); });
     return;
   }
+  const care = e.target.closest("[data-games], [data-care]");
+  if (care) { onCare(care.dataset); return; }
   if (e.target.id !== "bag-toggle") return;
   const id = currentId();
   const before = [...state.bag], had = state.bag.has(id), { name, ko } = state.byId.get(id);
@@ -2311,10 +2387,37 @@ const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob
 // 공마다 적는 지공 메모. 지공은 라인 계산에 쓰지 않는다(USBC 시험에서 핀-PAP 3 3/8인치와 5인치가 거의 같게 굴렀다)
 const NOTE_FIELDS = [["pap", "PAP", "예: 옆 5 1/4, 위 3/8", 40], ["layout", "레이아웃", "예: 5 x 4 x 2", 40], ["memo", "메모", "지공한 날, 표면 손질처럼 남길 것", 200]];
 
+// 표면 손질은 스톰 60~80게임, 모티브 50게임쯤, 기름 빼기는 30~50게임마다가 권장이라 가장 이른 때에 알린다
+const CARE = [["sand", "표면 손질", "손질했어요"], ["oil", "기름 빼기", "기름 뺐어요"]];
+const careEvery = (b, key) => (b.cover === "폴리에스터" ? 0 : key === "sand" ? (b.brand === "Motiv" ? 50 : 60) : b.cover === "우레탄" ? 0 : 30);
+const careDue = (b) => CARE.filter(([key]) => careEvery(b, key) && (state.notes[b.id]?.[key] ?? 0) >= careEvery(b, key)).map(([, name]) => name);
+
+function careCard(b) {
+  const note = state.notes[b.id] ?? {}, rows = CARE.filter(([key]) => careEvery(b, key));
+  if (!rows.length) return "";
+  return `<div class="care" id="care"><div class="care-top"><h2>공 관리</h2><span>모두 <b>${note.games ?? 0}</b>게임</span></div>
+    <div class="care-add"><button type="button" data-games="-1" aria-label="1게임 빼기">−1</button><button type="button" data-games="1">+1게임</button><button type="button" data-games="3">+3게임</button></div>
+    ${rows.map(([key, name, done]) => { const n = note[key] ?? 0, every = careEvery(b, key), due = n >= every; return `<div class="care-row${due ? " due" : ""}"><p>${name}<b>${due ? "할 때예요" : `${every - n}게임 남음`}</b></p><progress max="${every}" value="${Math.min(n, every)}"></progress><button type="button" data-care="${key}">${done}</button></div>`; }).join("")}
+    <p class="note">친 게임 수를 넣으면 때를 알려 드려요. ${b.brand === "Motiv" ? '<a href="https://www.motivbowling.com/resources/ball-maintenance.html" target="_blank" rel="noopener">모티브</a>는 50게임쯤' : '<a href="https://www.stormbowling.com/storm-bowling-ball-care-and-maintenance-guide" target="_blank" rel="noopener">스톰</a>은 60~80게임'}마다 표면을 손질하라고 해요. 기름은 보통 30~50게임마다 빼고, 칠 때마다 닦아 주는 게 먼저예요.</p></div>`;
+}
+
+function onCare({ games, care }) {
+  const id = currentId(), before = state.notes[id], note = { ...before };
+  if (care) note[care] = 0;
+  else for (const key of ["games", "sand", "oil"]) note[key] = Math.max(0, (note[key] ?? 0) + Number(games));
+  const keep = (value) => {
+    if (value) state.notes[id] = value; else delete state.notes[id];
+    localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes));
+    if ($("#care")) $("#care").outerHTML = careCard(state.byId.get(id));
+  };
+  keep(note);
+  if (care) toast(`${CARE.find(([key]) => key === care)[1]} 게임 수를 다시 세요`, () => keep(before));
+}
+
 function noteCard(id) {
   const note = state.notes[id];
   // PAP는 손에서 나오는 값이라 보통 공마다 같다. 다른 공에 적었으면 가져온다
-  const pap = note ? "" : Object.values(state.notes).find((x) => x.pap)?.pap ?? "";
+  const pap = note && "pap" in note ? "" : Object.values(state.notes).find((x) => x.pap)?.pap ?? "";
   const field = ([key, label, hint, max]) => {
     const value = esc(note?.[key] ?? (key === "pap" ? pap : "")), common = `data-note="${key}" maxlength="${max}" placeholder="${hint}" autocomplete="off" spellcheck="false"`;
     return `<label>${label}${key === "memo" ? `<textarea rows="2" ${common}>${value}</textarea>` : `<input type="text" ${common} value="${value}">`}</label>`;
@@ -2324,7 +2427,8 @@ function noteCard(id) {
 
 function onNote() {
   const id = currentId(), note = Object.fromEntries([...document.querySelectorAll("[data-note]")].map((el) => [el.dataset.note, el.value.trim()]));
-  if (Object.values(note).some(Boolean)) state.notes[id] = note; else delete state.notes[id];
+  const { games, sand, oil } = state.notes[id] ?? {}, all = { ...note, ...(games !== undefined && { games }), ...(sand !== undefined && { sand }), ...(oil !== undefined && { oil }) };
+  if (Object.values(all).some(Boolean)) state.notes[id] = all; else delete state.notes[id];
   localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes));
   $("#drill-note").textContent = "저장했어요.";
 }
@@ -2360,7 +2464,7 @@ async function unpackRecords(code) {
   if (p.hand === "left" || p.hand === "right") profile.hand = p.hand;
   if (p.walk === "angle" || p.walk === "straight") profile.walk = p.walk;
   const keys = (list) => (list ?? []).filter((k) => known.has(k));
-  const notes = Object.fromEntries(balls(Object.keys(data.notes ?? {})).map((id) => [id, Object.fromEntries(NOTE_FIELDS.map(([key, , , max]) => { const v = data.notes[id]?.[key]; return [key, typeof v === "string" ? v.slice(0, max) : ""]; }))]));
+  const notes = Object.fromEntries(balls(Object.keys(data.notes ?? {})).map((id) => [id, Object.fromEntries(NOTE_FIELDS.map(([key, , , max]) => { const v = data.notes[id]?.[key]; return [key, typeof v === "string" ? v.slice(0, max) : ""]; }).concat(["games", "sand", "oil"].flatMap((key) => { const v = numIn(data.notes[id]?.[key], 0, 9999); return v === null ? [] : [[key, v]]; })))]));
   return { bag: balls(data.bag), wish: balls(data.wish), lines, notes, profile, patterns: { mine, hidden: keys(data.patterns?.hidden), added: keys(data.patterns?.added) } };
 }
 
