@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z81";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z82";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -12,6 +12,7 @@ const WISH_KEY = "bowling-wish";
 const INTRO_KEY = "bowling-intro";
 const PICK_KEY = "bowling-pick";
 const VIEW_KEY = "bowling-view";
+const NOTE_KEY = "bowling-notes";
 const PATTERN_KEY = "bowling-patterns";
 const SEEN_KEY = "bowling-seen";
 const SEEN_MAX = 20;
@@ -51,6 +52,7 @@ const state = {
   seen: stored(SEEN_KEY, []),
   profile: stored(PROFILE_KEY, {}),
   lines: stored(LINES_KEY, []),
+  notes: stored(NOTE_KEY, {}),
   pick: { step: "same", base: "", use: "main", oil: "mid", move: "any", brand: "", ...stored(PICK_KEY, {}) },
   lane: { ...LANE_DEFAULT, ...stored(PROFILE_KEY, {}), ...stored(LANE_KEY, {}) },
 };
@@ -422,6 +424,7 @@ function renderList() {
       <strong>${esc(b.name)}</strong>
       <span class="meta">${esc(b.brand)}${b.year ? ` <i>${esc(b.year)}</i>` : ""}${(state.tab !== "bag" || state.shared) && state.bag.has(b.id) ? '<b class="mine">담음</b>' : ""}</span>
       <span class="spec">${[b.cover, b.hasSpec ? `RG ${b.rg.toFixed(3)}` : "", b.hasSpec ? `Diff ${b.diff.toFixed(3)}` : "", b.hook !== null ? `HOOK ${b.hook.toFixed(1)}` : ""].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</span>
+      ${state.tab === "bag" && !state.shared && state.notes[b.id]?.layout ? `<span class="layout">레이아웃 ${esc(state.notes[b.id].layout)}</span>` : ""}
       ${saleText(b) ? `<em class="sale${b.status === "출시 예정" ? " soon" : ""}">${saleText(b)}</em>` : ""}
     </a></li>`).join("");
   $("#feeds").hidden = state.tab === "bag";
@@ -566,6 +569,7 @@ function renderDetail() {
         <p class="note" id="wish-note" aria-live="polite"></p>
       </div>
     </header>
+    ${inBag ? noteCard(b.id) : ""}
     ${b.note ? `<p class="lead">${esc(b.note)}</p>` : ""}
     <section><h2>어떤 공이냐면</h2>
       ${b.hook === null ? "" : `<div class="meter" role="img" aria-label="HOOK 점수 10 중 ${b.hook.toFixed(1)}"><span>덜 휨</span><div class="track"><i style="inset-inline-start:${((b.hook - 1) / 9 * 100).toFixed(1)}%"></i></div><span>많이 휨</span></div><p class="verdict">HOOK ${b.hook.toFixed(1)} / 10</p><p class="note">${HOOK_NOTE} 구속이나 회전수, 지공에 따라 달라져요.</p>`}
@@ -1470,7 +1474,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z81");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z82");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2133,6 +2137,7 @@ $("#photo-alert").addEventListener("click", (e) => {
 $("#maker").addEventListener("input", onMakerInput);
 $("#detail").addEventListener("input", (e) => {
   if (onPatternInput(e.target)) return;
+  if (e.target.dataset.note) { onNote(); return; }
   if (e.target.id === "vs-pick") {
     const base = new URLSearchParams(location.hash.slice(1)).get("vs").split(",")[0];
     $("#vs-suggest").innerHTML = suggestions(e.target.value, "vs", base);
@@ -2203,9 +2208,30 @@ $("#bagbar").addEventListener("input", (e) => {
 const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 
 // 기록 전부를 압축해 링크에 담는다. 서버에는 아무것도 보내지 않는다
+// 공마다 적는 지공 메모. 지공은 라인 계산에 쓰지 않는다(USBC 시험에서 핀-PAP 3 3/8인치와 5인치가 거의 같게 굴렀다)
+const NOTE_FIELDS = [["pap", "PAP", "예: 옆 5 1/4, 위 3/8", 40], ["layout", "레이아웃", "예: 5 x 4 x 2", 40], ["memo", "메모", "지공한 날, 표면 손질처럼 남길 것", 200]];
+
+function noteCard(id) {
+  const note = state.notes[id];
+  // PAP는 손에서 나오는 값이라 보통 공마다 같다. 다른 공에 적었으면 가져온다
+  const pap = note ? "" : Object.values(state.notes).find((x) => x.pap)?.pap ?? "";
+  const field = ([key, label, hint, max]) => {
+    const value = esc(note?.[key] ?? (key === "pap" ? pap : "")), common = `data-note="${key}" maxlength="${max}" placeholder="${hint}" autocomplete="off" spellcheck="false"`;
+    return `<label>${label}${key === "memo" ? `<textarea rows="2" ${common}>${value}</textarea>` : `<input type="text" ${common} value="${value}">`}</label>`;
+  };
+  return `<div class="drill"><h2>지공 메모</h2>${NOTE_FIELDS.map(field).join("")}<p class="note" id="drill-note" aria-live="polite">${pap ? "PAP는 다른 공에 적은 걸 가져왔어요." : "적으면 바로 저장돼요. 추천 라인은 바뀌지 않아요."}</p></div>`;
+}
+
+function onNote() {
+  const id = currentId(), note = Object.fromEntries([...document.querySelectorAll("[data-note]")].map((el) => [el.dataset.note, el.value.trim()]));
+  if (Object.values(note).some(Boolean)) state.notes[id] = note; else delete state.notes[id];
+  localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes));
+  $("#drill-note").textContent = "저장했어요.";
+}
+
 async function packRecords() {
   const { hidden, added, mine } = state.patterns;
-  const data = { bag: [...state.bag], wish: [...state.wish], lines: state.lines, profile: state.profile, patterns: { hidden, added, mine } };
+  const data = { bag: [...state.bag], wish: [...state.wish], lines: state.lines, notes: state.notes, profile: state.profile, patterns: { hidden, added, mine } };
   const bytes = await pipe(new TextEncoder().encode(JSON.stringify(data)), new CompressionStream("deflate"));
   return btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join("")).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
@@ -2234,7 +2260,8 @@ async function unpackRecords(code) {
   if (p.hand === "left" || p.hand === "right") profile.hand = p.hand;
   if (p.walk === "angle" || p.walk === "straight") profile.walk = p.walk;
   const keys = (list) => (list ?? []).filter((k) => known.has(k));
-  return { bag: balls(data.bag), wish: balls(data.wish), lines, profile, patterns: { mine, hidden: keys(data.patterns?.hidden), added: keys(data.patterns?.added) } };
+  const notes = Object.fromEntries(balls(Object.keys(data.notes ?? {})).map((id) => [id, Object.fromEntries(NOTE_FIELDS.map(([key, , , max]) => { const v = data.notes[id]?.[key]; return [key, typeof v === "string" ? v.slice(0, max) : ""]; }))]));
+  return { bag: balls(data.bag), wish: balls(data.wish), lines, notes, profile, patterns: { mine, hidden: keys(data.patterns?.hidden), added: keys(data.patterns?.added) } };
 }
 
 async function renderRestore(code) {
@@ -2246,23 +2273,24 @@ async function renderRestore(code) {
     el.innerHTML = '<header class="lane-head"><h1>기록 불러오기</h1><p class="lead">링크가 잘렸거나 잘못됐어요. 백업한 링크를 끝까지 복사했는지 확인해 주세요.</p></header><a class="ghost" href="#bag">My Bag으로</a>';
     return;
   }
-  const facts = [["볼링백", `${got.bag.length}개`], ["찜", `${got.wish.length}개`], ["내 라인", `${got.lines.length}개`], ["직접 만든 패턴", `${got.patterns.mine.length}개`], ["구속, 회전수", got.profile.speed && got.profile.rpm ? `${got.profile.speed}km/h, ${got.profile.rpm} RPM` : "없음"]];
+  const facts = [["볼링백", `${got.bag.length}개`], ["찜", `${got.wish.length}개`], ["내 라인", `${got.lines.length}개`], ["지공 메모", `${Object.keys(got.notes).length}개`], ["직접 만든 패턴", `${got.patterns.mine.length}개`], ["구속, 회전수", got.profile.speed && got.profile.rpm ? `${got.profile.speed}km/h, ${got.profile.rpm} RPM` : "없음"]];
   el.innerHTML = `<header class="lane-head"><h1>기록 불러오기</h1><p class="lead">이 링크에 들어 있는 기록이에요. 지금 이 기기에 있는 기록은 지우지 않고 더해요.</p></header>
     <dl class="traits">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
-    <p class="note">같은 패턴과 공으로 저장한 라인이 양쪽에 있으면 링크에 있는 걸로 바뀌어요.</p>
+    <p class="note">같은 라인이나 같은 공의 메모가 양쪽에 있으면 링크에 있는 걸로 바뀌어요.</p>
     <div class="actions"><button type="button" class="primary" id="restore">이 기기에 넣기</button></div>`;
   $("#restore").addEventListener("click", () => {
     const join = (a, b) => [...new Set([...a, ...b])];
     state.bag = new Set(join(state.bag, got.bag));
     state.wish = new Set(join(state.wish, got.wish));
     state.lines = [...got.lines, ...state.lines.filter((x) => !got.lines.some((y) => y.key === x.key && y.ball === x.ball))];
+    Object.assign(state.notes, got.notes);
     Object.assign(state.profile, got.profile);
     Object.assign(state.lane, got.profile.speed && { speed: got.profile.speed }, got.profile.rpm && { rpm: got.profile.rpm });
     const p = state.patterns;
     p.mine = [...got.patterns.mine, ...p.mine.filter((m) => !got.patterns.mine.some((n) => n.k === m.k))];
     p.added = join(p.added, got.patterns.added);
     p.hidden = join(p.hidden, got.patterns.hidden);
-    for (const [key, value] of [[BAG_KEY, [...state.bag]], [WISH_KEY, [...state.wish]], [LINES_KEY, state.lines], [PROFILE_KEY, state.profile], [LANE_KEY, state.lane]]) localStorage.setItem(key, JSON.stringify(value));
+    for (const [key, value] of [[BAG_KEY, [...state.bag]], [WISH_KEY, [...state.wish]], [LINES_KEY, state.lines], [NOTE_KEY, state.notes], [PROFILE_KEY, state.profile], [LANE_KEY, state.lane]]) localStorage.setItem(key, JSON.stringify(value));
     savePatterns();
     location.hash = "bag";
   });
