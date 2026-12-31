@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z178";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z179";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z178";
+const APP_V = "20261231z179";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1940,7 +1940,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z178");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z179");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2567,6 +2567,14 @@ function animateLane(before) {
   svg.querySelector(".lane-path").animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, delay: 120, fill: "backwards" });
 }
 
+// 정해진 시간이 지나면 요청을 그만두게 하는 신호. AbortSignal.timeout이 없는 브라우저에서도 같게 돈다
+function timeLimit(ms) {
+  if (AbortSignal.timeout) return AbortSignal.timeout(ms);
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(new DOMException("시간 초과", "TimeoutError")), ms);
+  return stop.signal;
+}
+
 async function load() {
   const el = $("#detail");
   document.body.dataset.view = "detail";
@@ -2574,7 +2582,7 @@ async function load() {
   try {
     // 자료 다섯 개를 한꺼번에 받는다. index.html이 미리 받기 시작한다
     // 응답이 끝내 안 오는 연결에서는 25초 뒤에 그만두고 이유를 보여 준다(다시 시도한 뒤에도 마찬가지)
-    const wait = AbortSignal.timeout?.(25000);
+    const wait = timeLimit(25000);
     const side = Promise.all(["data/cores.json", "data/patterns.json", "data/photos.json", "data/fixes.json"].map((url) => fetch(url, { signal: wait }).then((r) => (r.ok ? r.json() : null), () => null)));
     window.ballogStep = "공 자료 받는 중";
     const res = await fetch("data/list.json", { signal: wait });
@@ -2606,7 +2614,7 @@ async function load() {
       if (box && ball) box.outerHTML = specBlock(ball);
       if (ball && $("#facts-note")) $("#facts-note").textContent = factsNote(ball);
     });
-    const fill = fetch("data/rest.json").then((r) => (r.ok ? r.json() : {}), () => ({})).then((rest) => {
+    const fill = fetch("data/rest.json", { signal: wait }).then((r) => (r.ok ? r.json() : {}), () => ({})).then((rest) => {
       for (const b of data.balls) {
         const [photo, source] = rest[b.id] ?? [];
         if (photo && !fixes?.[b.id]?.photo) b.photo = photo;
