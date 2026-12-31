@@ -928,7 +928,7 @@ dialog { word-break: keep-all; overflow-wrap: anywhere; }
 .my-counts [data-make] b { color: var(--ink-2); }
 .my-empty { margin-top: 28px; }
 /* 폰에서는 레인 그림이 첫 화면에 보이도록 위쪽을 얇게 한다 */
-@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) {
+@media (max-width: 900px), (orientation: landscape) and (max-height: 500px) {
   body:has(#lane-form) main { padding-top: 14px; }
   body:has(#lane-form) .lane-head h1 { font-size: 26px; }
   body:has(#lane-form) .lane-head .lead { display: none; }
@@ -987,3 +987,40 @@ button.picked { position: relative; width: 100%; border: 0; font: inherit; text-
 .my-head .my-title { width: auto; margin: 0; }
 .my-card > summary h2 { flex: none; white-space: nowrap; }
 .my-card > summary span { text-align: right; word-break: keep-all; }
+/* 폴드를 펼쳤을 때와 태블릿 */
+@media (min-width: 641px) and (max-width: 900px) {
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body:has(#lane-form) .back { display: none; }
+  .line-bar { bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; right: auto; width: min(560px, calc(100vw - 32px)); margin-left: calc(min(560px, 100vw - 32px) / -2); }
+  body:has(.line-bar) { padding-bottom: 100px; }
+}
+/* 폴드를 접었을 때처럼 아주 좁은 화면 */
+@media (max-width: 350px) {
+  .top { flex-wrap: nowrap; gap: 6px; padding-inline: 10px; }
+  .logo { gap: 7px; font-size: 21px; }
+  .logo svg:first-child { width: 28px; height: 28px; }
+  .top-tools { gap: 4px; }
+  .top-tools button { padding: 0 9px; font-size: 16px; }
+  .nav { gap: 4px; padding-inline: 8px; }
+  .nav a { font-size: 14px; }
+  .line-bar { padding-inline: 12px; }
+  .line-bar span { font-size: 13px; }
+  .line-bar b { font-size: 19px; }
+  .head-link { padding: 0 12px; font-size: 14px; }
+}
+/* 플립의 바깥 화면처럼 낮은 화면에서는 떠 있는 막대가 내용을 가린다 */
+@media (max-height: 480px) { .line-bar { display: none; } }
+@media (max-width: 300px) {
+  .lane-fig, .lane-view, .tune-step { min-width: 0; }
+  .lane-fig { max-width: 100%; }
+  .tune { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tune-step button { width: 34px; }
+  .tune-step b { min-width: 2em; }
+  .rack button { width: 40px; height: 44px; }
+}
+@media (max-height: 480px) and (orientation: portrait) { .lane-svg { max-height: none; } }
+@media (min-width: 641px) and (max-width: 1080px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .card strong { white-space: normal; overflow: visible; } }
+@media (max-width: 300px) {
+  .roll-lab { padding-inline: 10px; }
+  .roll-lab th, .roll-lab td { white-space: normal; }
+}
