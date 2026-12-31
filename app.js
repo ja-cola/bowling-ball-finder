@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z139";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z140";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -833,6 +833,11 @@ async function stayAwake() {
 document.addEventListener("visibilitychange", stayAwake);
 $("#play").addEventListener("close", () => { awake?.release(); awake = null; });
 $("#play").addEventListener("click", (e) => {
+  // 컴퓨터에서 카드로 떠 있을 때 카드 바깥(어두운 여백)을 누르면 닫는다. 폰에서는 창이 화면을 다 덮어 바깥이 없다
+  if (e.target === e.currentTarget) {
+    const r = e.currentTarget.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { e.currentTarget.close(); return; }
+  }
   const { play, tune, hit, act, quick, leave } = e.target.closest("button")?.dataset ?? {};
   if (play) $("#play").close();
   else if (tune) onTune(tune);
@@ -1717,7 +1722,7 @@ function laneResults() {
     ${fit ? `<p class="verdict">${fit}</p>` : `<p class="note">${unknown ? `"${esc(state.lane.ball)}"라는 공을 못 찾았어요. 이름을 다시 확인해 주세요. 지금은 기본 라인이에요.` : "위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요."}</p>`}
     <details class="tip why" data-keep="why"${state.open.why ?? matchMedia("(min-width: 901px)").matches ? " open" : ""}><summary><span>이 레인</span> <i></i></summary>
     <p class="note">${isLeft() ? "왼손" : "오른손"} 기준이에요. 보드는 ${handSide()} 거터부터 세요. ${line.saved ? "직접 저장한 라인이에요." : "계산한 값이니 쳐 보고 조금씩 옮기세요."}</p>
-    <div class="meter" role="img" aria-label="맞는 HOOK 점수 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
+    <div class="meter" role="img" aria-label="맞는 HOOK 점수 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track" style="--at:${((plan.target - 1) / 9 * 100).toFixed(1)}%"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
     <dl class="traits">
       <div><dt>레인</dt><dd>${lane}${flat}${plan.board >= 1 ? ` 길이로만 보면 ${plan.board}번 보드 근처에서 오일을 벗어나요(31의 법칙).` : ""}</dd></div>
       ${line.physics && !line.gutter ? `<div><dt>입사각</dt><dd>${line.angle.toFixed(1)}도로 들어가요. ${line.angle < 3 ? "작은 편이라 정확히 맞아야 스트라이크가 나요." : line.angle < 4.5 ? "무난한 각이에요." : "큰 편이라 조금 빗나가도 스트라이크가 잘 나요."} 6도에 가까울수록 좋아요.</dd></div>` : ""}${line.noPocket ? '<div><dt>주의</dt><dd>지금 구속과 회전수로는 포켓에 잘 들어가는 라인을 못 찾았어요. 더 약한 공을 쓰거나 구속을 올려 보세요. 아래 라인은 길이로만 잡은 어림값이에요.</dd></div>' : ""}
@@ -1793,7 +1798,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z139");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z140");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
