@@ -48,9 +48,10 @@ export function makeRun(rand = Math.random) {
           it.done = true; it.got = n;
           if (n) { run.score += n; events.push({ type: n === 10 ? "strike" : "pin", n, x: it.x }); }
         }
-      } else if (it.y < BALL_R + BAR_H && it.y > -BALL_R) {
-        const nearX = clamp(run.x, it.x, it.x + it.w), nearY = clamp(0, it.y, it.y + BAR_H);
-        if (Math.hypot(run.x - nearX, nearY) < BALL_R) {
+      } else if (it.y < BALL_R && it.y + BAR_H > -BALL_R) {
+        // 막대는 양 끝이 둥글다. 가운데 선에서 가장 가까운 점까지의 거리로 겹침을 본다(그려진 모양과 같게)
+        const half = BAR_H / 2, nearX = clamp(run.x, it.x + half, it.x + it.w - half);
+        if (Math.hypot(run.x - nearX, it.y + half) < BALL_R + half) {
           it.done = true;
           if (!run.safe) { run.lives -= 1; run.safe = 0.9; events.push({ type: "bar" }); if (run.lives <= 0) { run.over = true; events.push({ type: "over" }); } }
         }
@@ -68,9 +69,20 @@ const BEST_KEY = "bowling-run-best", SOUND_KEY = "bowling-game-sound";
 function makeSound(store) {
   const Ctx = window.AudioContext ?? window.webkitAudioContext, PIN_AT = 0.27;
   let ctx = null, out = null, pins = null, on = (() => { try { return store.getItem(SOUND_KEY) !== "off"; } catch { return true; } })();
-  const load = () => fetch(new URL("sounds/strike.wav", document.baseURI)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((raw) => ctx?.decodeAudioData(raw)).then((buf) => { pins = buf ?? null; }).catch(() => {});
+  let loading = null;
+  const load = () => fetch(new URL("sounds/strike.wav", document.baseURI)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status))))).then((raw) => ctx?.decodeAudioData(raw)).then((buf) => { pins = buf ?? null; }).catch(() => {}).finally(() => { loading = null; });
+  // 녹음을 못 받았으면 만든 소리로 대신하고, 다음에 쓸 수 있게 다시 받아 본다
+  const noise = (long, loud) => {
+    const buf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * long), ctx.sampleRate), data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), vol = ctx.createGain(), at = ctx.currentTime;
+    src.buffer = buf; band.type = "bandpass"; band.frequency.value = 1800 + Math.random() * 1600;
+    vol.gain.setValueAtTime(loud * 0.5, at); vol.gain.exponentialRampToValueAtTime(0.001, at + long);
+    src.connect(band).connect(vol).connect(out); src.start(at); src.stop(at + long);
+  };
   const play = (from, long, loud, rate) => {
-    if (!on || !ctx || !pins) return;
+    if (!on || !ctx) return;
+    if (!pins) { loading ??= load(); noise(Math.min(long, 0.5), loud); return; }
     const src = ctx.createBufferSource(), vol = ctx.createGain(), at = ctx.currentTime;
     src.buffer = pins; src.playbackRate.value = rate;
     vol.gain.setValueAtTime(loud, at); vol.gain.setValueAtTime(loud, at + long * 0.6); vol.gain.exponentialRampToValueAtTime(0.001, at + long);
@@ -80,7 +92,7 @@ function makeSound(store) {
     get on() { return on; },
     // 끄면 이미 나고 있는 소리도 바로 안 들리게 전체 음량을 막는다
     toggle() { on = !on; if (out) out.gain.value = on ? 1 : 0; try { store.setItem(SOUND_KEY, on ? "on" : "off"); } catch { /* 저장이 막힌 브라우저 */ } return on; },
-    wake() { if (!on || !Ctx) return; if (!ctx) { ctx = new Ctx(); out = ctx.createGain(); out.connect(ctx.destination); load(); } ctx.resume?.(); },
+    wake() { if (!on || !Ctx) return; if (!ctx) { ctx = new Ctx(); out = ctx.createGain(); out.connect(ctx.destination); loading = load(); } ctx.resume?.(); },
     stop() { ctx?.close?.(); ctx = null; out = null; pins = null; },
     // 핀 하나는 녹음에서 핀이 터지는 부분만 짧게, 여러 개는 그만큼 길고 크게, 스트라이크는 녹음 그대로
     pins(n) { if (n >= 10) play(PIN_AT - 0.05, 1.25, 1, 1); else play(PIN_AT, 0.14 + 0.05 * n, 0.22 + 0.05 * n, 1.15 + Math.random() * 0.25); },
@@ -208,7 +220,8 @@ export function mountGame(root, store = window.localStorage) {
     if (g.phase === "over") ready("");
     g.phase = "run"; g.last = 0; mainBtn.textContent = "멈춤"; say.textContent = "";
   });
-  soundBtn.addEventListener("click", () => { sound.toggle(); soundLabel(); });
+  // 꺼 둔 채 들어와서 켜면 그때 소리 장치를 켠다
+  soundBtn.addEventListener("click", () => { if (sound.toggle()) sound.wake(); soundLabel(); });
   const place = (e) => { const r = canvas.getBoundingClientRect(); g.want = clamp((e.clientX - r.left - box.left) / box.unit, 0, 1); };
   canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture?.(e.pointerId); g.drag = true; place(e); });
   canvas.addEventListener("pointermove", (e) => { if (g.drag) place(e); });
