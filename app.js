@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z112";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z113";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -527,7 +527,7 @@ function renderDetail() {
   state.seen = [b.id, ...state.seen.filter((id) => id !== b.id)].slice(0, SEEN_MAX);
   localStorage.setItem(SEEN_KEY, JSON.stringify(state.seen));
   const inBag = state.bag.has(b.id);
-  const facts = [["커버스톡", b.coverstock], ["출고 마감", b.finish], ["코어", b.core], ["출시일", b.released && b.kr ? `${b.released} (한국)` : b.released], ["USBC 승인일", b.usbc], ["등급", b.tier ? `${b.tier}${b.tierGuess ? " (HOOK 점수로 추정)" : b.series ? " (같은 시리즈 기준)" : ""}` : ""]].filter(([, v]) => v);
+  const facts = [["커버스톡", b.coverstock], ["출고 마감", b.finish], ["코어", b.core], ["출시일", b.released && b.kr ? `${b.released} (한국)` : releaseText(b)], ["USBC 승인일", b.usbc], ["등급", b.tier ? `${b.tier}${b.tierGuess ? " (HOOK 점수로 추정)" : b.series ? " (같은 시리즈 기준)" : ""}` : ""]].filter(([, v]) => v);
   let body = "";
   if (b.hasSpec) {
     const candidates = pool(b);
@@ -1763,7 +1763,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z112");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z113");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2156,6 +2156,9 @@ function closeSpecs(keep) {
 }
 
 const factsNote = (b) => `RG와 Diff는 15파운드 기준이에요.${state.weights[b.id] ? " 위쪽 숫자를 누르면 다른 무게도 나와요." : ""} 판매 상태는 자료 사이트 기준이라 실제 재고와 다를 수 있어요.`;
+
+// 몇 월인지만 공개된 공은 1일로 적어 두었다. 화면에는 월까지만 보여 준다
+const releaseText = (b) => (b.released && /출시 월만 공개|공개 월 기준/.test(b.memo ?? "") && b.released.endsWith("-01") ? `${b.released.slice(0, 4)}년 ${Number(b.released.slice(5, 7))}월` : b.released);
 
 function currentId() {
   return new URLSearchParams(location.hash.slice(1)).get("b") || "";
