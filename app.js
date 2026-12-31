@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z89";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z90";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1713,7 +1713,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z89");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z90");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2595,10 +2595,9 @@ document.querySelector(".top-tools").addEventListener("click", (e) => {
   }
 });
 
-// 들어올 때 한 번 사용법을 띄운다. 받은 링크로 들어왔을 때는 그 내용을 먼저 보여 준다
+// 열거나 새로 고칠 때마다 사용법을 띄운다. '오늘 하루 안 보기'를 누른 날에만 안 나온다. 받은 링크로 들어왔을 때는 그 내용을 먼저 보여 준다
 function showIntro() {
-  if (/^#(save|bag)=/.test(location.hash) || sessionStorage.getItem(INTRO_KEY) || localStorage.getItem(INTRO_KEY) === dayText(0)) return;
-  sessionStorage.setItem(INTRO_KEY, "1");
+  if (/^#(save|bag)=/.test(location.hash) || localStorage.getItem(INTRO_KEY) === dayText(0)) return;
   $("#intro").showModal();
 }
 $("#intro").addEventListener("click", (e) => {
