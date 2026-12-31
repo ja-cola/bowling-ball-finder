@@ -72,17 +72,18 @@ export function strikeOdds(mu, shot, miss = 0.9) {
 }
 
 // 겨냥이 조금씩 빗나가는 것까지 넣어 스트라이크가 가장 잘 나오는 라인을 찾는다
-export function bestLine(mu, shot, miss = 0.9) {
+// fits(놓는 보드, 에임): 그 라인대로 설 수 있는지
+export function bestLine(mu, shot, fits = () => true, miss = 0.9) {
   // 점수가 비슷한 라인이 많아서, 실전 경험칙인 31의 법칙(오일을 벗어나는 보드 = 길이 - 31)에 가까운 쪽을 고른다
   const near = (exit) => Math.exp(-(((exit - (shot.length - 31)) / 3) ** 2) / 2);
   const step = 0.25, reach = 12, n = reach / step + 1;
   const weights = Array.from({ length: 21 }, (_, i) => Math.exp(-(((i - 10) * step / miss) ** 2) / 2)), total = weights.reduce((x, y) => x + y, 0);
   const lines = [];
   for (let lay = 6; lay <= 38; lay++) {
-    const hits = Array.from({ length: n }, (_, i) => { const r = rollBall(mu, { ...shot, lay, arrow: lay + 2 - i * step }); return r.gutter ? { p: 0, exit: 0 } : { p: strikeChance(r.board, r.angle), exit: r.exit, pocket: Math.abs(r.board - 17.5) <= 0.8 }; });
+    const hits = Array.from({ length: n }, (_, i) => { const r = rollBall(mu, { ...shot, lay, arrow: lay + 2 - i * step }); return r.gutter ? { p: 0, exit: 0 } : { p: strikeChance(r.board, r.angle), exit: r.exit, pocket: Math.abs(r.board - 17.5) <= 0.8 && r.low >= 2 }; });
     // 겨냥은 1보드 단위로만 고른다
     for (let i = 4; i < n; i += 4) {
-      if (!hits[i].pocket) continue;
+      if (!hits[i].pocket || !fits(lay, lay + 2 - i * step)) continue;
       const score = weights.reduce((sum, wt, j) => sum + wt * (hits[i + j - 10]?.p ?? 0), 0) / total, worth = score * near(hits[i].exit);
       if (worth > 0) lines.push({ lay, arrow: lay + 2 - i * step, score, worth });
     }

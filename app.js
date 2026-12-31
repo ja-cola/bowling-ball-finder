@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z85";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z86";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -592,7 +592,7 @@ function renderDetail() {
 
 const isLeft = () => state.profile.hand === "left";
 // 미끄러지는 발 안쪽과 공 가운데 사이의 보드 수
-const footGap = () => Number(state.profile.gap) || 7;
+const footGap = () => clamp(Number(state.profile.gap) || 7, 2, 14);
 const POCKET = 17.5;
 // 어프로치(약 15피트)를 겨냥 쪽으로 걸어 들어가면 시작한 자리와 파울 라인의 자리가 다르다. 똑바로 걸으면 0
 const WALKS = [["angle", "드리프트(다운)"], ["straight", "일자 스텝"]];
@@ -613,7 +613,7 @@ function tuneLine(line, plan, ball) {
   if (line.physics) {
     const at = (ds, da) => simulate(plan, ball, layOf(line.stand + ds, line.arrow + da), line.arrow + da, rollAxis(), feel);
     const start = at(0, 0), next = at(1, 0), perBoard = start.gutter || next.gutter ? null : next.hit - start.hit;
-    if (!stand && !arrow && feel === (line.feel ?? 1)) return { ...line, off: start.hit - POCKET, perBoard, tuned: false };
+    if (!stand && !arrow && feel === (line.feel ?? 1)) return { ...line, off: start.gutter ? 99 : start.hit - POCKET, perBoard, tuned: false };
     const now = at(stand, arrow);
     return { ...line, ...now, feel, stand: line.stand + stand, arrow: line.arrow + arrow, lay: layOf(line.stand + stand, line.arrow + arrow), off: now.gutter ? 99 : now.hit - POCKET, perBoard, tuned: true };
   }
@@ -942,7 +942,8 @@ function lineToUse(plan, ball) {
   if (!calc.physics) return { ...calc, calc, count, stand, arrow, lay, moved };
   // 옮긴 자리가 이 사람에게는 포켓이므로, 레인이 공을 잡는 정도를 그 자리에서 포켓에 들어가도록 다시 맞춘다
   const feel = moved.stand || moved.arrow ? feelFor(plan, ball, stand, arrow, POCKET) : 1;
-  if (!feel) return { ...calc, calc, count };
+  // 옮긴 자리에서는 어떻게 해도 포켓에 안 들어가면 계산한 라인을 그대로 쓴다
+  if (!feel) return { ...calc, calc };
   // 바깥쪽, 안쪽도 같은 만큼 옮기고, 그래도 포켓에 들어가는 것만 남긴다
   const ways = calc.ways.filter((x) => { const s = stand + x.stand, a = arrow + x.arrow, r = simulate(plan, ball, layOf(s, a), a, rollAxis(), feel); return s <= 39 && a >= 1 && !r.gutter && Math.abs(r.hit - POCKET) <= 1; });
   return { ...calc, ...simulate(plan, ball, lay, arrow, rollAxis(), feel), feel, calc, count, stand, arrow, lay, moved, ways };
@@ -1008,8 +1009,9 @@ function openLine(line) {
 
 function lanePlan(input) {
   const length = clamp(Number(input.length) || 40, 30, 52);
-  const volume = input.volume === "" ? null : clamp(Number(input.volume), 12, 35);
-  const ratio = input.ratio === "" ? null : clamp(Number(input.ratio), 1, 15);
+  // 길이만 넣은 패턴은 오일양과 비율이 없다
+  const known = (v, lo, hi) => (Number(v) > 0 ? clamp(Number(v), lo, hi) : null);
+  const volume = known(input.volume, 12, 35), ratio = known(input.ratio, 1, 15);
   const speed = clamp(Number(input.speed) || 26, 15, 36);
   const rpm = clamp(Number(input.rpm) || 300, 100, 650);
   // USBC 투구 로봇 실험(2015)에서 같은 비율로 바꾸면 구속이 회전수보다 4배 넘게 꺾임을 바꿨다. 전진 롤은 덜 꺾인다
@@ -1093,21 +1095,24 @@ function oilTotals({ f, r }) {
 function draftPattern(d) {
   const ok = (x) => x.l >= 1 && x.r >= 1 && x.l + x.r <= 40 && x.n > 0 && x.m > 0 && x.s > 0;
   let at = 0, first = true;
-  const f = d.f.filter(ok).map((x) => {
-    const to = at + (x.n - (first ? 1 : 0)) * x.s * FT_PER_LOAD;
+  // 보드 번호는 정수, 거리는 레인 안(60피트)으로 맞춘다
+  const rows = (list) => list.map((x) => ({ ...x, l: Math.round(x.l), r: Math.round(x.r) })).filter(ok);
+  const f = rows(d.f).map((x) => {
+    const to = Math.min(60, at + (x.n - (first ? 1 : 0)) * x.s * FT_PER_LOAD);
     first = false;
     const row = [x.l, x.r, x.n, x.m, x.s, at, to];
     at = to;
     return row;
   });
-  at = d.drop;
-  const r = d.r.filter(ok).map((x) => {
+  // 숫자를 고치느라 칸을 비우면 0으로 본다
+  at = clamp(Number(d.drop) || 0, 0, 60);
+  const r = rows(d.r).map((x) => {
     const to = Math.max(0, at - x.n * x.s * FT_PER_LOAD);
     const row = [x.l, x.r, x.n, x.m, x.s, at, to];
     at = to;
     return row;
   });
-  return { length: d.length, f, r };
+  return { length: Number(d.length) || 0, f, r };
 }
 
 const weigh = (p) => [...p.f, ...p.r].map(([l, r, n, m, , from, to]) => [l, r, n * m, from, to]);
@@ -1234,18 +1239,32 @@ const oddsAt = (plan, ball, lay, arrow, feel = 1) => {
 };
 
 const lineCache = new Map();
+// 스탠스는 1보드 단위로 보여 준다. 퍼스널 넘버가 7.5처럼 소수라 반올림하면 포켓을 벗어날 때만 0.5를 쓴다
+function standFor(plan, ball, { lay, arrow }, axis) {
+  const near = Math.round(standOf(lay, arrow));
+  const options = [near, near - 0.5, near + 0.5].filter((s) => s >= 1 && s <= 39).map((stand) => {
+    const r = simulate(plan, ball, layOf(stand, arrow), arrow, axis);
+    return { stand, off: r.gutter ? 99 : Math.abs(r.hit - POCKET) };
+  });
+  return options[0].off <= 0.9 ? options[0].stand : options.reduce((a, b) => (b.off < a.off ? b : a)).stand;
+}
+
 function physicsLine(plan, ball, axis = rollAxis()) {
   const { pattern, known } = oilRows();
   if (!known) return null;
   const mu = laneFriction(pattern, plan.length), shot = shotOf(plan, ball, axis);
-  const key = JSON.stringify([isLeft(), pattern.k, pattern.f.length, shot]);
-  if (!lineCache.has(key)) lineCache.set(key, bestLine(mu, shot));
+  const key = JSON.stringify([isLeft(), pattern.k, pattern.f.length, shot, footGap(), walkDrift()]);
+  if (!lineCache.has(key)) {
+    const found = bestLine(mu, shot, (lay, arrow) => standOf(lay, arrow) <= 39);
+    for (const x of [found, found?.outside, found?.inside]) if (x) x.stand = standFor(plan, ball, x, axis);
+    lineCache.set(key, found);
+  }
   const best = lineCache.get(key);
   if (!best) return null;
-  const { lay, arrow } = best, standAt = (x) => clamp(Math.round(standOf(x.lay, x.arrow)), 1, 39);
+  const { lay, arrow } = best;
   // 추천 라인에서 얼마나 옮기면 되는지로 적어 둔다
-  const ways = [["바깥쪽", best.outside], ["추천", best], ["안쪽", best.inside]].filter(([, x]) => x).map(([name, x]) => ({ name, stand: standAt(x) - standAt(best), arrow: x.arrow - arrow }));
-  return { ...simulate(plan, ball, lay, arrow, axis), lay, arrow, stand: standAt(best), ways };
+  const ways = [["바깥쪽", best.outside], ["추천", best], ["안쪽", best.inside]].filter(([, x]) => x).map(([name, x]) => ({ name, stand: x.stand - best.stand, arrow: x.arrow - arrow }));
+  return { ...simulate(plan, ball, lay, arrow, axis), lay, arrow, stand: best.stand, ways };
 }
 
 function lineFor(plan, ball) {
@@ -1638,7 +1657,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z85");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z86");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2007,6 +2026,8 @@ function currentId() {
 }
 
 function render() {
+  // 자료를 받는 동안 메뉴를 누르면 여기서 멈추고, 다 받은 뒤 그 화면을 그린다
+  if (!state.byLabel) return;
   const hash = location.hash;
   const params = new URLSearchParams(hash.slice(1));
   if (!params.has("b")) state.shownId = "";
@@ -2275,7 +2296,7 @@ $("#detail").addEventListener("click", (e) => {
   }
   if (e.target.classList.contains("core-img")) { e.target.classList.toggle("zoom"); return; }
   if (e.target.id === "wish-toggle") {
-    const id = currentId(), on = !state.wish.has(id), before = [...state.wish];
+    const id = state.shownId, on = !state.wish.has(id), before = [...state.wish];
     if (on) state.wish.add(id); else state.wish.delete(id);
     localStorage.setItem(WISH_KEY, JSON.stringify([...state.wish]));
     e.target.setAttribute("aria-pressed", on);
@@ -2288,12 +2309,13 @@ $("#detail").addEventListener("click", (e) => {
   const care = e.target.closest("[data-games], [data-care]");
   if (care) { onCare(care.dataset); return; }
   if (e.target.id !== "bag-toggle") return;
-  const id = currentId();
+  // 화면이 바뀌는 중에 눌러도 눈에 보이는 공으로 친다
+  const id = state.shownId;
   const before = [...state.bag], had = state.bag.has(id), { name, ko } = state.byId.get(id);
   if (had) state.bag.delete(id); else state.bag.add(id);
   const keep = () => { localStorage.setItem(BAG_KEY, JSON.stringify([...state.bag])); render(); };
   keep();
-  $("#bag-toggle").focus({ preventScroll: true });
+  $("#bag-toggle")?.focus({ preventScroll: true });
   const what = `${name}${josa(ko || name, "을", "를")}`;
   if (had) toast(`${what} My Bag에서 뺐어요`, () => { state.bag = new Set(before); keep(); }); else toast(`${what} My Bag에 담았어요`);
 });
@@ -2383,7 +2405,6 @@ $("#bagbar").addEventListener("input", (e) => {
 });
 const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 
-// 기록 전부를 압축해 링크에 담는다. 서버에는 아무것도 보내지 않는다
 // 공마다 적는 지공 메모. 지공은 라인 계산에 쓰지 않는다(USBC 시험에서 핀-PAP 3 3/8인치와 5인치가 거의 같게 굴렀다)
 const NOTE_FIELDS = [["pap", "PAP", "예: 옆 5 1/4, 위 3/8", 40], ["layout", "레이아웃", "예: 5 x 4 x 2", 40], ["memo", "메모", "지공한 날, 표면 손질처럼 남길 것", 200]];
 
@@ -2402,7 +2423,7 @@ function careCard(b) {
 }
 
 function onCare({ games, care }) {
-  const id = currentId(), before = state.notes[id], note = { ...before };
+  const id = state.shownId, before = state.notes[id], note = { ...before };
   if (care) note[care] = 0;
   else for (const key of ["games", "sand", "oil"]) note[key] = Math.max(0, (note[key] ?? 0) + Number(games));
   const keep = (value) => {
@@ -2426,13 +2447,14 @@ function noteCard(id) {
 }
 
 function onNote() {
-  const id = currentId(), note = Object.fromEntries([...document.querySelectorAll("[data-note]")].map((el) => [el.dataset.note, el.value.trim()]));
+  const id = state.shownId, note = Object.fromEntries([...document.querySelectorAll("[data-note]")].map((el) => [el.dataset.note, el.value.trim()]));
   const { games, sand, oil } = state.notes[id] ?? {}, all = { ...note, ...(games !== undefined && { games }), ...(sand !== undefined && { sand }), ...(oil !== undefined && { oil }) };
   if (Object.values(all).some(Boolean)) state.notes[id] = all; else delete state.notes[id];
   localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes));
   $("#drill-note").textContent = "저장했어요.";
 }
 
+// 기록 전부를 압축해 링크에 담는다. 서버에는 아무것도 보내지 않는다
 async function packRecords() {
   const { hidden, added, mine } = state.patterns;
   const data = { bag: [...state.bag], wish: [...state.wish], lines: state.lines, notes: state.notes, profile: state.profile, patterns: { hidden, added, mine } };
@@ -2706,6 +2728,8 @@ if (matchMedia("(hover: none), (max-width: 640px)").matches && !matchMedia("(pre
 let pageFrame = 0;
 // 화면을 el이 맨 위에 오는 곳까지 부드럽게 내린다. 가는 동안 사진이 떠서 길이가 바뀌어도 맞게 도착한다
 function glideTo(el) {
+  // 찜이 하나도 없을 때처럼 갈 칸이 없으면 그대로 둔다
+  if (!el) return;
   (el.querySelector(":scope > details.fold") ?? el.closest("details.fold"))?.setAttribute("open", "");
   cancelAnimationFrame(pageFrame);
   const from = window.scrollY, gap = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
@@ -2846,7 +2870,10 @@ $("#list").addEventListener("click", (e) => {
   tile.querySelector(".ball").style.viewTransitionName = "ball";
 });
 window.addEventListener("hashchange", () => {
-  if (document.startViewTransition) document.startViewTransition(render); else render();
+  if (!document.startViewTransition) { render(); return; }
+  // 화면을 빨리 두 번 옮기면 앞의 움직임은 건너뛴다
+  const move = document.startViewTransition(render);
+  for (const done of [move.ready, move.finished]) done.catch((err) => { if (err.name !== "AbortError") throw err; });
 });
 
 load();
