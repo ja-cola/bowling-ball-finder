@@ -295,25 +295,32 @@ function startOf(row) {
   return best?.at ?? null;
 }
 
-// 표에 적힌 줄마다의 끝 거리. 계산한 끝 거리(앞 줄의 끝 ± 로드 x 속도 x 0.1408피트)에서 0.3피트 안에 있는 숫자만 받는다.
+// 표에 적힌 줄마다의 끝 거리. 표에는 시작 거리와 끝 거리가 나란히 적혀 있으므로,
+// 앞 줄의 끝과 같은 시작 거리 바로 뒤에 있고 계산한 끝 거리(로드 x 속도 x 0.1408피트)에서 0.3피트 안인 숫자만 받는다.
 // 글자 인식이 소수점을 자주 놓쳐 "104"(10.4)나 "7 6"(7.6)처럼 읽히므로 그렇게도 읽어 본다
-function sheetEnds(rows, back, start) {
+export function sheetEnds(rows, back, start) {
   let at = start;
   rows.forEach((x, i) => {
     const want = at + (back ? -1 : 1) * (x.n - (!back && i === 0 ? 1 : 0)) * x.s * 0.1408;
     const after = x.t.slice(x.speedAt + 1), found = [];
+    // [값, 첫 칸, 끝 칸, 소수점이 있었는지]
     after.forEach((token, k) => {
       const digits = token.replace(/[^\d.]/g, "");
       if (!digits || !Number.isFinite(Number(digits))) return;
-      // 소수점 없이 읽힌 한두 자리 숫자는 받지 않는다. 피트를 정수로만 적는 표가 있어서, 그 값을 받으면 계산보다 거칠어진다
-      if (digits.includes(".")) found.push(Number(digits));
-      else if (digits.length >= 2) found.push(Number(digits) / 10);
-      if (/^\d{1,2}$/.test(token) && /^\d$/.test(after[k + 1] ?? "")) found.push(Number(`${token}.${after[k + 1]}`));
+      if (digits.includes(".")) found.push([Number(digits), k, k, true]);
+      else {
+        found.push([Number(digits), k, k, false]);
+        if (digits.length >= 2) found.push([Number(digits) / 10, k, k, true]);
+      }
+      if (/^\d{1,2}$/.test(token) && /^\d$/.test(after[k + 1] ?? "")) found.push([Number(`${token}.${after[k + 1]}`), k, k + 1, true]);
     });
-    const best = found.filter((v) => v >= 0 && v <= 60).map((v) => [Math.abs(v - want), v]).sort((a, b) => a[0] - b[0])[0];
+    const starts = found.filter(([v]) => Math.abs(v - at) <= 0.3);
+    // 끝 거리는 소수점까지 읽힌 값만 받는다. 피트를 정수로만 적는 표의 값은 계산보다 거칠다
+    const best = found.filter(([v, from, , exact]) => exact && v >= 0 && v <= 60 && starts.some((s) => s[2] + 1 === from)).map((c) => [Math.abs(c[0] - want), c[0]]).sort((a, b) => a[0] - b[0])[0];
     if (best && best[0] <= 0.3) x.z = Math.round(best[1] * 10) / 10;
     at = x.z ?? Math.round(want * 10) / 10;
   });
+  return rows;
 }
 
 function headerOf(text) {

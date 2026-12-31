@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z146";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z147";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1808,7 +1808,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z146");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z147");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -1840,10 +1840,14 @@ function makerBody() {
     ${way}<div class="maker-foot"><p id="np-error" role="alert"></p>${["file", "photo"].includes(d.way) ? "" : '<button type="button" class="primary" data-act="maker-save">저장하고 이 패턴 쓰기</button>'}</div>`;
 }
 
+// 만들기 창은 줄이 끊김 없이 이어진다고 보고 거리를 계산한다. 파일이나 붙여 넣기로 넣은 패턴 가운데 줄 사이에 빈 구간이 있는 것은 고치면 그 구간이 사라지므로 고치기에서 뺀다
+const editable = (p) => p.mine && p.f && [...p.f, ...p.r].every((x) => x[4] > 0)
+  && p.f.every((x, i) => Math.abs(x[5] - (i ? p.f[i - 1][6] : 0)) < 0.05) && p.r.every((x, i) => !i || Math.abs(x[5] - p.r[i - 1][6]) < 0.05);
+
 // 저장한 내 패턴을 만들기 창으로 다시 연다. 계산과 다른 끝 거리(직접 적었던 값)만 z로 남긴다
 function editMine(k) {
   const p = state.patterns.mine.find((x) => x.k === k);
-  if (!p?.f || ![...p.f, ...p.r].every((x) => x[4] > 0)) return;
+  if (!p || !editable(p)) return;
   const rows = (list) => list.map(([l, r, n, m, s]) => ({ l, r, n, m, s }));
   const d = { name: p.name, way: "rows", open: "", length: p.length, drop: p.r[0]?.[5] ?? p.length - 5, volume: "", ratio: "", f: rows(p.f), r: rows(p.r), editing: k };
   for (const dir of ["f", "r"]) p[dir].forEach((saved, i) => { const now = draftPattern(d)[dir][i]; if (now && Math.abs(now[6] - saved[6]) > 0.05) d[dir][i].z = saved[6]; });
@@ -1943,7 +1947,7 @@ function patternBox() {
   const mode = state.patternMode;
   const detailed = state.patterns.detail;
   const listed = allPatterns().filter(isListed);
-  const canEdit = (p) => p.mine && p.f && [...p.f, ...p.r].every((x) => x[4] > 0);
+  const canEdit = editable;
   const item = (p) => mode === "edit" && canEdit(p)
     ? `<button type="button" class="pattern-chip" data-pattern-edit="${esc(p.k)}">${esc(p.name)} <b aria-hidden="true">고치기</b></button>`
     : mode === "delete"
