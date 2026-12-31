@@ -1410,3 +1410,5 @@ html { -webkit-tap-highlight-color: transparent; }
 .prep-pick { margin-bottom: 10px; }
 .prep-pick .set-title { display: block; margin-bottom: 6px; }
 .line-tags { margin: 4px 0 10px; }
+/* 구분 버튼이 네 개라 좁은 폰에서는 글자와 안쪽 여백을 조금 줄인다 */
+@media (max-width: 380px) { .line-tags button { padding-inline: 2px; font-size: 15px; letter-spacing: -0.02em; } }

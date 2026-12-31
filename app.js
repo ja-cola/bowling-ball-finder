@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z225";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z226";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z225";
+const APP_V = "20261231z226";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1158,7 +1158,7 @@ const handSide = () => (isLeft() ? "왼쪽" : "오른쪽");
 const lineKey = () => `${isLeft() ? "L" : "R"}|${state.lane.preset === "custom" ? `custom ${state.lane.length}|${state.lane.volume || ""}|${state.lane.ratio || ""}` : state.lane.preset}`;
 // 전에는 길이만으로 구분했다. 그때 저장한 라인은 함께 저장된 오일량과 비율을 붙여 새 방식으로 옮긴다
 // 같은 패턴·같은 공에 라인을 셋까지 따로 둔다. 레인이 마르기 전과 후의 라인이 다르기 때문이다
-const LINE_TAGS = [["", "기본"], ["early", "초반"], ["late", "후반"]];
+const LINE_TAGS = [["", "기본"], ["early", "초반"], ["late", "후반"], ["tight", "붙여치기"]];
 const lineTag = () => (LINE_TAGS.some(([k]) => k === state.lane.tag) ? state.lane.tag : "");
 const tagName = (x) => LINE_TAGS.find(([k]) => k === (x.tag ?? ""))?.[1] ?? "기본";
 const isLine = (x, key, ballId, tag = lineTag()) => x.key === key && x.ball === ballId && (x.tag ?? "") === tag;
@@ -1269,8 +1269,8 @@ function myLineBox(line, ball) {
   const list = state.lines.map((x, i) => `<li><button type="button" data-line="${i}"><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "공 안 고름", x.key[0] === "L" ? "왼손" : "오른손", ...(x.tag ? [tagName(x)] : []), `스탠스 ${x.stand}, 에임스팟 ${x.arrow}`].join(", "))}</span></button></li>`).join("");
   const moved = line.count && (line.moved.stand || line.moved.arrow) ? `저장한 라인 ${line.count}개에 맞춰 계산보다 스탠스를 ${signed(line.moved.stand, 1)}, 에임스팟을 ${signed(line.moved.arrow, 1)}보드 옮겼어요. ` : "";
   return `<section class="my-line"><h2>내 라인</h2>
-    <div class="hand line-tags" role="group" aria-label="라인 구분" style="grid-template-columns:repeat(3,1fr)">${LINE_TAGS.map(([k, t]) => `<button type="button" data-line-tag="${k}" aria-pressed="${lineTag() === k}">${t}</button>`).join("")}</div>
-    <p class="note">레인이 마르면 라인이 달라져요. 처음 맞은 라인은 초반, 나중에 맞은 라인은 후반에 따로 적어 두세요.</p>
+    <div class="hand line-tags" role="group" aria-label="라인 구분" style="grid-template-columns:repeat(${LINE_TAGS.length},1fr)">${LINE_TAGS.map(([k, t]) => `<button type="button" data-line-tag="${k}" aria-pressed="${lineTag() === k}">${t}</button>`).join("")}</div>
+    <p class="note">레인이 마르면 라인이 달라져요. 처음 맞은 라인은 초반, 나중 것은 후반, 안쪽으로 붙여 친 라인은 붙여치기에 따로 적어 두세요.</p>
     <p class="note">${moved}${line.saved ? `저장한 라인을 보고 있어요. 계산한 라인은 스탠스 ${line.calc.stand}, 에임스팟 ${line.calc.arrow}, 브레이크 스팟 ${line.calc.breakBoard}이에요.` : `맞았던 라인을 적어 두면 이 패턴${ball ? `, ${esc(ball.name)}` : ""}에서 먼저 보여 드려요.`}</p>
     <div class="my-fields">${field("stand", "스탠스", line.stand)}${field("arrow", "에임스팟", line.arrow)}${field("breakBoard", "브레이크 스팟", line.breakBoard)}</div>
     ${line.saved ? scoreBox(state.lines.find((x) => isLine(x, lineKey(), ball?.id ?? "")) ?? {}) : ""}
@@ -2064,7 +2064,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z225", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z226", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3167,7 +3167,7 @@ async function unpackRecords(code) {
     const lane = { preset: textIn(x.lane?.preset), length: numIn(x.lane?.length, 20, 60), volume: (x.lane?.volume || "") && (numIn(x.lane.volume, 0, 60) ?? ""), ratio: (x.lane?.ratio || "") && (numIn(x.lane.ratio, 0, 100) ?? ""), speed: numIn(x.lane?.speed, 15, 36), rpm: numIn(x.lane?.rpm, 100, 650), sale: x.lane?.sale !== false, ball: ball?.label ?? "" };
     // 저장할 때의 퍼스널 넘버·스텝·회전 방향도 아는 값만 받는다
     const t = x.throw ?? {}, thrown = { ...(numIn(t.gap, 2, 14) && { gap: numIn(t.gap, 2, 14) }), ...((t.walk === "angle" || t.walk === "straight") && { walk: t.walk }), ...(numIn(t.axis, 20, 70) && { axis: numIn(t.axis, 20, 70) }) };
-    const tag = ["early", "late"].includes(x.tag) ? x.tag : "";
+    const tag = LINE_TAGS.some(([k]) => k && k === x.tag) ? x.tag : "";
     return { key: textIn(x.key), ...(tag && { tag }), ball: ball?.id ?? "", ballName: ball?.name ?? "", ballLabel: ball?.label ?? "", pattern: textIn(x.pattern), lane, ...(Object.keys(thrown).length && { throw: thrown }), stand: board(x.stand), arrow: board(x.arrow), breakBoard: board(x.breakBoard), calc: { stand: board(x.calc?.stand), arrow: board(x.calc?.arrow) }, ...(games.length && { games }) };
   }).filter((x) => /^[LR]\|/.test(x.key) && x.stand && x.arrow && x.breakBoard && x.calc.stand && x.calc.arrow && x.lane.length && x.lane.speed && x.lane.rpm).map(fixKey);
   const merged = mergeLines(lines);
