@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z94";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z95";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1753,7 +1753,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z94");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z95");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2757,13 +2757,15 @@ $("#brands").addEventListener("pointerout", (e) => {
   if (btn && e.pointerType === "mouse" && !btn.contains(e.relatedTarget)) hideLogo(btn);
 });
 
-// 누르면 로고가 살짝 커졌다가 원래 크기로 돌아온다
+// 누르면 로고가 살짝 커졌다가 원래 크기로 돌아온다. 커지기, 그대로 있기, 돌아오기(ms)
+const POP = { grow: 300, hold: 200, back: 400 };
 async function popLogo(btn) {
   if (!btn.dataset.brand) return;
   const hovering = btn.matches(":hover") && matchMedia("(hover: hover)").matches;
   clearTimeout(btn.logoTimer);
   await showLogo(btn);
-  btn.querySelector(".brand-flash").animate([{ transform: "translate(-50%, -50%) scale(1)" }, { transform: "translate(-50%, -50%) scale(1.2)", offset: 0.38 }, { transform: "translate(-50%, -50%) scale(1.2)", offset: 0.52 }, { transform: "translate(-50%, -50%) scale(1)" }].map((k) => ({ ...k, easing: "ease-in-out" })), { duration: 900 });
+  const size = (n) => `translate(-50%, -50%) scale(${n})`, total = POP.grow + POP.hold + POP.back;
+  btn.querySelector(".brand-flash").animate([{ transform: size(1) }, { transform: size(1.2), offset: POP.grow / total }, { transform: size(1.2), offset: (POP.grow + POP.hold) / total }, { transform: size(1) }].map((k) => ({ ...k, easing: "ease-in-out" })), { duration: total });
   if (!hovering) btn.logoTimer = setTimeout(() => hideLogo(btn), 1900);
 }
 
