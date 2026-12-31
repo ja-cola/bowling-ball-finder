@@ -1407,3 +1407,5 @@ html { -webkit-tap-highlight-color: transparent; }
 .care-row p { flex-wrap: wrap; }
 .care-row p small { flex: 0 0 100%; order: 3; margin-top: 2px; font-size: 14px; font-weight: 500; color: var(--ink-3); }
 #my-scores-sec h3 { margin: 14px 0 6px; font-size: 17px; }
+.prep-pick { margin-bottom: 10px; }
+.prep-pick .set-title { display: block; margin-bottom: 6px; }

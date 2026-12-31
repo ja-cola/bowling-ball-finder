@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z213";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z214";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z213";
+const APP_V = "20261231z214";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1262,7 +1262,7 @@ function onMyLine(act) {
   if (act === "line-delete") {
     const before = state.lines;
     saveLines(rest);
-    toast("저장한 라인을 지웠어요", () => saveLines(before));
+    toast("저장한 라인을 지웠어요", () => saveLines(before.filter((x) => !rest.includes(x)).reduce((now, gone) => putBack(now, before, gone, (x) => x.key === gone.key && x.ball === gone.ball), state.lines)));
     return;
   }
   const [stand, arrow, breakBoard] = ["stand", "arrow", "breakBoard"].map((id) => Number($(`#my-${id}`).value));
@@ -1856,10 +1856,24 @@ const fold = (key, html) => html.replace(/<section([^>]*)><h2>(.*?)<\/h2>/, `<se
 
 // 가방의 공마다 이 레인에서 어디 서고 어디 보는지. 누르면 그 공으로 바꾼다
 // 대회 준비: 내 공을 이 패턴에서 스트라이크 확률이 높은 순서로, 공마다 라인과 함께. 공마다 여러 번 던져 보는 계산이라 펼쳤을 때만 한다
+// 되돌리기는 뺀 것 하나만 원래 자리에 다시 넣는다. 목록 전체를 되돌리면 그 사이 바꾼 것이 사라진다
+const putBack = (list, was, item, same = (x) => x === item) => (list.some(same) ? list : list.toSpliced(Math.min(Math.max(was.findIndex(same), 0), list.length), 0, item));
+
+// 대회에 안 가져가는 공. 이 폰에만 남긴다
+const PREP_KEY = "bowling-prep-skip";
+function prepSkip() {
+  if (!state.prepSkip) { try { state.prepSkip = new Set(JSON.parse(localStorage.getItem(PREP_KEY)) ?? []); } catch { state.prepSkip = new Set(); } }
+  return state.prepSkip;
+}
+
 function prepBox(plan, ball) {
   const head = '<section id="prep-sec"><h2>대회 준비</h2>';
   if (!state.open.prep) return `${head}</section>`;
-  const mine = bagBalls().slice(0, 8);
+  const all = bagBalls(), skip = prepSkip();
+  // 가방에 공이 둘 이상이면 가져갈 공만 켜 둘 수 있다
+  const picker = all.length > 1 ? `<div class="prep-pick" role="group" aria-label="가져갈 공"><span class="set-title">가져갈 공</span><div class="bagpick">${all.map((b) => `<button type="button" data-prep-toggle="${b.id}" aria-pressed="${!skip.has(b.id)}">${esc(b.name)}</button>`).join("")}</div></div>` : "";
+  const mine = all.filter((b) => !skip.has(b.id)).slice(0, 8);
+  if (all.length && !mine.length) return `${head}${picker}<p class="note">가져갈 공을 하나 이상 켜 주세요.</p></section>`;
   if (!mine.length) return `${head}<p class="note">My Bag에 공을 담으면 이 패턴에서 어떤 공부터 칠지 순서를 보여 드려요. <a href="#bag">My Bag으로</a></p></section>`;
   const rows = mine.map((b) => {
     // 지금 고른 공은 레인 그림과 같은 자리(옮겨 본 것까지)를 보여 준다
@@ -1871,7 +1885,7 @@ function prepBox(plan, ball) {
   const ranked = rows.some((x) => x.odds !== null);
   const pattern = allPatterns().find((p) => p.k === state.lane.preset);
   const facts = [pattern?.name ?? `${plan.length}피트 패턴`, `${plan.length}피트`, plan.volume && `${plan.volume}mL`, plan.ratio && `${plan.ratio}:1`, `${plan.speed}km/h`, `${plan.rpm} RPM`].filter(Boolean).join(", ");
-  return `${head}<p class="note">${esc(facts)}. ${ranked ? "스트라이크가 잘 나오는 순서예요." : !oilRows().known ? "이 패턴은 로드 표가 없어서 확률을 계산하지 못했어요. 순서 없이 공마다 라인만 보여 드려요." : "확률을 계산할 수 있는 공이 없어요. 포켓 라인을 못 찾았거나, 저장해 둔 라인이 계산과 달라서예요. 순서 없이 공마다 라인만 보여 드려요."} 누르면 그 공의 레인 그림으로 바뀌어요.</p>
+  return `${head}${picker}<p class="note">${esc(facts)}. ${ranked ? "스트라이크가 잘 나오는 순서예요." : !oilRows().known ? "이 패턴은 로드 표가 없어서 확률을 계산하지 못했어요. 순서 없이 공마다 라인만 보여 드려요." : "확률을 계산할 수 있는 공이 없어요. 포켓 라인을 못 찾았거나, 저장해 둔 라인이 계산과 달라서예요. 순서 없이 공마다 라인만 보여 드려요."} 누르면 그 공의 레인 그림으로 바뀌어요.</p>
     <ol class="prep-list">${rows.map(({ b, l, odds }, i) => `<li><button type="button" data-quick="${esc(b.label)}" aria-pressed="${b === ball}"><i>${ranked && odds !== null ? i + 1 : ""}</i>${thumb(b)}<span><strong>${esc(b.name)}</strong><small>${l.noPocket ? "이 구속과 회전수로는 포켓 라인을 못 찾았어요" : `스탠스 ${l.stand}, 에임스팟 ${l.arrow}, 브레이크 스팟 ${l.breakBoard}${l.tuned ? " (옮긴 자리)" : ""}`}</small></span>${odds === null ? "" : `<b>${odds}%</b>`}</button></li>`).join("")}</ol>
     ${ranked ? '<p class="note">확률은 에임스팟이 조금씩 빗나가는 것까지 넣은 계산값이에요. 실제 레인은 치면서 맞추세요.</p>' : ""}</section>`;
 }
@@ -2008,7 +2022,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z213", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z214", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2692,7 +2706,7 @@ async function load() {
       // 화면을 다시 그리면 적던 검색어와 보던 자리가 사라지므로 가격 줄만 붙인다
       const body = location.hash.startsWith("#vs=") && $("table.vs tbody");
       if (shops && body && ![...body.querySelectorAll("th")].some((th) => th.textContent === "가격")) {
-        const [x, y] = location.hash.slice(4).split(",").map((id) => state.byId?.get(id)).map((b) => (b ? priceText(b) : ""));
+        const [x, y] = (new URLSearchParams(location.hash.slice(1)).get("vs") ?? "").split(",").map((id) => state.byId?.get(id)).map((b) => (b ? priceText(b) : ""));
         if (x || y) body.insertAdjacentHTML("beforeend", `<tr${x !== y ? ' class="diff"' : ""}><th scope="row">가격</th><td>${esc(x || "자료 없음")}</td><td>${esc(y || "자료 없음")}</td></tr>`);
       }
       const slot = $(".shop-slot");
@@ -2767,6 +2781,14 @@ $("#detail").addEventListener("click", (e) => {
   if (choice) { setPick({ [choice.dataset.pick]: choice.dataset.value }); return; }
   const baseBall = e.target.closest("[data-pick-base]");
   if (baseBall) { setPick({ base: baseBall.dataset.pickBase }); return; }
+  const prepToggle = e.target.closest("[data-prep-toggle]");
+  if (prepToggle) {
+    const skip = prepSkip(), id = prepToggle.dataset.prepToggle;
+    if (skip.has(id)) skip.delete(id); else skip.add(id);
+    localStorage.setItem(PREP_KEY, JSON.stringify([...skip]));
+    refreshLane();
+    return;
+  }
   const tryLane = e.target.closest("[data-pick-lane]");
   if (tryLane) {
     state.lane.ball = tryLane.dataset.pickLane;
@@ -2868,7 +2890,7 @@ $("#detail").addEventListener("click", (e) => {
     e.target.textContent = on ? "찜 빼기" : "찜하기";
     $("#wish-note").innerHTML = on ? 'My Bag의 ‘찜한 공’에 담았어요. <a href="#bag">보러 가기</a>' : "";
     renderList();
-    if (!on) toast("찜에서 뺐어요", () => { state.wish = new Set(before); localStorage.setItem(WISH_KEY, JSON.stringify(before)); render(); });
+    if (!on) toast("찜에서 뺐어요", () => { state.wish = new Set(putBack([...state.wish], before, id)); localStorage.setItem(WISH_KEY, JSON.stringify([...state.wish])); render(); });
     return;
   }
   const care = e.target.closest("[data-games], [data-care]");
@@ -2882,7 +2904,7 @@ $("#detail").addEventListener("click", (e) => {
   keep();
   $("#bag-toggle")?.focus({ preventScroll: true });
   const what = `${name}${josa(ko || name, "을", "를")}`;
-  if (had) toast(`${what} My Bag에서 뺐어요`, () => { state.bag = new Set(before); keep(); }); else toast(`${what} My Bag에 담았어요`);
+  if (had) toast(`${what} My Bag에서 뺐어요`, () => { state.bag = new Set(putBack([...state.bag], before, id)); keep(); }); else toast(`${what} My Bag에 담았어요`);
 });
 $("#maker").addEventListener("click", onMakerClick);
 $("#photo-alert").addEventListener("click", (e) => {
