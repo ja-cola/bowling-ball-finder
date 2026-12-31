@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z230";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z231";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z230";
+const APP_V = "20261231z231";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -463,6 +463,7 @@ function myProfile() {
       <p class="note" id="me-note">${profileNote()}</p><div id="me-balance">${balanceNote(state.profile.speed, state.profile.rpm)}</div>${rpmMeter()}</details>
     <details class="my-card theme-card" data-keep="theme"${state.open.theme ? " open" : ""}><summary><h2>화면 색</h2><span id="theme-sum">${THEME_NAMES[themeMode()]}</span></summary><div class="hand theme-pick" role="group" aria-label="화면 색">${Object.entries(THEME_NAMES).map(([k, t]) => `<button type="button" data-theme-set="${k}" aria-pressed="${themeMode() === k}">${t}</button>`).join("")}</div><p class="note">기기 설정은 폰이나 컴퓨터의 밝은·어두운 설정을 따라가요.</p></details>
     <div class="my-counts">${counts.map(([to, name, n]) => `<button type="button" ${n || to === "#my-balls" ? "data-go" : "data-make"}="${to}"><b>${n}</b>${name}</button>`).join("")}</div>
+    <a class="game-link" href="#game"><b>미니 게임</b><span>공 굴려서 핀 맞히기, 5프레임</span></a>
     <div class="my-head"><h2 class="my-title" id="my-balls">내 볼링공</h2>${bagBalls().length > 1 ? `<a class="head-link" href="#vs=${[...bagBalls()].sort((a, b) => b.hook - a.hook).slice(0, 2).map((b) => b.id).join(",")}">내 공끼리 비교</a>` : ""}</div>`;
 }
 
@@ -572,7 +573,7 @@ function renderList() {
       ${saleText(b) ? `<em class="sale${b.status === "출시 예정" ? " soon" : ""}">${saleText(b)}</em>` : ""}
     </a></li>`).join("");
   $("#feeds").hidden = state.tab === "bag";
-  for (const btn of $("#feeds").children) btn.setAttribute("aria-pressed", btn.dataset.feed === state.feed);
+  for (const btn of $("#feeds").children) btn.setAttribute("aria-pressed", btn.dataset.feed === state.feed && !(state.feed === "new" && $("#f-sort").value));
   if (state.tab !== "bag" && !rows.length) $("#count").textContent = state.feed === "seen" && !state.seen.length ? "아직 본 공이 없어요. 공을 열어 보면 여기에 모여요." : state.feed === "wish" && !state.wish.size ? "아직 찜한 공이 없어요. 사고 싶은 공을 열어 ‘찜하기’를 누르세요." : (active && $("#q").value.trim() ? "필터에 걸려서 안 보일 수 있어요. 필터를 지우고 다시 찾아 보세요." : "조건에 맞는 공이 없어요.");
   $("#bag-gaps").innerHTML = state.tab === "bag" && !state.shared ? myPage() : "";
   $("#more").hidden = rows.length <= state.shown;
@@ -1074,7 +1075,7 @@ function wearNote(line, ball) {
   if (line.noPocket) return "";
   const people = state.profile.mates || 3, [feet, aim] = ball && ["우레탄", "폴리에스터"].includes(ball.cover) ? WEAR.urethane : WEAR.ball;
   const row = (games) => {
-    const shots = people * games, stand = Math.round(line.stand + feet * shots), arrow = Math.round(line.arrow + aim * shots);
+    const shots = people * games, half = (v) => Math.round(v * 2) / 2, stand = half(line.stand + feet * shots), arrow = half(line.arrow + aim * shots);
     return `<div><dt>${games ? `${games}게임 뒤` : "지금"}</dt><dd>${shots > 30 || stand > 39 ? "많이 말라서 직접 맞춰 보세요" : `<b>${stand}</b> / <b>${arrow}</b>`}</dd></div>`;
   };
   return `<section id="wear-sec"><h2>게임이 지나면</h2><p class="note">오일이 줄면 공이 일찍 꺾여서 안쪽으로 옮겨야 해요. 스탠스 / 에임스팟이에요.</p>
@@ -1130,9 +1131,11 @@ let toastTimer = 0;
 // 창(dialog)이 떠 있으면 그 위에는 아무것도 못 올라온다. 알림을 그 창 안으로 옮겨 보이게 한다.
 // 창은 내용을 통째로 다시 그리므로 그때 알림도 같이 지워진다. 요소를 붙들고 있다가 지워지면 다시 붙인다
 const toastEl = $("#toast");
-const toastHome = () => document.querySelector("dialog[open]") ?? document.body;
-const toastKeeper = new MutationObserver(() => { if (!toastEl.isConnected && !toastEl.hidden) toastHome().append(toastEl); });
-for (const box of document.querySelectorAll("dialog")) toastKeeper.observe(box, { childList: true });
+// 창 위에 또 창이 뜨면(패턴 만들기 위의 사진 안내) 맨 나중에 뜬 창이 위에 있다. index.html에서 뒤에 적힌 창이 나중에 뜨는 창이다
+const toastHome = () => [...document.querySelectorAll("dialog[open]")].at(-1) ?? document.body;
+// 알림이 떠 있는 채 창이 열리거나 닫혀도 따라가게 한다
+const toastKeeper = new MutationObserver(() => { if (!toastEl.hidden && toastEl.parentElement !== toastHome()) toastHome().append(toastEl); });
+for (const box of document.querySelectorAll("dialog")) toastKeeper.observe(box, { childList: true, attributes: true, attributeFilter: ["open"] });
 
 function toast(text, undo) {
   const el = toastEl;
@@ -1226,8 +1229,8 @@ function lineToUse(plan, ball) {
     }
   }
   if (saved) return { ...calc, calc, saved, physics: false, stand: saved.stand, arrow: saved.arrow, breakBoard: saved.breakBoard, lay: layOf(saved.stand, saved.arrow) };
-  // 같은 손으로 저장한 라인만 본다. 반대 손의 기록으로 옮기지 않는다
-  const mine = state.lines.filter((x) => x.key[0] === (isLeft() ? "L" : "R")), count = mine.length;
+  // 같은 손으로 저장한 기본 라인만 본다. 반대 손의 기록이나, 레인이 마른 뒤·붙여 칠 때처럼 일부러 다르게 선 라인으로는 옮기지 않는다
+  const mine = state.lines.filter((x) => x.key[0] === (isLeft() ? "L" : "R") && !x.tag), count = mine.length;
   if (!count) return { ...calc, calc };
   // 저장한 라인이 적을 때는 조금만 옮긴다
   const shift = (field) => clamp(Math.round(mine.reduce((sum, x) => sum + x[field] - x.calc[field], 0) / (count + 1)), -6, 6);
@@ -1310,6 +1313,8 @@ function saveLines(lines) {
   state.lines = lines;
   localStorage.setItem(LINES_KEY, JSON.stringify(lines));
   refreshLane();
+  // 다른 화면에서 되돌렸을 때 그 화면의 라인 목록도 새 순서로 다시 그린다(목록은 순서 번호로 라인을 연다)
+  if (document.body.dataset.view === "list") renderList();
 }
 
 function onMyLine(act) {
@@ -1968,7 +1973,8 @@ function prepBox(plan, ball) {
 function bagLines(plan, ball) {
   const mine = bagBalls().slice(0, 8);
   if (!mine.length) return "";
-  const line = (b) => { const l = lineToUse(plan, b); return l.noPocket ? "맞는 라인 없음" : `스탠스 ${l.stand}, 에임스팟 ${l.arrow}`; };
+  // 지금 고른 공은 옮겨 본 자리를 보여 준다(레인 그림과 같게)
+  const line = (b) => { const l = b === ball ? tuneLine(lineToUse(plan, b), plan, b) : lineToUse(plan, b); return l.noPocket ? "맞는 라인 없음" : `스탠스 ${l.stand}, 에임스팟 ${l.arrow}`; };
   return `<div class="bag-lines" role="group" aria-label="내 볼링공별 라인">${mine.map((b) => `<button type="button" data-quick="${esc(b.label)}" aria-pressed="${b === ball}">${thumb(b)}<span><strong>${esc(b.name)}</strong><small>${line(b)}</small></span></button>`).join("")}</div>`;
 }
 
@@ -2097,7 +2103,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z230", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z231", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2627,7 +2633,7 @@ function renderGame() {
     if (!box || box.dataset.on) return;
     box.dataset.on = "1";
     mountGame(box, localStorage);
-  }, () => { if ($("#game")) $("#game").innerHTML = '<p class="note">게임을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</p>'; });
+  }, () => { const box = $("#game"); if (box && !box.dataset.on) box.innerHTML = '<p class="note">게임을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</p>'; });
 }
 
 function backLink(fallback) {

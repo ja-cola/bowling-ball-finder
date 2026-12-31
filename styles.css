@@ -1413,10 +1413,12 @@ html { -webkit-tap-highlight-color: transparent; }
 /* 구분 버튼이 네 개라 좁은 폰에서는 글자와 안쪽 여백을 조금 줄인다 */
 @media (max-width: 380px) { .line-tags button { padding-inline: 2px; font-size: 15px; letter-spacing: -0.02em; } }
 /* 미니 게임 */
-.feeds .game-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 14px; background: var(--surface); color: var(--link); font-size: 16px; font-weight: 600; white-space: nowrap; }
+.game-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; margin: 10px 0 4px; padding: 0 18px; border-radius: 16px; background: var(--surface); }
+.game-link b { font-size: 17px; color: var(--link); }
+.game-link span { font-size: 15px; color: var(--ink-2); text-align: right; }
 .game { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: center; max-width: 440px; margin: 0 auto; }
 .game > * { width: 100%; }
-.game-board { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 2px; }
+.game-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .game-board div { display: grid; justify-items: center; gap: 1px; padding: 4px 0; border-radius: 8px; background: var(--surface); font-variant-numeric: tabular-nums; }
 .game-board div.now { box-shadow: inset 0 0 0 2px var(--link); }
 .game-board small { font-size: 14px; color: var(--ink-3); }
@@ -1428,6 +1430,6 @@ html { -webkit-tap-highlight-color: transparent; }
 .game-move { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; gap: 8px; }
 .game-move button { min-width: 0; padding-inline: 0; }
 .game-move button { min-height: 56px; font-size: 20px; }
-.game-best { text-align: center; }
-/* 버튼이 다섯 개라 좁은 폰에서는 두 줄로 */
-@media (max-width: 420px) { .feeds { flex-wrap: wrap; overflow-x: visible; } }
+.game-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.game-foot .note { margin: 0; }
+.game-sound { min-height: 44px; padding: 0 6px; white-space: nowrap; }
