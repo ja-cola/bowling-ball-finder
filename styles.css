@@ -1245,5 +1245,5 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 [data-theme="light"] .r1 h3 i { box-shadow: 0 0 0 1.5px #8e8e93; }
 [data-theme="light"] .shoe-body, [data-theme="light"] .shoe-lace { stroke: #c7c7cc; }
 [data-theme="light"] :is(.weights, .core-img.zoom, .core-img:hover) { box-shadow: 0 16px 44px rgba(0, 0, 0, 0.22); }
-/* 브랜드 로고는 어두운 바탕에 맞춰 만든 그림이라, 로고가 나오는 동안은 버튼을 어둡게 한다 */
-[data-theme="light"] .brands button.flash { background: #1d1d1f; border-radius: 12px; }
+/* 브랜드 로고는 어두운 바탕용 그림이다. 흰 글자로 된 로고는 화이트 모드에서 밝기만 뒤집어(색은 그대로) 보이게 한다 */
+[data-theme="light"] .brand-flash:is([src*="900-global"], [src*="brunswick"], [src*="ebonite"], [src*="legends"], [src*="lord-field"], [src*="radical"], [src*="track"], [src*="lane-masters"]) { filter: invert(1) hue-rotate(180deg); }
