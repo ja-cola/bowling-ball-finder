@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z217";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z218";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z217";
+const APP_V = "20261231z218";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -2046,7 +2046,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z217", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z218", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2479,7 +2479,8 @@ function renderCompare(ids) {
     const gap = b.hook - a.hook;
     const score = Math.round(similarity(a, b));
     const hook = Math.abs(gap) < 0.4 ? "휘는 정도는 거의 같아요." : `${esc(gap > 0 ? b.name : a.name)}가 ${Math.abs(gap) >= 1.5 ? "훨씬 크게" : "조금 더"} 휘어요(HOOK 차이 ${Math.abs(gap).toFixed(1)}).`;
-    const roll = Math.abs(a.rg - b.rg) < 0.015 ? "구르기 시작하는 시점도 비슷해요." : `${esc(a.rg < b.rg ? a.name : b.name)}가 RG가 낮아서 더 일찍 구르기 시작해요.`;
+    // 표에 보이는 무게의 RG로 말한다
+    const roll = Math.abs(sa.rg - sb.rg) < 0.015 ? "구르기 시작하는 시점도 비슷해요." : `${esc(sa.rg < sb.rg ? a.name : b.name)}가 RG가 낮아서 더 일찍 구르기 시작해요.`;
     const role = score >= 80 ? "둘은 쓰임새가 거의 같아요. 둘 다 살 필요는 없어 보여요." : score >= 40 ? "비슷하지만 조금 달라요." : "꽤 다른 공이라 상황에 따라 나눠 쓰기 좋아요.";
     verdict = `<p class="verdict">${role}</p><p class="note">${hook} ${roll}${score >= 40 ? ` 스펙은 ${score}%쯤 비슷해요.` : ""}</p>`;
   }
@@ -2489,7 +2490,7 @@ function renderCompare(ids) {
     <div class="vs-pick"><label for="vs-pick">비교할 공</label><input id="vs-pick" type="search" value="${b ? esc(b.label) : ""}" placeholder="제품명으로 찾기 (한글도 돼요)" autocomplete="off" spellcheck="false">
       <div class="suggest" id="vs-suggest">${b ? "" : suggestions("", "vs", a.id)}</div>
       <small>${!b && (bagBalls().length || state.wish.size) ? "My Bag과 찜한 공을 먼저 보여 드려요. " : ""}후보를 누르면 바로 비교해요.</small></div>
-    ${b ? `${verdict}<div class="vs-wrap"><table class="vs"><thead><tr><td></td>${head(a)}${head(b)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note" id="vs-note">다른 칸은 밝게 표시했어요. ${weightNote([sa, sb])}</p>${a.hasSpec && b.hasSpec ? compareLane(a, b) : ""}` : ""}`;
+    ${b ? `${verdict}<div class="vs-wrap"><table class="vs"><thead><tr><td></td>${head(a)}${head(b)}</tr></thead><tbody>${rows}</tbody></table></div><p class="note" id="vs-note">다른 칸은 밝게 표시했어요. ${weightNote([sa, sb])}${myWeight() === 15 ? "" : " HOOK과 비슷한 정도는 15파운드 값으로 계산해요."}</p>${a.hasSpec && b.hasSpec ? compareLane(a, b) : ""}` : ""}`;
 }
 
 // 큰 숫자는 15파운드 값이다. 다른 무게 자료가 있으면 숫자에 마우스를 올리거나 누를 때 표가 커지며 나온다
@@ -2748,7 +2749,7 @@ async function load() {
         if (pair.length === 2 && pair.every((b) => b?.hasSpec)) {
           const [x, y] = pair.map(specAt), text = (v) => (v === null || v === undefined ? "자료 없음" : v.toFixed(3));
           for (const [k, key] of [["RG", "rg"], ["Diff", "diff"], ["매스바이어스", "mb"]]) { const tr = vsBody.querySelector(`tr[data-k="${k}"]`); if (!tr) continue; tr.children[1].textContent = text(x[key]); tr.children[2].textContent = text(y[key]); tr.classList.toggle("diff", x[key] !== y[key]); }
-          if ($("#vs-note")) $("#vs-note").textContent = `다른 칸은 밝게 표시했어요. ${weightNote([x, y])}`;
+          if ($("#vs-note")) $("#vs-note").textContent = `다른 칸은 밝게 표시했어요. ${weightNote([x, y])} HOOK과 비슷한 정도는 15파운드 값으로 계산해요.`;
         }
       }
       const box = $(".hero .spec-box"), ball = state.byId?.get(state.shownId);
@@ -2823,7 +2824,9 @@ $("#detail").addEventListener("click", (e) => {
     // 다른 구분의 라인을 보는 것이므로 옮겨 보던 값은 버린다
     state.tune = null;
     localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
-    refreshLane();
+    // 그 구분으로 저장해 둔 라인이 있으면 저장할 때의 스텝·퍼스널·회전 방향도 함께 되돌린다(My Bag에서 여는 것과 같게)
+    const kept = state.lines.find((x) => isLine(x, lineKey(), findBall(state.lane.ball)?.id ?? ""));
+    if (kept) { setLine(kept); renderLane(); } else refreshLane();
     return;
   }
   const prepToggle = e.target.closest("[data-prep-toggle]");
