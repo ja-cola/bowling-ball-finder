@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z103";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z104";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1757,7 +1757,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z103");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z104");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2929,7 +2929,7 @@ $("#detail").addEventListener("keydown", (e) => {
   if (!e.target.matches(".spec-box.by-weight")) return;
   if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.target.click(); }
   // 마우스를 올려 둔 채로 닫으면, 마우스가 나갈 때까지는 다시 띄우지 않는다
-  if (e.key === "Escape") { closeSpecs(); e.target.classList.add("shut"); }
+  if (e.key === "Escape") { closeSpecs(); if (e.target.matches(":hover")) e.target.classList.add("shut"); }
 });
 // 직접 스크롤하면 자동 이동을 멈춘다
 for (const type of ["wheel", "touchstart"]) window.addEventListener(type, () => cancelAnimationFrame(pageFrame), { passive: true });
