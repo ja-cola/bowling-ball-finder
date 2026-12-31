@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z157";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z158";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -216,6 +216,11 @@ function prepare(all, cores) {
   state.bag = new Set([...state.bag].filter((id) => state.byId.has(id)));
 }
 
+// 등급과 외피는 여러 개를 같이 고를 수 있다. 고른 값들(없으면 전체)
+const picked = (sel) => [...$(sel).selectedOptions].map((o) => o.value).filter(Boolean);
+const MULTI = ["#f-cover", "#f-power"];
+function setPicked(sel, values) { for (const o of $(sel).options) o.selected = o.value !== "" && values.includes(o.value); }
+
 function fillSelect(el, values) {
   el.insertAdjacentHTML("beforeend", values.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join(""));
 }
@@ -228,11 +233,11 @@ const LISTS = { seen: () => state.seen, wish: () => [...state.wish].reverse() };
 function filtered() {
   const typed = $("#q").value;
   const text = compact(typed) ? typed : "";
-  const brand = $("#f-brand").value, cover = $("#f-cover").value;
+  const brand = $("#f-brand").value, covers = picked("#f-cover");
   const spec = $("#f-spec").checked, sale = $("#f-sale").checked, recent = $("#f-recent").checked;
   const inBag = state.tab === "bag";
-  const power = $("#f-power").value, sort = $("#f-sort").value;
-  const inPower = (b) => !power || b.tier === power;
+  const powers = picked("#f-power"), sort = $("#f-sort").value;
+  const inPower = (b) => !powers.length || powers.includes(b.tier);
   state.guess = false;
   // 가방은 칠 때 고르는 순서대로, 센 공부터
   if (inBag) return state.balls.filter((b) => (state.shared || state.bag).has(b.id)).sort((x, y) => (y.hook ?? -1) - (x.hook ?? -1));
@@ -241,7 +246,7 @@ function filtered() {
   state.guess = found.guess;
   const rows = found.rows.filter((b) =>
     (!spec || b.hasSpec) && (!sale || b.status === "판매 중") && (!recent || b.recent || LISTS[state.feed] || text) &&
-    (!brand || b.brand === brand) && (!cover || b.cover === cover) && inPower(b));
+    (!brand || b.brand === brand) && (!covers.length || covers.includes(b.cover)) && inPower(b));
   if ((LISTS[state.feed] || found.guess) && !sort) return rows;
   const date = (b) => b.released || b.usbc || "";
   if (sort.includes("-")) {
@@ -334,7 +339,7 @@ function filterChips() {
   const sort = $("#f-sort").value;
   const group = (title, chips, cls = "") => `<div class="chip-group ${cls}"><span>${title}</span><div>${chips}</div></div>`;
   const pick = (sel, value, label, on) => `<button type="button" class="chip" data-sel="${sel}" data-val="${esc(value)}" aria-pressed="${on}">${esc(label)}</button>`;
-  const fromSelect = (sel, all) => [...$(sel).options].map((o) => pick(sel, o.value, o.value ? o.textContent : all, $(sel).value === o.value)).join("");
+  const fromSelect = (sel, all) => [...$(sel).options].map((o) => pick(sel, o.value, o.value ? o.textContent : all, o.value ? picked(sel).includes(o.value) : !picked(sel).length)).join("");
   const check = (id, label) => `<button type="button" class="chip" data-check="${id}" aria-pressed="${$(id).checked}">${label}</button>`;
   return group("나온 순서", pick("#f-sort", "", "최신순", sort === "" ) + pick("#f-sort", "old", "오래된순", sort === "old"))
     + group("RG, Diff, 훅성 순", [["rg-asc", "RG 낮은 순"], ["rg-desc", "RG 높은 순"], ["diff-asc", "Diff 낮은 순"], ["diff-desc", "Diff 높은 순"], ["hook-asc", "훅성 낮은 순"], ["hook-desc", "훅성 높은 순"]].map(([v, l]) => pick("#f-sort", v, l, sort === v)).join(""), "pairs")
@@ -420,7 +425,7 @@ function surfaceGuide(b) {
 
 const VIEW_IDS = ["q", "f-brand", "f-cover", "f-power", "f-sort", "f-spec", "f-sale", "f-recent"];
 function keepView() {
-  sessionStorage.setItem(VIEW_KEY, JSON.stringify({ feed: state.feed, set: VIEW_IDS.map((id) => { const el = $(`#${id}`); return el.type === "checkbox" ? el.checked : el.value; }) }));
+  sessionStorage.setItem(VIEW_KEY, JSON.stringify({ feed: state.feed, set: VIEW_IDS.map((id) => { const el = $(`#${id}`); return el.type === "checkbox" ? el.checked : el.multiple ? picked(`#${id}`) : el.value; }) }));
 }
 // 폰이 탭을 정리했다가 다시 열어도 찾던 목록이 그대로 나온다
 function bringView() {
@@ -428,7 +433,7 @@ function bringView() {
   try { old = JSON.parse(sessionStorage.getItem(VIEW_KEY)); } catch { return; }
   if (!old) return;
   state.feed = old.feed;
-  VIEW_IDS.forEach((id, i) => { const el = $(`#${id}`); if (el.type === "checkbox") el.checked = old.set[i]; else el.value = old.set[i]; });
+  VIEW_IDS.forEach((id, i) => { const el = $(`#${id}`); if (el.type === "checkbox") el.checked = old.set[i]; else if (el.multiple) setPicked(`#${id}`, [old.set[i]].flat().filter(Boolean)); else el.value = old.set[i]; });
 }
 
 // 첫 화면 위의 바로 가기: My Bag에 공이 있는 사람에게만, 마지막으로 저장한 라인과 치면서 맞추기를 보여 준다
@@ -444,7 +449,7 @@ function renderList() {
   $("#quick").innerHTML = quickRow();
   const rows = filtered();
   if (state.tab !== "bag") keepView();
-  const active = ["#f-cover", "#f-power", "#f-sort"].filter((id) => $(id).value).length + (state.tab === "bag" ? 0 : [["#f-sale", false], ["#f-spec", false], ["#f-recent", true]].filter(([id, base]) => $(id).checked !== base).length);
+  const active = MULTI.reduce((n, id) => n + picked(id).length, 0) + ($("#f-sort").value ? 1 : 0) + (state.tab === "bag" ? 0 : [["#f-sale", false], ["#f-spec", false], ["#f-recent", true]].filter(([id, base]) => $(id).checked !== base).length);
   $("#filter-label").innerHTML = active ? `필터 <b>${active}</b>` : "필터";
   $("#filter-chips").innerHTML = filterChips();
   $("#filter-toggle").classList.toggle("on", active > 0);
@@ -1855,7 +1860,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z157");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z158");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2727,7 +2732,11 @@ $("#filter-chips").addEventListener("click", (e) => {
   const chip = e.target.closest(".chip");
   if (!chip) return;
   if (chip.dataset.check) $(chip.dataset.check).checked = !$(chip.dataset.check).checked;
-  else $(chip.dataset.sel).value = chip.getAttribute("aria-pressed") === "true" && chip.dataset.sel === "#f-sort" ? "" : chip.dataset.val;
+  else if (MULTI.includes(chip.dataset.sel)) {
+    // 전체를 누르면 다 풀고, 나머지는 누를 때마다 넣었다 뺀다
+    const now = picked(chip.dataset.sel), value = chip.dataset.val;
+    setPicked(chip.dataset.sel, !value ? [] : now.includes(value) ? now.filter((v) => v !== value) : [...now, value]);
+  } else $(chip.dataset.sel).value = chip.getAttribute("aria-pressed") === "true" && chip.dataset.sel === "#f-sort" ? "" : chip.dataset.val;
   state.shown = PAGE_SIZE;
   renderList();
 });
@@ -2736,7 +2745,8 @@ $("#filter-done").addEventListener("click", () => {
   $("#count").scrollIntoView({ block: "start" });
 });
 $("#filter-reset").addEventListener("click", () => {
-  for (const id of ["#f-cover", "#f-power", "#f-sort"]) $(id).value = "";
+  for (const id of MULTI) setPicked(id, []);
+  $("#f-sort").value = "";
   $("#f-sale").checked = false;
   $("#f-spec").checked = false;
   $("#f-recent").checked = true;
