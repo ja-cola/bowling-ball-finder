@@ -758,8 +758,6 @@ main section > h2, .lane-view { scroll-margin-top: 78px; }
   #intro { padding: 22px 20px 8px; }
   #intro ol { gap: 12px; margin: 16px 0 18px; }
 }
-.hook-note { margin: 0 0 10px; font-size: 14px; color: var(--ink-2); }
-body:not([data-view="list"]) .hook-note, #count:empty ~ .hook-note { display: none; }
 .top-tools { position: relative; z-index: 1; }
 .walk-note { margin: 10px 0 18px; }
 .pick-form { display: grid; gap: 4px; margin-top: 8px; }
@@ -941,7 +939,6 @@ dialog { word-break: keep-all; overflow-wrap: anywhere; }
 .ways b { color: var(--ink); font-size: 18px; }
 .ways button[aria-pressed="true"] { background: var(--ink); color: #4a4a4f; }
 .ways button[aria-pressed="true"] b { color: var(--bg); }
-.hook-note[hidden] { display: none; }
 .lane-head .lead { word-break: keep-all; }
 .pattern-more .set-title { display: block; margin: 14px 16px 8px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
 button.picked { position: relative; width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; }
@@ -1247,3 +1244,24 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 [data-theme="light"] :is(.weights, .core-img.zoom, .core-img:hover) { box-shadow: 0 16px 44px rgba(0, 0, 0, 0.22); }
 /* 브랜드 로고는 어두운 바탕용 그림이다. 흰 글자로 된 로고는 화이트 모드에서 밝기만 뒤집어(색은 그대로) 보이게 한다 */
 [data-theme="light"] .brand-flash:is([src*="900-global"], [src*="brunswick"], [src*="ebonite"], [src*="legends"], [src*="lord-field"], [src*="radical"], [src*="track"], [src*="lane-masters"]) { filter: invert(1) hue-rotate(180deg); }
+/* 판매처 버튼 */
+.actions .buy { display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; min-height: 48px; padding-block: 6px; line-height: 1.25; text-align: left; }
+.actions .buy b { font-weight: 700; }
+.actions .buy small { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+.shop-slot { display: contents; }
+/* 첫 화면 바로 가기 */
+.quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.quick:empty, body:not([data-view="list"]) .quick { display: none; }
+.quick-line { display: grid; gap: 1px; flex: 1 1 170px; min-width: 0; min-height: 52px; padding: 8px 16px; border-radius: 16px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.quick-line small { font-size: 13px; color: var(--ink-2); }
+.quick-line b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-play { flex: none; min-height: 52px; padding: 0 20px; border: 0; border-radius: 16px; background: var(--action); color: var(--on-action); font-size: 16px; font-weight: 700; cursor: pointer; }
+/* 컴퓨터에서도 위쪽에 검색·찜·사용법 버튼을 둔다 */
+@media (min-width: 641px) {
+  .top-tools { display: flex; align-items: center; gap: 6px; order: 3; }
+  .top .nav { margin-left: auto; }
+  .top-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: var(--surface); font-size: 16px; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .top-tools svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+}
+/* 컴퓨터의 My Bag: 고르는 버튼이 화면 끝까지 늘어나지 않게 */
+@media (min-width: 900px) { .my-card .hand, .my-card .profile { max-width: 560px; } }

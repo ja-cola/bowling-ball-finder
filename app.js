@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z128";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z129";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -45,7 +45,7 @@ const state = {
   balls: [], byId: new Map(), tab: "all", shown: PAGE_SIZE,
   bag: new Set(stored(BAG_KEY, [])),
   wish: new Set(stored(WISH_KEY, [])),
-  simSale: true, simOther: false, spare: new Set([10]), weights: {}, leaving: false, leave: new Set(), open: {},
+  simSale: true, simOther: false, spare: new Set([10]), weights: {}, shops: null, leaving: false, leave: new Set(), open: {},
   patterns: { hidden: [], added: [], mine: [], detail: false, ...stored(PATTERN_KEY, {}) },
   circles: {}, presets: [], patternMode: "", patternQuery: "", draft: null,
   feed: "",
@@ -407,8 +407,16 @@ function bringView() {
   VIEW_IDS.forEach((id, i) => { const el = $(`#${id}`); if (el.type === "checkbox") el.checked = old.set[i]; else el.value = old.set[i]; });
 }
 
+// 첫 화면 위의 바로 가기: My Bag에 공이 있는 사람에게만, 마지막으로 저장한 라인과 치면서 맞추기를 보여 준다
+function quickRow() {
+  if (state.tab === "bag" || !state.bag.size) return "";
+  const last = state.lines.at(-1);
+  return `<a class="quick-line" href="#lane"><small>${last ? "지난번 라인" : "오일 패턴"}</small><b>${last ? esc(`${last.pattern}, 스탠스 ${last.stand} / 에임스팟 ${last.arrow}`) : "내 공으로 라인 보기"}</b></a><button type="button" class="quick-play" data-quick-play>치면서 맞추기</button>`;
+}
+
 function renderList() {
   markBrand();
+  $("#quick").innerHTML = quickRow();
   const rows = filtered();
   if (state.tab !== "bag") keepView();
   const active = ["#f-cover", "#f-power", "#f-sort"].filter((id) => $(id).value).length + (state.tab === "bag" ? 0 : [["#f-sale", false], ["#f-spec", false], ["#f-recent", true]].filter(([id, base]) => $(id).checked !== base).length);
@@ -568,6 +576,7 @@ function renderDetail() {
           <button type="button" class="primary" id="bag-toggle" aria-pressed="${inBag}">${inBag ? "My Bag에서 빼기" : "My Bag에 담기"}</button>
           <button type="button" class="ghost" id="wish-toggle" aria-pressed="${state.wish.has(b.id)}">${state.wish.has(b.id) ? "찜 빼기" : "찜하기"}</button>
           ${b.hasSpec ? `<a class="ghost" href="#vs=${b.id}">다른 공과 비교</a>` : ""}
+          <span class="shop-slot" data-id="${b.id}">${shopLink(b)}</span>
           <a class="ghost" href="https://search.shopping.naver.com/search/all?query=${encodeURIComponent(`${b.ko || b.name} 볼링공`)}" target="_blank" rel="noopener">네이버 쇼핑에서 찾기</a>
           ${b.source ? `<a class="ghost" href="${esc(b.source)}" target="_blank" rel="noopener">원자료 보기</a>` : ""}
         </div>
@@ -1771,7 +1780,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z128");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z129");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2168,6 +2177,14 @@ const factsNote = (b) => `RG와 Diff는 15파운드 기준이에요.${state.weig
 // 몇 월인지만 공개된 공은 1일로 적어 두었다. 화면에는 월까지만 보여 준다
 const releaseText = (b) => (b.released && /출시 월만 공개|공개 월 기준/.test(b.memo ?? "") && b.released.endsWith("-01") ? `${b.released.slice(0, 4)}년 ${Number(b.released.slice(5, 7))}월` : b.released);
 
+// 국내 공식 스토어에 올라와 있는 공은 살 곳과 가격을 보여 준다. 가격은 shops.json을 만든 날 본 값이다
+function shopLink(b) {
+  const item = state.shops?.balls?.[b?.id];
+  if (!item) return "";
+  const [pid, price] = item, { store, base, seen } = state.shops;
+  return `<a class="ghost buy" href="${esc(base + pid)}" target="_blank" rel="noopener">${esc(store)} <b>${price.toLocaleString("ko-KR")}원</b><small>${Number(seen.slice(5, 7))}월 ${Number(seen.slice(8))}일에 본 가격</small></a>`;
+}
+
 function currentId() {
   return new URLSearchParams(location.hash.slice(1)).get("b") || "";
 }
@@ -2184,7 +2201,7 @@ function render() {
   for (const [id, on] of [["#nav-all", hash === "" || hash === "#"], ["#nav-lane", hash === "#lane" || hash === "#spare"], ["#nav-pick", hash === "#pick"], ["#nav-bag", state.tab === "bag"]]) {
     if (on) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
   }
-  for (const el of document.querySelectorAll(".brandbar, .filters, .hook-note")) el.hidden = state.tab === "bag";
+  for (const el of document.querySelectorAll(".brandbar, .filters")) el.hidden = state.tab === "bag";
   if (state.tab === "bag") $("#filter-panel").hidden = true;
   $("#filter-toggle").setAttribute("aria-expanded", String(!$("#filter-panel").hidden));
   $("#headline").innerHTML = state.shared ? `받은 볼링백. <span>공 ${state.shared.size}개예요. 담으면 My Bag에 더해져요.</span>` : state.tab === "bag" ? "My Bag." : "Lookin' for?";
@@ -2312,6 +2329,11 @@ async function load() {
       Object.assign(b, fixes?.[b.id]);
       if (b.released > dayText(0)) b.status = "출시 예정";
     }
+    fetch("data/shops.json").then((r) => (r.ok ? r.json() : null), () => null).then((shops) => {
+      state.shops = shops;
+      const slot = $(".shop-slot");
+      if (slot) slot.innerHTML = shopLink(state.byId?.get(slot.dataset.id));
+    });
     // 13~16파운드 스펙. 받으면 열려 있는 공 화면의 스펙 칸에 표를 붙인다
     fetch("data/weights.json").then((r) => (r.ok ? r.json() : {}), () => ({})).then((weights) => {
       state.weights = weights;
@@ -2710,6 +2732,14 @@ document.addEventListener("click", (e) => {
   applyTheme();
 });
 
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-quick-play]")) return;
+  location.hash = "lane";
+  // 오일 패턴 화면이 그려진 다음에 연다
+  const open = (left) => { const btn = $(".play-open"); if (btn) btn.click(); else if (left) setTimeout(open, 120, left - 1); };
+  setTimeout(open, 200, 20);
+});
+
 document.querySelector(".top-tools").addEventListener("click", (e) => {
   const act = e.target.closest("[data-top]")?.dataset.top;
   if (act === "help") $("#intro").showModal();
@@ -2719,7 +2749,14 @@ document.querySelector(".top-tools").addEventListener("click", (e) => {
     else { location.hash = "bag"; setTimeout(show, 350); }
   } else if (act === "search") {
     location.hash = "";
-    setTimeout(() => { window.scrollTo(0, 0); $("#q").focus(); }, 350);
+    // 다른 화면에서 넘어오면 목록이 그려진 뒤에야 커서를 둘 수 있다. 그려지는 동안 커서를 뺏길 수 있어 몇 번 다시 둔다
+    const go = (left) => {
+      // 그사이 다른 화면으로 넘어갔으면 그만둔다
+      if (location.hash.length > 1) return;
+      if (document.body.dataset.view === "list" && document.activeElement !== $("#q")) { window.scrollTo(0, 0); $("#q").focus({ preventScroll: true }); }
+      if (left) setTimeout(go, 250, left - 1);
+    };
+    setTimeout(go, 150, 5);
   }
 });
 
