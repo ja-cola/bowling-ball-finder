@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z208";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z209";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z208";
+const APP_V = "20261231z209";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1985,7 +1985,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z208", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z209", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2178,7 +2178,11 @@ function onPatternClick(t) {
   } else if (patternRemove) {
     const before = structuredClone(p), preset = state.lane.preset, mark = {}, { name } = allPatterns().find((x) => x.k === patternRemove);
     toast(`${name} 패턴을 뺐어요`, () => {
-      state.patterns = before;
+      // 지운 항목 하나만 되살린다. 목록 전체를 되돌리면 그 사이 새로 저장한 내 패턴이 사라진다
+      const now = state.patterns, was = before.mine.find((m) => m.k === patternRemove);
+      if (was && !now.mine.some((m) => m.k === patternRemove)) now.mine.splice(Math.min(before.mine.indexOf(was), now.mine.length), 0, was);
+      now.hidden = now.hidden.filter((k) => k !== patternRemove);
+      if (before.added.includes(patternRemove) && !now.added.includes(patternRemove)) now.added.push(patternRemove);
       // 지운 패턴을 고르고 있었고 그 뒤 다른 패턴을 고르지 않았을 때만 다시 고른다. 길이·오일량·비율도 그 패턴의 값으로 맞춘다
       if (preset === patternRemove && state.unpicked === mark) setPattern(preset);
       savePatterns();
