@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z220";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z221";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z220";
+const APP_V = "20261231z221";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1169,7 +1169,7 @@ function mergeLines(list) {
     const twin = out.findIndex((y) => y.key === x.key && y.ball === x.ball && (y.tag ?? "") === (x.tag ?? ""));
     if (twin < 0) { out.push(x); continue; }
     const games = [...(out[twin].games ?? []), ...(x.games ?? [])]// 같은 날이면 적은 시각 순(시각이 없는 옛 점수가 먼저). 마지막 점수 지우기가 가장 나중 것을 지우게
-      .sort((a, b) => a.d.localeCompare(b.d) || (a.c ?? 0) - (b.c ?? 0)).slice(-60);
+      .sort((a, b) => a.d.localeCompare(b.d) || (a.t ?? a.c ?? 0) - (b.t ?? b.c ?? 0)).slice(-60);
     out[twin] = { ...out[twin], ...(games.length && { games }) };
   }
   return out;
@@ -1253,7 +1253,8 @@ function onScore(act) {
     state.scoreCare = !saved.ball || !$("#my-score-care") ? state.scoreCare : $("#my-score-care").checked;
     const counted = Boolean(saved.ball && state.scoreCare !== false);
     if (counted) care(1);
-    games.push({ d: new Date().toLocaleDateString("sv-SE"), s: score, ...(counted && { c: Date.now() }) });
+    // t: 적은 시각. 같은 날 점수의 순서를 알 수 있게 모든 점수에 남긴다
+    games.push({ d: new Date().toLocaleDateString("sv-SE"), s: score, t: Date.now(), ...(counted && { c: Date.now() }) });
   }
   const next = { ...saved, games: games.slice(-60) };
   // 화면 전체를 다시 그리면 고치던 스탠스·에임스팟 입력이 사라지므로 점수 칸만 바꾼다
@@ -1337,7 +1338,8 @@ function lanePlan(input) {
   const known = (v, lo, hi) => (Number(v) > 0 ? clamp(Number(v), lo, hi) : null);
   const volume = known(input.volume, 10, 40), ratio = known(input.ratio, 1, 50);
   const speed = clamp(Number(input.speed) || 26, 15, 36);
-  const rpm = clamp(Number(input.rpm) || 300, 100, 650);
+  // 안 적은 사람은 오일 패턴 화면의 처음 값과 같은 값으로 본다(추천에서 라인으로 넘어가도 같은 조건)
+  const rpm = clamp(Number(input.rpm) || LANE_DEFAULT.rpm, 100, 650);
   // USBC 투구 로봇 실험(2015)에서 같은 비율로 바꾸면 구속이 회전수보다 4배 넘게 꺾임을 바꿨다. 전진 롤은 덜 꺾인다
   const need = 8 * Math.log2(speed / 26) - 2 * Math.log2(rpm / 350) + (rollAxis() === 20 ? 0.8 : 0);
   const balance = 2 ** (-need / 3);
@@ -1621,7 +1623,9 @@ function lineFor(plan, ball) {
   const lay = Math.round(arrow + ((arrow - breakBoard) * 15) / (plan.length - 15));
   const found = physicsLine(plan, ball);
   if (found) return { ...found, delta, wall };
-  return { breakBoard, arrow, lay, stand: Math.min(Math.round(standOf(lay, arrow)), 39), delta, wall, noPocket: known };
+  // 스탠스가 레인 끝(39)에서 잘리면 공 놓는 곳도 그 스탠스에 맞춘다. 안 그러면 화면의 숫자끼리 안 맞는다
+  const stand = Math.min(Math.round(standOf(lay, arrow)), 39);
+  return { breakBoard, arrow, lay: stand < Math.round(standOf(lay, arrow)) ? Math.round(layOf(stand, arrow) * 2) / 2 : lay, stand, delta, wall, noPocket: known };
 }
 
 // 패턴표 아래쪽 막대그래프: 보드마다 전진과 후진에 뿌린 양의 합
@@ -2059,7 +2063,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z220", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z221", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3158,7 +3162,7 @@ async function unpackRecords(code) {
   const known = new Set([...state.presets, ...mine].map((p) => p.k));
   const lines = (data.lines ?? []).map((x) => {
     const ball = state.byId.get(x.ball), board = (v) => numIn(v, 1, 39);
-    const games = (Array.isArray(x.games) ? x.games : []).filter((g) => typeof g?.s === "number").map((g) => ({ d: textIn(g.d), s: g.s, ...(Number.isFinite(g.c) && g.c > 0 && { c: g.c }) })).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.d) && Number.isInteger(g.s) && g.s >= 0 && g.s <= 300).slice(-60);
+    const games = (Array.isArray(x.games) ? x.games : []).filter((g) => typeof g?.s === "number").map((g) => ({ d: textIn(g.d), s: g.s, ...(Number.isFinite(g.c) && g.c > 0 && { c: g.c }), ...(Number.isFinite(g.t) && g.t > 0 && { t: g.t }) })).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.d) && Number.isInteger(g.s) && g.s >= 0 && g.s <= 300).slice(-60);
     const lane = { preset: textIn(x.lane?.preset), length: numIn(x.lane?.length, 20, 60), volume: (x.lane?.volume || "") && (numIn(x.lane.volume, 0, 60) ?? ""), ratio: (x.lane?.ratio || "") && (numIn(x.lane.ratio, 0, 100) ?? ""), speed: numIn(x.lane?.speed, 15, 36), rpm: numIn(x.lane?.rpm, 100, 650), sale: x.lane?.sale !== false, ball: ball?.label ?? "" };
     // 저장할 때의 퍼스널 넘버·스텝·회전 방향도 아는 값만 받는다
     const t = x.throw ?? {}, thrown = { ...(numIn(t.gap, 2, 14) && { gap: numIn(t.gap, 2, 14) }), ...((t.walk === "angle" || t.walk === "straight") && { walk: t.walk }), ...(numIn(t.axis, 20, 70) && { axis: numIn(t.axis, 20, 70) }) };
