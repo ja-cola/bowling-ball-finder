@@ -928,7 +928,7 @@ dialog { word-break: keep-all; overflow-wrap: anywhere; }
 .my-counts [data-make] b { color: var(--ink-2); }
 .my-empty { margin-top: 28px; }
 /* 폰에서는 레인 그림이 첫 화면에 보이도록 위쪽을 얇게 한다 */
-@media (max-width: 900px), (orientation: landscape) and (max-height: 500px) {
+@media (max-width: 1080px) {
   body:has(#lane-form) main { padding-top: 14px; }
   body:has(#lane-form) .lane-head h1 { font-size: 26px; }
   body:has(#lane-form) .lane-head .lead { display: none; }
@@ -969,7 +969,7 @@ button.picked { position: relative; width: 100%; border: 0; font: inherit; text-
 @media (prefers-reduced-motion: no-preference) { #toast { animation: toast-in 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); } }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 14px); } }
 /* 폰을 가로로 돌리면 왼쪽에 레인, 오른쪽에 조절 버튼 */
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 720px) and (max-width: 1080px) {
   .top, body > header { position: static; }
   .line-bar { display: none; }
   body:has(.line-bar) { padding-bottom: 24px; }
@@ -991,7 +991,7 @@ button.picked { position: relative; width: 100%; border: 0; font: inherit; text-
 @media (min-width: 641px) and (max-width: 900px) {
   .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   body:has(#lane-form) .back { display: none; }
-  .line-bar { bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%; right: auto; width: min(560px, calc(100vw - 32px)); margin-left: calc(min(560px, 100vw - 32px) / -2); }
+  .line-bar { bottom: calc(16px + env(safe-area-inset-bottom)); left: env(safe-area-inset-left); right: env(safe-area-inset-right); width: min(560px, calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right))); margin-inline: auto; }
   body:has(.line-bar) { padding-bottom: 100px; }
 }
 /* 폴드를 접었을 때처럼 아주 좁은 화면 */
@@ -1024,3 +1024,15 @@ button.picked { position: relative; width: 100%; border: 0; font: inherit; text-
   .roll-lab { padding-inline: 10px; }
   .roll-lab th, .roll-lab td { white-space: normal; }
 }
+/* 카메라 자리나 아이폰 듀오의 오른쪽 상태 표시 줄을 피한다 */
+body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+.nav { left: env(safe-area-inset-left); right: env(safe-area-inset-right); }
+#maker { padding-left: calc(18px + env(safe-area-inset-left)); padding-right: calc(18px + env(safe-area-inset-right)); }
+@media (max-width: 640px) { .line-bar { left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); } }
+@media (min-width: 901px) and (max-width: 1080px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } body:has(#lane-form) .back { display: none; } }
+.tile strong { word-break: keep-all; }
+@media (orientation: landscape) and (max-height: 720px) and (max-width: 1080px) { #spare-out .lane-svg { max-height: none; } }
+@media (min-width: 821px) and (max-width: 1080px) { .hero { gap: 20px 32px; } .callouts li:has(.core-img) { grid-template-columns: 28px 44px minmax(0, 1fr) 84px; } }
+@media (max-width: 380px) { .callouts li:has(.core-img) { grid-template-columns: 30px 44px minmax(0, 1fr) 84px; } }
+@media (max-width: 380px) { .callouts li:has(.core-img) strong { font-size: 18px; } }
+.callouts li:has(.core-img) strong, .callouts li:has(.core-img) span { min-width: 0; overflow-wrap: anywhere; }
