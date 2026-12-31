@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z138";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z139";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -359,6 +359,7 @@ function myProfile() {
       <div class="profile"><label>구속 (km/h)<input id="me-speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>회전수 (RPM)<input id="me-rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 350"></label></div>
       ${seg("hand", isLeft() ? "left" : "right", [["right", "오른손"], ["left", "왼손"]], "던지는 손")}<span class="set-title">공 회전 방향</span>${seg("axis", rollAxis(), ROLLS, "공 회전 방향")}<span class="set-title">스텝</span>${seg("walk", walkDrift() ? "angle" : "straight", WALKS, "걸어 들어가는 방향")}${gapField()}
       <p class="note" id="me-note">${profileNote()}</p>${rpmMeter()}</details>
+    <details class="my-card theme-card" data-keep="theme"${state.open.theme ? " open" : ""}><summary><h2>화면 색</h2><span id="theme-sum">${THEME_NAMES[themeMode()]}</span></summary><div class="hand theme-pick" role="group" aria-label="화면 색">${Object.entries(THEME_NAMES).map(([k, t]) => `<button type="button" data-theme-set="${k}" aria-pressed="${themeMode() === k}">${t}</button>`).join("")}</div><p class="note">기기 설정은 폰이나 컴퓨터의 밝은·어두운 설정을 따라가요.</p></details>
     <div class="my-counts">${counts.map(([to, name, n]) => `<button type="button" ${n || to === "#my-balls" ? "data-go" : "data-make"}="${to}"><b>${n}</b>${name}</button>`).join("")}</div>
     <div class="my-head"><h2 class="my-title" id="my-balls">내 볼링공</h2>${bagBalls().length > 1 ? `<a class="head-link" href="#vs=${[...bagBalls()].sort((a, b) => b.hook - a.hook).slice(0, 2).map((b) => b.id).join(",")}">내 공끼리 비교</a>` : ""}</div>`;
 }
@@ -374,7 +375,6 @@ function myPage() {
     + (empty.length ? `<p class="note my-empty">${empty.join(", ")}은 저장하면 여기에 모여요.</p>` : "")
     + (seen.length ? myPart("my-seen", "최근 본 공", grid(seen, null)) : "")
     + bagGaps()
-    + `<section class="my-part"><h2>화면 색</h2><div class="hand theme-pick" role="group" aria-label="화면 색">${[["auto", "기기 설정"], ["light", "화이트"], ["dark", "블랙"]].map(([k, t]) => `<button type="button" data-theme-set="${k}" aria-pressed="${themeMode() === k}">${t}</button>`).join("")}</div><p class="note">기기 설정은 폰이나 컴퓨터의 밝은·어두운 설정을 따라가요.</p></section>`
     + `<section class="my-part"><h2>백업하고 보내기</h2><p class="note">기록은 이 브라우저에만 있어요. 폰을 바꿀 땐 백업 링크를 쓰세요.</p>
       <div class="my-actions"><button type="button" class="primary" data-act="backup">내 기록 백업</button>${state.bag.size ? '<button type="button" class="ghost" data-act="share">볼링백만 보내기</button>' : ""}<button type="button" class="ghost" data-act="intro">사용법 다시 보기</button></div><output id="share-out"></output></section>`;
 }
@@ -1793,7 +1793,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z138");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z139");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2787,7 +2787,7 @@ async function showLink(url, done) {
 }
 
 // 화면 색: 기기 설정 따라가기(auto), 화이트(light), 블랙(dark). 고르지 않았으면 폰은 기기 설정을 따라가고 컴퓨터는 블랙이다
-const THEME_KEY = "bowling-theme";
+const THEME_KEY = "bowling-theme", THEME_NAMES = { auto: "기기 설정", light: "화이트", dark: "블랙" };
 const lightPref = matchMedia("(prefers-color-scheme: light)");
 // 기본값은 처음 열 때 한 번만 정한다. 창 폭을 바꿔도 화면 색과 고른 표시가 어긋나지 않는다
 // index.html이 첫 칠을 할 때 정한 값을 그대로 쓴다(그 사이 창 폭이 바뀌어도 화면 색과 선택 표시가 같다)
@@ -2798,6 +2798,7 @@ function applyTheme() {
   if (light) document.documentElement.dataset.theme = "light"; else delete document.documentElement.dataset.theme;
   $('meta[name="theme-color"]').content = light ? "#ffffff" : "#000000";
   for (const btn of document.querySelectorAll("[data-theme-set]")) btn.setAttribute("aria-pressed", btn.dataset.themeSet === mode);
+  if ($("#theme-sum")) $("#theme-sum").textContent = THEME_NAMES[mode];
 }
 lightPref.addEventListener("change", applyTheme);
 // 첫 칠 뒤 앱이 뜨기 전에 기기 설정이 바뀌었을 수 있으니 한 번 맞춘다
