@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z164";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z165";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -1784,15 +1784,18 @@ function prepBox(plan, ball) {
   const mine = bagBalls().slice(0, 8);
   if (!mine.length) return `${head}<p class="note">My Bag에 공을 담으면 이 패턴에서 어떤 공부터 칠지 순서를 보여 드려요. <a href="#bag">My Bag으로</a></p></section>`;
   const rows = mine.map((b) => {
-    const l = lineToUse(plan, b);
+    // 지금 고른 공은 레인 그림과 같은 자리(옮겨 본 것까지)를 보여 준다
+    const l = b === ball ? tuneLine(lineToUse(plan, b), plan, b) : lineToUse(plan, b);
     const odds = l.noPocket || !l.physics ? null : Math.round(oddsAt(plan, b, l.lay, l.arrow, l.feel, l.shift) * 100);
     return { b, l, odds };
   }).sort((x, y) => (y.odds ?? -1) - (x.odds ?? -1));
+  // 확률을 계산하지 못한 패턴(로드 표가 없는 것)에서는 순서를 매기지 않는다
+  const ranked = rows.some((x) => x.odds !== null);
   const pattern = allPatterns().find((p) => p.k === state.lane.preset);
   const facts = [pattern?.name ?? `${plan.length}피트 패턴`, `${plan.length}피트`, plan.volume && `${plan.volume}mL`, plan.ratio && `${plan.ratio}:1`, `${plan.speed}km/h`, `${plan.rpm} RPM`].filter(Boolean).join(", ");
-  return `${head}<p class="note">${esc(facts)}. 스트라이크가 잘 나오는 순서예요. 누르면 그 공의 레인 그림으로 바뀌어요.</p>
-    <ol class="prep-list">${rows.map(({ b, l, odds }, i) => `<li><button type="button" data-quick="${esc(b.label)}" aria-pressed="${b === ball}"><i>${i + 1}</i>${thumb(b)}<span><strong>${esc(b.name)}</strong><small>${l.noPocket ? "이 구속과 회전수로는 포켓 라인을 못 찾았어요" : `스탠스 ${l.stand}, 에임스팟 ${l.arrow}, 브레이크 스팟 ${l.breakBoard}`}</small></span>${odds === null ? "" : `<b>${odds}%</b>`}</button></li>`).join("")}</ol>
-    <p class="note">확률은 에임스팟이 조금씩 빗나가는 것까지 넣은 계산값이에요. 실제 레인은 치면서 맞추세요.</p></section>`;
+  return `${head}<p class="note">${esc(facts)}. ${ranked ? "스트라이크가 잘 나오는 순서예요." : "이 패턴은 로드 표가 없어서 확률을 계산하지 못했어요. 순서 없이 공마다 라인만 보여 드려요."} 누르면 그 공의 레인 그림으로 바뀌어요.</p>
+    <ol class="prep-list">${rows.map(({ b, l, odds }, i) => `<li><button type="button" data-quick="${esc(b.label)}" aria-pressed="${b === ball}"><i>${ranked && odds !== null ? i + 1 : ""}</i>${thumb(b)}<span><strong>${esc(b.name)}</strong><small>${l.noPocket ? "이 구속과 회전수로는 포켓 라인을 못 찾았어요" : `스탠스 ${l.stand}, 에임스팟 ${l.arrow}, 브레이크 스팟 ${l.breakBoard}${l.tuned ? " (옮긴 자리)" : ""}`}</small></span>${odds === null ? "" : `<b>${odds}%</b>`}</button></li>`).join("")}</ol>
+    ${ranked ? '<p class="note">확률은 에임스팟이 조금씩 빗나가는 것까지 넣은 계산값이에요. 실제 레인은 치면서 맞추세요.</p>' : ""}</section>`;
 }
 
 function bagLines(plan, ball) {
@@ -1912,7 +1915,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z164");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z165");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
