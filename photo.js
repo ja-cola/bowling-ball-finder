@@ -325,7 +325,8 @@ export function sheetEnds(rows, back, start) {
     // 앞 줄이 통째로 빠져 채운 줄이었다면 그 줄의 끝은 이 줄의 시작이고, 그 거리와 맞는 속도가 하나뿐이면 그 속도다
     if (x.sure && x.t.length && loads > 0) {
       const exact = found.filter((c) => c[3]);
-      const pairs = exact.flatMap((s) => exact.filter((e) => e[1] === s[2] + 1).map((e) => [s[0], e[0]])).filter(([s, e]) => Math.abs(way * (e - s) - loads * x.s * 0.1408) <= 0.15);
+      // 표에는 시작, 끝, 그 사이 거리가 차례로 적혀 있다. 셋이 모두 읽히고 서로 맞을 때만 받는다('끝, 사이 거리'를 '시작, 끝'으로 착각하지 않게)
+      const pairs = exact.flatMap((s) => exact.filter((e) => e[1] === s[2] + 1).map((e) => [s[0], e[0], e[2]])).filter(([s, e, last]) => Math.abs(way * (e - s) - loads * x.s * 0.1408) <= 0.15 && exact.some((gap) => gap[1] === last + 1 && Math.abs(gap[0] - Math.abs(e - s)) <= 0.15));
       if (pairs.length === 1 && Math.abs(pairs[0][0] - at) > 0.3) {
         const prev = rows[i - 1];
         if (prev && !prev.t.length) {

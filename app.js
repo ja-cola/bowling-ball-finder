@@ -1,4 +1,4 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z153";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z154";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
@@ -381,7 +381,7 @@ function myProfile() {
 }
 
 function myPage() {
-  const lines = state.lines.map((x, i) => `<li><button type="button" data-open-line="${i}"><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "공 안 고름", `스탠스 ${x.stand}`, `에임스팟 ${x.arrow}`].join(", "))}</span></button></li>`).join("");
+  const lines = state.lines.map((x, i) => `<li><button type="button" data-open-line="${i}"><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "공 안 고름", `스탠스 ${x.stand}`, `에임스팟 ${x.arrow}`, scoreSum(x.games)].filter(Boolean).join(", "))}</span></button></li>`).join("");
   const patterns = state.patterns.mine.map((p) => `<li><button type="button" data-open-pattern="${esc(p.k)}"><strong>${esc(p.name)}</strong><span>${esc([`${p.length}피트`, p.volume && `${p.volume}mL`, p.ratio && `${p.ratio}:1`].filter(Boolean).join(", "))}</span></button></li>`).join("");
   const wish = ballsOf(LISTS.wish()), seen = ballsOf(state.seen).slice(0, 4);
   const empty = [["찜한 공", wish.length], ["맞았던 라인", lines], ["직접 만든 패턴", patterns]].filter(([, has]) => !has).map(([name]) => name);
@@ -1092,6 +1092,28 @@ function lineToUse(plan, ball) {
   return { ...calc, ...simulate(plan, ball, lay, arrow, rollAxis(), feel), feel, calc, count, stand, arrow, lay, moved, ways };
 }
 
+// 저장한 라인에 적어 둔 게임 점수: [{ d: "2026-12-31", s: 213 }, ...] (오래된 것부터)
+const scoreSum = (games) => (games?.length ? `평균 ${Math.round(games.reduce((s, g) => s + g.s, 0) / games.length)}, 최고 ${Math.max(...games.map((g) => g.s))} (${games.length}게임)` : "");
+function scoreBox(saved) {
+  const games = saved.games ?? [];
+  return `<div class="scores"><h3>게임 점수</h3>
+    <div class="score-add"><input id="my-score" type="number" inputmode="numeric" min="0" max="300" step="1" placeholder="예: 213" aria-label="이 라인으로 친 게임 점수"><button type="button" class="ghost" data-act="score-add">적기</button></div>
+    <p class="note" id="score-sum">${games.length ? scoreSum(games) : "이 라인으로 친 점수를 적어 두면 어떤 패턴에서 어떤 공이 잘 맞았는지 쌓여요."}</p>
+    ${games.length ? `<ol class="score-list">${games.slice(-8).map((g) => `<li><b>${g.s}</b><small>${Number(g.d.slice(5, 7))}.${Number(g.d.slice(8))}</small></li>`).join("")}</ol><button type="button" class="text-btn" data-act="score-undo">마지막 점수 지우기</button>` : ""}</div>`;
+}
+function onScore(act) {
+  const ball = findBall(state.lane.ball), saved = state.lines.find((x) => x.key === lineKey() && x.ball === (ball?.id ?? ""));
+  if (!saved) return;
+  const games = [...(saved.games ?? [])];
+  if (act === "score-undo") games.pop();
+  else {
+    const raw = $("#my-score").value.trim(), score = Number(raw);
+    if (raw === "" || !Number.isInteger(score) || score < 0 || score > 300) { $("#my-error").textContent = "점수는 0에서 300 사이로 적어 주세요."; return; }
+    games.push({ d: new Date().toLocaleDateString("sv-SE"), s: score });
+  }
+  saveLines(state.lines.map((x) => (x === saved ? { ...x, games: games.slice(-60) } : x)));
+}
+
 function myLineBox(line, ball) {
   const field = (id, label, value) => `<label>${label}<input id="my-${id}" type="number" inputmode="decimal" min="1" max="39" step="0.5" value="${value}"></label>`;
   const list = state.lines.map((x, i) => `<li><button type="button" data-line="${i}"><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "공 안 고름", x.key[0] === "L" ? "왼손" : "오른손", `스탠스 ${x.stand}, 에임스팟 ${x.arrow}`].join(", "))}</span></button></li>`).join("");
@@ -1099,6 +1121,7 @@ function myLineBox(line, ball) {
   return `<section class="my-line"><h2>내 라인</h2>
     <p class="note">${moved}${line.saved ? `저장한 라인을 보고 있어요. 계산한 라인은 스탠스 ${line.calc.stand}, 에임스팟 ${line.calc.arrow}, 브레이크 스팟 ${line.calc.breakBoard}이에요.` : `맞았던 라인을 적어 두면 이 패턴${ball ? `, ${esc(ball.name)}` : ""}에서 먼저 보여 드려요.`}</p>
     <div class="my-fields">${field("stand", "스탠스", line.stand)}${field("arrow", "에임스팟", line.arrow)}${field("breakBoard", "브레이크 스팟", line.breakBoard)}</div>
+    ${line.saved ? scoreBox(state.lines.find((x) => x.key === lineKey() && x.ball === (ball?.id ?? "")) ?? {}) : ""}
     <p class="error" id="my-error" role="alert"></p>
     <div class="my-actions"><button type="button" class="primary" data-act="line-save">${line.saved ? "고쳐서 저장" : "내 라인으로 저장"}</button>${line.saved ? '<button type="button" class="ghost" data-act="line-delete">지우기</button>' : ""}</div>
     ${list ? `<h3>저장한 라인 ${state.lines.length}개</h3><ul class="my-lines">${list}</ul>` : ""}</section>`;
@@ -1133,7 +1156,9 @@ function onMyLine(act) {
   const calc = lineFor(lanePlan(state.lane), ball);
   const pattern = allPatterns().find((p) => p.k === state.lane.preset)?.name ?? `직접 넣은 패턴 ${state.lane.length}피트`;
   state.tune = null;
-  saveLines([{ key, ball: ballId, ballName: ball?.name ?? "", ballLabel: ball?.label ?? "", pattern, lane: { ...state.lane }, stand, arrow, breakBoard, calc: { stand: calc.stand, arrow: calc.arrow } }, ...rest]);
+  // 고쳐서 저장해도 적어 둔 점수는 남긴다
+  const games = state.lines.find((x) => x.key === key && x.ball === ballId)?.games;
+  saveLines([{ key, ball: ballId, ballName: ball?.name ?? "", ballLabel: ball?.label ?? "", pattern, lane: { ...state.lane }, stand, arrow, breakBoard, calc: { stand: calc.stand, arrow: calc.arrow }, ...(games?.length && { games }) }, ...rest]);
   toast("이 라인을 저장했어요. My Bag에도 있어요");
 }
 
@@ -1825,7 +1850,7 @@ function photoCheck() {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await import("./photo.js?v=20261231z153");
+    const { readPatternPhoto } = await import("./photo.js?v=20261231z154");
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2557,6 +2582,8 @@ $("#detail").addEventListener("click", (e) => {
   if (tune) { onTune(tune.dataset.tune); return; }
   const spare = e.target.closest("[data-pin], [data-spare]");
   if (spare) { onSpare(spare); return; }
+  const score = e.target.closest('[data-act="score-add"], [data-act="score-undo"]');
+  if (score) { onScore(score.dataset.act); return; }
   const mine = e.target.closest('[data-act="line-save"], [data-act="line-delete"]');
   if (mine) { onMyLine(mine.dataset.act); return; }
   const savedLine = e.target.closest("[data-line]");
@@ -2798,8 +2825,9 @@ async function unpackRecords(code) {
   const known = new Set([...state.presets, ...mine].map((p) => p.k));
   const lines = (data.lines ?? []).map((x) => {
     const ball = state.byId.get(x.ball), board = (v) => numIn(v, 1, 39);
+    const games = (Array.isArray(x.games) ? x.games : []).map((g) => ({ d: textIn(g?.d), s: Number(g?.s) })).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.d) && Number.isInteger(g.s) && g.s >= 0 && g.s <= 300).slice(-60);
     const lane = { preset: textIn(x.lane?.preset), length: numIn(x.lane?.length, 20, 60), volume: numIn(x.lane?.volume, 0, 60) ?? "", ratio: numIn(x.lane?.ratio, 0, 100) ?? "", speed: numIn(x.lane?.speed, 15, 36), rpm: numIn(x.lane?.rpm, 100, 650), sale: x.lane?.sale !== false, ball: ball?.label ?? "" };
-    return { key: textIn(x.key), ball: ball?.id ?? "", ballName: ball?.name ?? "", ballLabel: ball?.label ?? "", pattern: textIn(x.pattern), lane, stand: board(x.stand), arrow: board(x.arrow), breakBoard: board(x.breakBoard), calc: { stand: board(x.calc?.stand), arrow: board(x.calc?.arrow) } };
+    return { key: textIn(x.key), ball: ball?.id ?? "", ballName: ball?.name ?? "", ballLabel: ball?.label ?? "", pattern: textIn(x.pattern), lane, stand: board(x.stand), arrow: board(x.arrow), breakBoard: board(x.breakBoard), calc: { stand: board(x.calc?.stand), arrow: board(x.calc?.arrow) }, ...(games.length && { games }) };
   }).filter((x) => /^[LR]\|/.test(x.key) && x.stand && x.arrow && x.breakBoard && x.calc.stand && x.calc.arrow && x.lane.length && x.lane.speed && x.lane.rpm);
   const p = data.profile ?? {}, profile = {};
   for (const [key, lo, hi] of [["speed", 15, 36], ["rpm", 100, 650], ["gap", 2, 14], ["axis", 20, 70]]) if (numIn(p[key], lo, hi)) profile[key] = numIn(p[key], lo, hi);
@@ -2986,6 +3014,8 @@ async function onMyPage(e) {
     state.profile[me.dataset.me] = me.dataset.me === "axis" ? Number(me.dataset.value) : me.dataset.value;
     localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
     $("#me-sum").textContent = profileLine();
+    // 회전 방향도 균형 계산에 들어간다
+    if ($("#me-balance")) $("#me-balance").innerHTML = balanceNote(state.profile.speed, state.profile.rpm);
     for (const btn of me.parentElement.children) btn.setAttribute("aria-pressed", btn === me);
     return;
   }
