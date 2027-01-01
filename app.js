@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z252";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z253";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z252";
+const APP_V = "20261231z253";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -117,7 +117,8 @@ function oilGrip(grit) {
 const COVER_OIL = { 솔리드: 1.1, 하이브리드: 1.05, 펄: 1, 기타: 1.03 };
 // 폴리시한 공은 오일을 벗어난 뒤 더 세게 반응한다(시범의 코치 설명과 주인의 경험. 크기를 잰 자료는 없다). 이만큼 주면 4000방으로 문지른 공보다 조금 더 꺾인다
 const POLISH_DRY = 1.08;
-// 공장 표면의 방수. 폴리시·컴파운드는 표의 가장 매끈한 끝(5500)으로 놓는다. 실제 방수를 뜻하는 값은 아니다
+// 공장 표면의 방수. 폴리시·컴파운드는 표의 가장 매끈한 끝(5500)으로 놓는다. 실제 방수를 뜻하는 값은 아니다.
+// 폴리시인지는 방수로 판단하지 않는다(5000방으로 문지른 표면은 폴리시가 아니다). isPolished로 따로 본다
 function gritOf(finish) {
   if (!finish) return null;
   if (isPolished(finish)) return GRIT_POLISH;
@@ -287,6 +288,7 @@ function prepare(all, cores) {
     b.hasSpec = b.rg !== null && b.diff !== null;
     b.rough = surface(b.finish);
     b.grit = gritOf(b.finish);
+    b.polished = isPolished(b.finish);
     b.hook = hookIndex(b);
     b.grab = grabOf(b);
     // 등급은 근거가 있는 것만 쓴다(제조사·총판의 분류, 같은 시리즈의 분류). HOOK 점수로 짐작하지 않는다
@@ -707,7 +709,7 @@ function traits(b) {
   const out = [];
   const lane = { 솔리드: "오일이 많아도 레인을 일찍 잡아요", 펄: "앞에서는 쭉 밀리다가 뒤에서 꺾여요. 오일이 보통이거나 적을 때 좋아요", 하이브리드: "솔리드와 펄의 중간이에요", 우레탄: "일찍 구르고 완만하게 휘어요. 짧은 패턴이나 컨트롤할 때 좋아요", 폴리에스터: "거의 안 꺾여요. 스페어 잡을 때 써요" }[b.cover];
   if (lane) out.push(["외피", `${b.cover}. ${lane}`]);
-  if (b.grit !== null && isReactive(b)) out.push(["공장 표면", `${b.grit >= 5000 ? "폴리시" : `${b.grit}방`}. ${b.grit >= 5000 ? "오일에서는 미끄러지며 힘을 갖고 가다가, 뒤에서 크게 꺾여요" : b.grit <= 1500 ? "거칠어서 오일에서 일찍 잡혀요. 힘을 먼저 쓰고 뒤는 완만하게 들어와요" : b.grit <= 3000 ? "중간쯤에서 잡히기 시작해요" : "매끈해서 길게 가요. 폴리시만큼 뒤에서 세게 꺾이지는 않아요"}`]);
+  if (b.grit !== null && isReactive(b)) out.push(["공장 표면", `${b.polished ? "폴리시" : `${b.grit}방`}. ${b.polished ? "오일에서는 미끄러지며 힘을 갖고 가다가, 뒤에서 크게 꺾여요" : b.grit <= 1500 ? "거칠어서 오일에서 일찍 잡혀요. 힘을 먼저 쓰고 뒤는 완만하게 들어와요" : b.grit <= 3000 ? "중간쯤에서 잡히기 시작해요" : "매끈해서 길게 가요. 폴리시만큼 뒤에서 세게 꺾이지는 않아요"}`]);
   if (b.hasSpec) {
     // 성격을 가르는 기준이 15파운드 값이라, 내 무게가 다르면 그렇다고 적는다
     out.push(["RG", `${b.rg.toFixed(3)}${myWeight() === 15 ? "" : " (15파운드 값)"}. ${b.rg < 2.5 ? "낮은 편이라 일찍 구르기 시작해요" : b.rg <= 2.55 ? "중간 정도예요" : "높은 편이라 길게 가다가 늦게 굴러요"}`]);
@@ -1308,7 +1310,7 @@ function fixKey(x) {
 const feels = new Map();
 function feelFor(plan, ball, stand, arrow, goal) {
   const oil = oilRows().pattern;
-  const key = JSON.stringify([tuneKey(), ball?.id, ball && gritNow(ball), stand, arrow, goal, oil?.f, oil?.r, footGap(), walkDrift(), rollAxis()]);
+  const key = JSON.stringify([tuneKey(), ball?.id, ball && surfaceNow(ball), stand, arrow, goal, oil?.f, oil?.r, footGap(), walkDrift(), rollAxis()]);
   if (feels.has(key)) return feels.get(key);
   // 거터로 빠지면 마지막으로 있던 보드를 본다
   const hit = (f) => { const r = simulate(plan, ball, layOf(stand, arrow), arrow, rollAxis(), f); return r.gutter ? r.path.at(-1)[1] : r.hit; };
@@ -1706,7 +1708,7 @@ function laneFriction(pattern, length) {
 const gripOf = (b) => (b ? clamp(0.55 + 0.075 * (b.grab ?? ((COVER_BASE[b.cover] ?? 5.5) + (b.rough === null ? 0 : (b.rough - 0.4) * 2.4))), 0.55, 1.3) : 1);
 // 전광판 구속은 레인 중간에서 재므로 놓는 순간은 조금 더 빠르다
 // 공 메모에서 고른 지금 표면: ""(공장 표면 그대로), 방수, "polish". 예전에 글로 적어 둔 것도 읽는다
-const SURFACES = [["", "공장 표면 그대로"], ["500", "500방"], ["1000", "1000방"], ["1500", "1500방"], ["2000", "2000방"], ["3000", "3000방"], ["4000", "4000방"], ["polish", "폴리시"]];
+const SURFACES = [["", "공장 표면 그대로"], ["500", "500방"], ["1000", "1000방"], ["1500", "1500방"], ["2000", "2000방"], ["3000", "3000방"], ["4000", "4000방"], ["5000", "5000방"], ["polish", "폴리시"]];
 function surfacePick(text) {
   if (!text) return "";
   if (/polish|폴리|광택/i.test(text)) return "polish";
@@ -1715,12 +1717,12 @@ function surfacePick(text) {
 }
 // 지금 표면의 방수: 공 메모에서 고른 것이 있으면 그것, 없으면 공장 표면.
 // 굴리면 표면이 매끈해지지만(2500방이 한 게임 만에 4300방으로 재인 측정이 하나 있다) 공 하나의 실험이라 자동으로 고쳐 넣지 않는다. 쓰는 사람이 지금 표면을 고른다
-function gritNow(b) {
+function surfaceNow(b) {
   const pick = surfacePick(state.notes[b.id]?.surface);
-  return pick === "polish" ? GRIT_POLISH : Number(pick) || b.grit;
+  return pick === "polish" ? { grit: GRIT_POLISH, polished: true } : pick ? { grit: Number(pick), polished: false } : { grit: b.grit, polished: b.polished };
 }
 function shotOf(plan, ball, axis) {
-  const grit = ball ? gritNow(ball) : null, grip = gripOf(ball) * (grit !== null && grit >= 5000 ? POLISH_DRY : 1);
+  const { grit, polished } = ball ? surfaceNow(ball) : { grit: null, polished: false }, grip = gripOf(ball) * (polished ? POLISH_DRY : 1);
   // 표면을 모르면 오일 위에서도 마른 데와 같은 정도로 잡는 것으로 본다
   return { speed: plan.speed * 1.05, rpm: plan.rpm, axis, rg: ball?.rg ?? 2.5, diff: ball?.diff ?? 0.045, grip, gripOil: grit === null ? grip : oilGrip(grit) * (COVER_OIL[ball.cover] ?? 1), length: plan.length };
 }
@@ -2243,7 +2245,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z252", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z253", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3328,6 +3330,9 @@ function noteCard(id) {
 
 function onNote() {
   const id = state.shownId, note = Object.fromEntries([...document.querySelectorAll("[data-note]")].map((el) => [el.dataset.note, el.value.trim()]));
+  // 지금 표면을 글로 적어 둔 예전 메모는, 고르기를 건드리지 않았으면 적은 그대로 둔다
+  const wrote = state.notes[id]?.surface;
+  if (wrote && note.surface === surfacePick(wrote)) note.surface = wrote;
   // 메모 칸이 아닌 값(게임 수, 손질한 시각)은 그대로 둔다
   const kept = Object.fromEntries(Object.entries(state.notes[id] ?? {}).filter(([key]) => !NOTE_FIELDS.some(([field]) => field === key))), all = { ...kept, ...note };
   if (Object.values(all).some(Boolean)) state.notes[id] = all; else delete state.notes[id];
