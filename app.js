@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z290";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z291";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z290";
+const APP_V = "20261231z291";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -44,6 +44,8 @@ const localStorage = openStore("localStorage"), sessionStorage = openStore("sess
 const VIEW_KEY = "bowling-view";
 // 코드로 움직이는 것의 시간과 곡선. styles.css의 --t-tap, --t-slow, --ease와 같은 값이다
 const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)", T_TAP = 150, T_SLOW = 450;
+// EASE와 같은 곡선을 코드로 만든 이동에 쓴다: 지난 시간의 비율(0~1)을 간 거리의 비율로 바꾼다
+const easeAt = (p) => { const at = (u, a, b) => 3 * (1 - u) ** 2 * u * a + 3 * (1 - u) * u ** 2 * b + u ** 3; let lo = 0, hi = 1; for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; if (at(mid, 0.2, 0.2) < p) lo = mid; else hi = mid; } return at((lo + hi) / 2, 0.8, 1); };
 const NOTE_KEY = "bowling-notes";
 const PATTERN_KEY = "bowling-patterns";
 const SEEN_KEY = "bowling-seen";
@@ -2341,7 +2343,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z290", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z291", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -4027,7 +4029,7 @@ function glide(el, to, ms = T_SLOW) {
   cancelAnimationFrame(glideFrame);
   const step = (now) => {
     const t = Math.min(1, (now - start) / ms);
-    el.scrollLeft = from + (target - from) * (1 - (1 - t) ** 3);
+    el.scrollLeft = from + (target - from) * easeAt(t);
     if (t < 1) glideFrame = requestAnimationFrame(step);
   };
   glideFrame = requestAnimationFrame(step);
