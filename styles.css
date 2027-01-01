@@ -1412,28 +1412,3 @@ html { -webkit-tap-highlight-color: transparent; }
 .line-tags { margin: 4px 0 10px; }
 /* 구분 버튼이 네 개라 좁은 폰에서는 글자와 안쪽 여백을 조금 줄인다 */
 @media (max-width: 380px) { .line-tags button { padding-inline: 2px; font-size: 15px; letter-spacing: -0.02em; } }
-/* 미니 게임 */
-.game-link { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; margin: 10px 0 4px; padding: 0 18px; border-radius: 16px; background: var(--surface); }
-.game-link b { font-size: 17px; color: var(--link); }
-.game-link span { font-size: 15px; color: var(--ink-2); text-align: right; }
-.game { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: center; max-width: 440px; margin: 0 auto; }
-.game > * { width: 100%; }
-.game-lane { display: block; width: auto; max-width: 100%; justify-self: center; border-radius: 16px; background: var(--surface); touch-action: none; }
-.game > .game-lane { width: auto; }
-.game-say { min-height: 44px; margin: 0; text-align: center; font-size: 16px; font-weight: 600; line-height: 1.35; }
-.game-move { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; gap: 8px; }
-.game-move button { min-width: 0; padding-inline: 0; }
-.game-move button { min-height: 56px; font-size: 20px; }
-.game-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.game-foot .note { margin: 0; }
-.game-sound { min-height: 44px; padding: 0 6px; white-space: nowrap; }
-.game-credit { margin: 0; text-align: center; font-size: 14px; color: var(--ink-3); }
-.game-credit a { color: inherit; text-decoration: underline; }
-.run-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
-.run-top p { display: grid; margin: 0; font-variant-numeric: tabular-nums; }
-.run-top p:last-child { justify-items: end; }
-.run-top small { font-size: 14px; color: var(--ink-3); }
-.run-top b { font-size: 26px; line-height: 1.1; }
-.run-lives { grid-auto-flow: column; gap: 6px; }
-.run-lives i { width: 16px; height: 16px; border-radius: 50%; background: var(--link); }
-.run-lives i.gone { background: none; box-shadow: inset 0 0 0 2px var(--line); }
