@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z244";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z245";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z244";
+const APP_V = "20261231z245";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -547,11 +547,17 @@ function quickCare() {
   return bagBalls().map((b) => [b, careDue(b)]).filter(([, due]) => due.length).slice(0, 2).map(([b, due]) => `<a class="quick-line half due" href="#b=${b.id}"><small>${esc(due.join(" · "))} 할 때</small><b>${esc(b.name)}</b></a>`).join("");
 }
 
+// 적은 점수를 최근 것부터. 날짜가 같으면 시각이 있는 것이 먼저다(시각은 나중에 생긴 기능이라, 시각 없는 점수는 그보다 전에 적은 것이다).
+// 시각끼리는 시각으로, 시각 없는 것끼리는 적은 순서의 뒤쪽을 최근으로 본다. 언제나 한 줄로 서는 순서여야 한다
+function recentGames(lines) {
+  const timeOf = (g) => g.t ?? (typeof g.c === "number" && g.c > 1 ? g.c : 0);
+  return lines.flatMap((x) => x.games ?? []).map((g, n) => ({ g, n, at: timeOf(g) }))
+    .sort((a, b) => (b.g.d ?? "").localeCompare(a.g.d ?? "") || (b.at > 0) - (a.at > 0) || b.at - a.at || b.n - a.n).map((r) => r.g);
+}
+
 // 가장 최근에 적은 점수 셋(최근 것이 앞)
 function quickScores() {
-  // 예전에 적은 점수에는 시각이 없다. 그때는 적은 순서(뒤에 있는 것이 나중)로 본다
-  const all = state.lines.flatMap((x) => x.games ?? []).map((g, n) => ({ g, n, at: g.t ?? (typeof g.c === "number" && g.c > 1 ? g.c : 0) }));
-  const games = all.sort((a, b) => (b.g.d ?? "").localeCompare(a.g.d ?? "") || (a.at && b.at ? b.at - a.at : b.n - a.n)).slice(0, 3).map((r) => r.g);
+  const games = recentGames(state.lines).slice(0, 3);
   return games.length ? `<a class="quick-line half" href="#bag"><small>최근 점수</small><b>${games.map((g) => g.s).join(", ")}</b></a>` : "";
 }
 
@@ -2127,7 +2133,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z244", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z245", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
