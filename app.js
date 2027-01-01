@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z271";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z272";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z271";
+const APP_V = "20261231z272";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -624,13 +624,31 @@ function bagGaps() {
   return `<section><h2>빈자리 찾기</h2>${rows}${tip("roles", "꼭 네 가지를 다 갖출 필요는 없어요.", `지금 파는 공 중 최근 것을 보여 드려요. 등급은 근거가 있는 것만 써요(제조사나 판매처의 분류, 같은 시리즈 기준).${unknown ? ` 등급을 못 찾은 ${unknown}개는 빼고 봤어요.` : ""}`)}</section>`;
 }
 
+// 표면을 바꾸면 지금 고른 레인에서 어떻게 달라지는지. 지금 표면의 추천 라인에서 그대로 던졌을 때를 계산한다
+function surfaceMath(b) {
+  if (!b.hasSpec || !isReactive(b)) return "";
+  const { known, pattern } = oilRows();
+  if (!known) return "";
+  const plan = lanePlan(state.lane), base = physicsLine(plan, b);
+  if (!base) return "";
+  const now = surfaceNow(b), here = simulate(plan, b, base.lay, base.arrow);
+  if (here.gutter) return "";
+  const name = (s) => (s.polished ? "폴리시" : s.grit === null ? "표면 모름" : `${s.grit}방`);
+  const tryAt = (s) => { state.surfaceTry = { id: b.id, now: s }; try { return simulate(plan, b, base.lay, base.arrow); } finally { state.surfaceTry = null; } };
+  const rows = [[1000, false], [2000, false], [3000, false], [4000, false], [GRIT_POLISH, true]].map(([grit, polished]) => ({ grit, polished })).filter((s) => name(s) !== name(now)).map((s) => {
+    const r = tryAt(s), gap = r.gutter ? null : r.hit - here.hit;
+    return `<div><dt>${name(s)}</dt><dd>${r.gutter ? "거터로 빠져요" : `${Math.round(r.breakFt)}피트에서 꺾이기 시작, 핀 앞에서 ${Math.abs(gap) < 0.25 ? "거의 같은 곳" : `${Math.abs(gap).toFixed(1)}보드 ${gap > 0 ? "더" : "덜"} 꺾여요`}`}</dd></div>`;
+  }).join("");
+  return `<div id="surface-math"><h3>이 레인에서는</h3><p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. 지금 표면(${name(now)})의 추천 라인(스탠스 ${base.stand}, 에임스팟 ${base.arrow})에서 그대로 던졌을 때예요. 지금은 ${Math.round(here.breakFt)}피트에서 꺾이기 시작해요.</p><dl class="traits">${rows}</dl><p class="note">계산으로 낸 값이라 실제와 다를 수 있어요. <a href="#lane">패턴 바꾸기</a></p></div>`;
+}
+
 function surfaceGuide(b) {
   if (b.cover === "폴리에스터" || !b.cover || b.cover === "기타") return "";
   const polished = isPolished(b.finish);
   const earlier = polished ? "광택을 걷어내고 3000방쯤으로 문지르기. 더 일찍 잡게 하려면 2000방" : b.rough === null ? "지금 표면보다 낮은 번호(거친) 패드로 문지르기" : b.rough >= 0.8 ? "이미 거친 표면이에요. 닳아서 매끈해졌으면 같은 번호로 다시 문지르기" : b.rough >= 0.55 ? "1000방처럼 번호가 더 낮은 패드로 문지르기" : "2000방이나 1000방처럼 번호가 낮은 패드로 문지르기";
   const longer = polished ? "이미 광택 표면이에요. 광택이 죽었으면 광택제로 다시 내기" : "4000방처럼 번호가 높은 패드로 문지르기. 더 길게 보내려면 광택 내기";
   const rows = [["출고 상태", b.finish || "자료 없음"], ["더 일찍 구르게", earlier], ["더 길게 보내기", longer]];
-  return section("표면 손보기", `<dl class="traits">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`, "패드 번호가 낮을수록 표면이 거칠어져서 일찍 굴러요. 일반적인 방법이라 공마다 차이가 있어요. 대회에서는 경기 중에 표면을 바꾸는 걸 막는 경우가 있으니 규정을 확인하세요.");
+  return section("표면 손보기", `<dl class="traits">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>${state.open.surface ? surfaceMath(b) : '<div id="surface-math" data-wait></div>'}`, "패드 번호가 낮을수록 표면이 거칠어져서 일찍 굴러요. 일반적인 방법이라 공마다 차이가 있어요. 대회에서는 경기 중에 표면을 바꾸는 걸 막는 경우가 있으니 규정을 확인하세요.");
 }
 
 const VIEW_IDS = ["q", "f-brand", "f-cover", "f-power", "f-sort", "f-spec", "f-sale", "f-recent", "f-budget"];
@@ -1440,8 +1458,8 @@ function myLineBox(line, ball) {
 // 오일 화면의 구속·회전수가 My Bag에 적어 둔 값과 같은지 알려 주고, 다르면 되돌리는 버튼을 준다
 function laneProfileNote() {
   const v = state.lane;
-  // 오일 화면에서 회전수를 직접 적었으면, 그 숫자가 어림값과 같아도 어림값이 아니다
-  if (rpmGuessed() && !v.rpmTyped && Number(v.rpm) === Number(state.profile.rpm)) return `<p class="note wide" id="guess-note">${guessNote()}</p>`;
+  // 오일 화면의 회전수가 스타일로 넣은 값일 때(rpmGuess) 알린다. 지금 내 투구의 스타일이나 값과는 따로 본다(어림으로 저장한 라인을 열었을 때도 알린다)
+  if (v.rpmGuess) return `<p class="note wide" id="guess-note">회전수 ${esc(v.rpm)} RPM은 투구 스타일로 넣은 어림값이에요. 같은 스타일이어도 사람마다 달라요. 재 보고 꼭 바꿔 주세요.</p>`;
   if (!hasProfile()) return '<p class="note wide">My Bag에 적어 두면 자동으로 들어와요.</p>';
   return Number(v.speed) === Number(state.profile.speed) && Number(v.rpm) === Number(state.profile.rpm) ? '<p class="note wide">My Bag에 적어 둔 값이에요.</p>' : `<button type="button" class="ghost wide" data-act="use-profile">My Bag에 적어 둔 값으로 되돌리기 (구속 ${esc(state.profile.speed)}, 회전수 ${esc(state.profile.rpm)})</button>`;
 }
@@ -1507,8 +1525,8 @@ function setLine(line) {
   state.unpicked = null;
   // 공은 저장해 둔 번호로 찾는다. 이름이 같은 다른 연식의 공이 있어 이름표는 바뀔 수 있다
   Object.assign(state.lane, line.lane, { ball: state.byId.get(line.ball)?.label ?? line.ballLabel, noBall: !line.ballLabel, tag: line.tag ?? "" });
-  // 회전수를 직접 적었는지는 이 라인을 저장할 때의 것을 따른다(저장본에 없으면 지운다)
-  if (!line.lane.rpmTyped) delete state.lane.rpmTyped;
+  // 회전수가 스타일로 넣은 어림값이었는지는 이 라인을 저장할 때의 것을 따른다(저장본에 없으면 지운다)
+  if (!line.lane.rpmGuess) delete state.lane.rpmGuess;
   const THROW = ["hand", "gap", "walk", "axis"], was = Object.fromEntries(THROW.map((key) => [key, state.profile[key]])), shown = [isLeft(), footGap(), walkDrift(), rollAxis()].join();
   state.profile.hand = line.key[0] === "L" ? "left" : "right";
   // 저장할 때의 퍼스널 넘버, 스텝, 회전 방향으로 되돌린다. 그래야 같은 스탠스가 같은 공 놓는 곳을 뜻한다
@@ -1769,6 +1787,8 @@ const WORN_GRIT = 5400, WORN_GAMES = 1.5;
 const wornGrit = (grit, games) => (grit >= WORN_GRIT || !(games > 0) ? grit : Math.exp(Math.log(WORN_GRIT) - Math.log(WORN_GRIT / grit) * Math.exp(-games / WORN_GAMES)));
 // 지금 표면: 공 메모에서 고른 것이 있으면 그것, 없으면 공장 표면. 표면 손질 뒤(새 공이면 처음부터) 친 게임 수를 적어 둔 공은 그만큼 매끈해진 것으로 본다
 function surfaceNow(b) {
+  // 표면을 바꿔 보는 계산(표면 손보기의 '이 레인에서는')에서는 그 표면으로 본다
+  if (state.surfaceTry?.id === b.id) return state.surfaceTry.now;
   const note = state.notes[b.id], pick = surfacePick(note?.surface);
   const base = pick === "polish" ? { grit: GRIT_POLISH, polished: true } : pick ? { grit: Number(pick), polished: false } : { grit: b.grit, polished: b.polished };
   return base.polished || base.grit === null ? base : { grit: Math.round(wornGrit(base.grit, note?.sand ?? 0)), polished: false };
@@ -2026,7 +2046,7 @@ function fitScore(b, plan, target, want, owned) {
   const gap = owned.length ? Math.min(...owned.map((o) => Math.abs(o.hook - b.hook))) : null;
   const parts = [
     ["공 세기", want.use === "control" ? 35 : 50, Math.exp(-(((b.hook - target) / 0.9) ** 2) / 2)],
-    ["꺾이는 모양", want.use === "control" ? 40 : 25, b.cover in COVER_SHAPE ? 1 - Math.min(1, Math.abs(shape - like) / 1.2) : 0.4],
+    ["꺾이는 모양", want.use === "control" ? 40 : 25, b.late !== null || b.cover in COVER_SHAPE ? 1 - Math.min(1, Math.abs(shape - like) / 1.2) : 0.4],
     ["회사 권장 레인", 10, level === null ? null : clamp(1 - Math.abs(level - (PICK_LEVEL[want.oil] - (want.use === "dry" ? 1 : 0))) / 2, 0, 1)],
     ["My Bag 빈자리", 10, gap === null ? null : Math.min(1, gap / 1.2)],
     ["최근 나온 공", 5, clamp((5 - years) / 3, 0, 1)],
@@ -2127,7 +2147,7 @@ $("#detail").addEventListener("input", (e) => {
   if (pickNum) {
     state.profile[pickNum] = e.target.value;
     // 회전수를 직접 적으면 스타일로 넣은 어림값이 아니다
-    if (pickNum === "rpm") delete state.profile.guess;
+    if (pickNum === "rpm") { delete state.profile.guess; delete state.lane.rpmGuess; }
     if ($("#pick-balance")) $("#pick-balance").innerHTML = balanceNote(state.profile.speed, state.profile.rpm);
     state.lane[pickNum] = e.target.value || LANE_DEFAULT[pickNum];
     localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
@@ -2311,7 +2331,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z271", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z272", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2601,6 +2621,9 @@ function applyPreset(key) {
 
 // 화면을 다시 그려도 펼친 칸은 그대로 둔다
 document.addEventListener("toggle", (e) => {
+  // 표면 손보기의 '이 레인에서는'은 여러 번 굴려 보는 계산이라 그 칸을 펼칠 때 한다
+  const wait = e.target.open && e.target.querySelector?.("#surface-math[data-wait]");
+  if (wait) wait.outerHTML = surfaceMath(state.byId.get(state.shownId));
   if (e.target.dataset?.keep) state.open[e.target.dataset.keep] = e.target.open;
   // 대회 준비는 펼칠 때 계산한다
   if (e.target.dataset?.keep === "prep" && e.target.open && !e.target.querySelector(".prep-list, .note")) refreshLane();
@@ -2633,7 +2656,7 @@ function onLaneInput(e) {
   const id = e.target.id.replace("lane-", "");
   if (!(id in LANE_DEFAULT)) return;
   state.lane[id] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
-  if (id === "rpm") state.lane.rpmTyped = true;
+  if (id === "rpm") delete state.lane.rpmGuess;
   if (id === "ball") state.lane.noBall = !e.target.value.trim();
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
   refreshLane();
@@ -3228,8 +3251,8 @@ $("#detail").addEventListener("click", (e) => {
   if (pattern) { applyPreset(pattern.dataset.preset); return; }
   if (e.target.closest('[data-act="use-profile"]')) {
     Object.assign(state.lane, { speed: state.profile.speed, rpm: state.profile.rpm });
-    // 내 투구의 값으로 되돌렸으니 오일 화면에서 직접 적은 값이 아니다
-    delete state.lane.rpmTyped;
+    // 내 투구의 회전수가 스타일로 넣은 어림값이면 오일 화면의 값도 그렇다
+    if (rpmGuessed()) state.lane.rpmGuess = true; else delete state.lane.rpmGuess;
     localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
     renderLane();
     return;
@@ -3373,6 +3396,7 @@ $("#bagbar").addEventListener("input", (e) => {
   localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
   if (Number(e.target.value) > 0) {
     state.lane[key] = e.target.value;
+    if (key === "rpm") delete state.lane.rpmGuess;
     localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
   }
   $("#me-note").textContent = profileNote();
@@ -3488,7 +3512,7 @@ async function unpackRecords(code) {
   const lines = (data.lines ?? []).map((x) => {
     const ball = state.byId.get(x.ball), board = (v) => numIn(v, 1, 39);
     const games = (Array.isArray(x.games) ? x.games : []).filter((g) => typeof g?.s === "number").map((g) => ({ d: textIn(g.d), s: g.s, ...(Number.isFinite(g.c) && g.c > 0 && { c: g.c }), ...(Number.isFinite(g.t) && g.t > 0 && { t: g.t }) })).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.d) && Number.isInteger(g.s) && g.s >= 0 && g.s <= 300).slice(-60);
-    const lane = { preset: textIn(x.lane?.preset), length: numIn(x.lane?.length, 20, 60), volume: (x.lane?.volume || "") && (numIn(x.lane.volume, 0, 60) ?? ""), ratio: (x.lane?.ratio || "") && (numIn(x.lane.ratio, 0, 100) ?? ""), speed: clamp(Number(x.lane?.speed) || LANE_DEFAULT.speed, 15, 36), rpm: clamp(Number(x.lane?.rpm) || LANE_DEFAULT.rpm, 100, 650), sale: x.lane?.sale !== false, ball: ball?.label ?? "", ...(x.lane?.rpmTyped === true && { rpmTyped: true }) };
+    const lane = { preset: textIn(x.lane?.preset), length: numIn(x.lane?.length, 20, 60), volume: (x.lane?.volume || "") && (numIn(x.lane.volume, 0, 60) ?? ""), ratio: (x.lane?.ratio || "") && (numIn(x.lane.ratio, 0, 100) ?? ""), speed: clamp(Number(x.lane?.speed) || LANE_DEFAULT.speed, 15, 36), rpm: clamp(Number(x.lane?.rpm) || LANE_DEFAULT.rpm, 100, 650), sale: x.lane?.sale !== false, ball: ball?.label ?? "", ...(x.lane?.rpmGuess === true && { rpmGuess: true }) };
     // 저장할 때의 퍼스널 넘버·스텝·회전 방향도 아는 값만 받는다
     const t = x.throw ?? {}, thrown = { ...(numIn(t.gap, 2, 14) && { gap: numIn(t.gap, 2, 14) }), ...((t.walk === "angle" || t.walk === "straight") && { walk: t.walk }), ...(numIn(t.axis, 20, 70) && { axis: numIn(t.axis, 20, 70) }) };
     const tag = LINE_TAGS.some(([k]) => k && k === x.tag) ? x.tag : "";
@@ -3543,7 +3567,7 @@ async function renderRestore(code) {
     if ("rpm" in got.profile && !got.profile.guess) delete state.profile.guess;
     Object.assign(state.profile, got.profile);
     Object.assign(state.lane, got.profile.speed && { speed: got.profile.speed }, got.profile.rpm && { rpm: got.profile.rpm });
-    if (got.profile.rpm) delete state.lane.rpmTyped;
+    if (got.profile.rpm) { if (got.profile.guess) state.lane.rpmGuess = true; else delete state.lane.rpmGuess; }
     const p = state.patterns;
     p.mine = [...got.patterns.mine, ...p.mine.filter((m) => !got.patterns.mine.some((n) => n.k === m.k))];
     p.added = join(p.added, got.patterns.added);
@@ -3656,13 +3680,14 @@ function pickStyle(key) {
     state.profile.rpm = String(style[2]);
     state.profile.guess = true;
     state.lane.rpm = String(style[2]);
-    delete state.lane.rpmTyped;
+    state.lane.rpmGuess = true;
     localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
   } else if (guessed) {
     // 잘 모르겠어요: 어림으로 넣었던 값을 뺀다
     delete state.profile.rpm;
     delete state.profile.guess;
     state.lane.rpm = String(LANE_DEFAULT.rpm);
+    delete state.lane.rpmGuess;
     localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
   }
   localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));

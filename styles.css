@@ -1435,3 +1435,4 @@ html { -webkit-tap-highlight-color: transparent; }
 .intro-styles button[aria-pressed="true"] { background: var(--action); border-color: var(--action); color: var(--on-action); }
 #intro-style .note { margin: 10px 0 0; }
 #intro-style .intro-fix { display: block; margin: 10px 0 4px; min-height: 48px; line-height: 48px; text-align: center; border-radius: 14px; text-decoration: none; }
+#surface-math h3 { margin: 22px 0 6px; font-size: 17px; }
