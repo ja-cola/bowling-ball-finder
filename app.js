@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z293";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z294";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z293";
+const APP_V = "20261231z294";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -2343,7 +2343,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z293", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z294", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2769,7 +2769,7 @@ function bagLanes() {
   const shots = balls.map((b, i) => ({ b, color: PATH_COLORS[i], on: state.paths.has(b.id), r: simulate(plan, b, base.lay, base.arrow) }));
   const say = ({ r }) => (r.gutter ? "거터" : `핀 앞 ${r.hit.toFixed(1)}번, 입사각 ${r.angle.toFixed(1)}도`);
   return myPart("my-paths-sec", "내 공들의 길", `<p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. ${esc(ref.name)}의 추천 라인(스탠스 ${base.stand}, 에임스팟 ${base.arrow})에서 모두 던진 그림이에요. <a href="#lane">패턴 바꾸기</a></p>
-    <div class="vs-lane-body"><figure class="lane-fig"><svg class="lane-svg" viewBox="${-GUTTER} ${top - DECK} ${156 + GUTTER * 2} ${LANE_LEN + DECK}" role="img" aria-label="My Bag 공 ${balls.length}개의 길">
+    <div class="vs-lane-body"><figure class="lane-fig"><svg class="lane-svg" viewBox="${-GUTTER} ${top - DECK} ${156 + GUTTER * 2} ${LANE_LEN + DECK}" role="img" aria-label="${esc(shots.some((s) => s.on) ? `내 공 ${balls.length}개 중 ${shots.filter((s) => s.on).map((s) => s.b.name).join(", ")}의 길` : `내 공 ${balls.length}개 중 고른 공이 없어요`)}">
       ${laneGutters()}<rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/><rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
       <g class="lane-oil">${oilCells(rows)}</g>${laneBoards()}${laneArrows()}${lanePins()}
       ${shots.filter((s) => s.on).map(({ color, r }) => `<path class="lane-path" style="stroke:${color}" d="${pathOf(r.path)}"/>`).join("")}</svg></figure>
