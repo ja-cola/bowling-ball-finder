@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z243";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z244";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z243";
+const APP_V = "20261231z244";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -549,7 +549,9 @@ function quickCare() {
 
 // 가장 최근에 적은 점수 셋(최근 것이 앞)
 function quickScores() {
-  const games = state.lines.flatMap((x) => x.games ?? []).sort((a, b) => (b.d ?? "").localeCompare(a.d ?? "") || (b.t ?? b.c ?? 0) - (a.t ?? a.c ?? 0)).slice(0, 3);
+  // 예전에 적은 점수에는 시각이 없다. 그때는 적은 순서(뒤에 있는 것이 나중)로 본다
+  const all = state.lines.flatMap((x) => x.games ?? []).map((g, n) => ({ g, n, at: g.t ?? (typeof g.c === "number" && g.c > 1 ? g.c : 0) }));
+  const games = all.sort((a, b) => (b.g.d ?? "").localeCompare(a.g.d ?? "") || (a.at && b.at ? b.at - a.at : b.n - a.n)).slice(0, 3).map((r) => r.g);
   return games.length ? `<a class="quick-line half" href="#bag"><small>최근 점수</small><b>${games.map((g) => g.s).join(", ")}</b></a>` : "";
 }
 
@@ -2125,7 +2127,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z243", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z244", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3179,6 +3181,8 @@ function onCare({ games, care }) {
     localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes));
     // 그 사이 다른 공 화면으로 갔으면 그 화면의 관리 칸은 건드리지 않는다
     if ($("#care") && state.shownId === id) $("#care").outerHTML = careCard(state.byId.get(id));
+    // 첫 화면의 손질 알림도 같은 기록을 본다
+    $("#quick").innerHTML = quickRow();
   };
   keep(note);
   // 되돌릴 때는 그 손질만 무른다. 그 사이 더한 게임 수와 적은 메모는 그대로 둔다
