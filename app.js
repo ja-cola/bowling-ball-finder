@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z289";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z290";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z289";
+const APP_V = "20261231z290";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -42,6 +42,8 @@ const openStore = (name) => {
 };
 const localStorage = openStore("localStorage"), sessionStorage = openStore("sessionStorage");
 const VIEW_KEY = "bowling-view";
+// 코드로 움직이는 것의 시간과 곡선. styles.css의 --t-tap, --t-slow, --ease와 같은 값이다
+const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)", T_TAP = 150, T_SLOW = 450;
 const NOTE_KEY = "bowling-notes";
 const PATTERN_KEY = "bowling-patterns";
 const SEEN_KEY = "bowling-seen";
@@ -1105,7 +1107,7 @@ function refreshPlay(pressed) {
   box.innerHTML = playBody();
   if (at) box.querySelector(".bag-lines").scrollLeft = at;
   if (!held && pressed) box.querySelector(pressed)?.focus({ preventScroll: true });
-  box.querySelectorAll(".play-nums b").forEach((b, i) => { if (b.textContent !== old[i]) b.animate([{ transform: `translateY(${Number(b.textContent) > Number(old[i]) ? 40 : -40}%)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 200, easing: "ease-out" }); });
+  box.querySelectorAll(".play-nums b").forEach((b, i) => { if (b.textContent !== old[i]) b.animate([{ transform: `translateY(${Number(b.textContent) > Number(old[i]) ? 40 : -40}%)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: T_TAP, easing: EASE }); });
 }
 
 // 치는 동안 폰 화면이 꺼지지 않게 잡아 둔다. 다른 앱에 다녀오면 풀리므로 다시 잡는다
@@ -1279,7 +1281,7 @@ function drawTune(pressed) {
   if (!held && !$("#play").open) document.querySelector(pressed)?.focus({ preventScroll: true });
   for (const field of ["stand", "arrow"]) rollNumber(field, was[field]);
   const mark = document.querySelector(".stance-mark");
-  if (mark && was.x !== shoeX()) mark.animate([{ transform: `translateX(${was.x - shoeX()}px)` }, { transform: "none" }], { duration: 150, easing: "ease-out" });
+  if (mark && was.x !== shoeX()) mark.animate([{ transform: `translateX(${was.x - shoeX()}px)` }, { transform: "none" }], { duration: T_TAP, easing: EASE });
 }
 
 // 화면 아래에 잠깐 뜨는 안내. 지운 것은 그동안 되돌릴 수 있다
@@ -1315,7 +1317,7 @@ const shoeX = () => Number(document.querySelector(".stance-stick")?.getAttribute
 function rollNumber(field, old) {
   const el = tuneNumber(field), now = tuneShown(field);
   if (old === now) return;
-  const dir = now > old ? 1 : -1, timing = { duration: 170, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" };
+  const dir = now > old ? 1 : -1, timing = { duration: T_TAP, easing: EASE };
   const [fresh, gone] = [now, old].map((n) => Object.assign(document.createElement("i"), { textContent: n }));
   gone.setAttribute("aria-hidden", "true");
   gone.className = "gone";
@@ -2339,7 +2341,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z289", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z290", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3061,7 +3063,7 @@ function knock(pins, x) {
 function animateLane(before) {
   const svg = document.querySelector(".lane-svg");
   if (!svg || !before || svg.dataset.key === before) return;
-  const timing = { duration: 420, easing: "cubic-bezier(0.2, 0, 0, 1)" };
+  const timing = { duration: T_SLOW, easing: EASE };
   svg.querySelector(".lane-oil").animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], timing);
   svg.querySelector(".lane-path").animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, delay: 120, fill: "backwards" });
 }
@@ -4018,7 +4020,7 @@ $("#detail").addEventListener("keydown", (e) => {
 for (const type of ["wheel", "touchstart"]) window.addEventListener(type, () => cancelAnimationFrame(pageFrame), { passive: true });
 
 let glideFrame = 0;
-function glide(el, to, ms = 420) {
+function glide(el, to, ms = T_SLOW) {
   const from = el.scrollLeft;
   const target = clamp(to, 0, el.scrollWidth - el.clientWidth);
   const start = performance.now();
@@ -4083,7 +4085,7 @@ window.addEventListener("click", (e) => {
 }, true);
 document.addEventListener("click", (e) => {
   const step = e.target.closest("[data-step]"), input = step && document.getElementById(`d-${step.dataset.step}`);
-  if (input) input.animate([{ transform: `translateY(${Math.sign(step.dataset.by) * 5}px)`, opacity: 0.5 }, { transform: "none", opacity: 1 }], { duration: 150, easing: "ease-out" });
+  if (input) input.animate([{ transform: `translateY(${Math.sign(step.dataset.by) * 5}px)`, opacity: 0.5 }, { transform: "none", opacity: 1 }], { duration: T_TAP, easing: EASE });
 });
 window.addEventListener("contextmenu", (e) => { if (e.target.closest?.(HOLD)) e.preventDefault(); });
 
