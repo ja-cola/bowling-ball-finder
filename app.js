@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z268";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z269";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z268";
+const APP_V = "20261231z269";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1440,7 +1440,8 @@ function myLineBox(line, ball) {
 // 오일 화면의 구속·회전수가 My Bag에 적어 둔 값과 같은지 알려 주고, 다르면 되돌리는 버튼을 준다
 function laneProfileNote() {
   const v = state.lane;
-  if (rpmGuessed() && Number(v.rpm) === Number(state.profile.rpm)) return `<p class="note wide" id="guess-note">${guessNote()}</p>`;
+  // 오일 화면에서 회전수를 직접 적었으면, 그 숫자가 어림값과 같아도 어림값이 아니다
+  if (rpmGuessed() && !v.rpmTyped && Number(v.rpm) === Number(state.profile.rpm)) return `<p class="note wide" id="guess-note">${guessNote()}</p>`;
   if (!hasProfile()) return '<p class="note wide">My Bag에 적어 두면 자동으로 들어와요.</p>';
   return Number(v.speed) === Number(state.profile.speed) && Number(v.rpm) === Number(state.profile.rpm) ? '<p class="note wide">My Bag에 적어 둔 값이에요.</p>' : `<button type="button" class="ghost wide" data-act="use-profile">My Bag에 적어 둔 값으로 되돌리기 (구속 ${esc(state.profile.speed)}, 회전수 ${esc(state.profile.rpm)})</button>`;
 }
@@ -2303,7 +2304,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z268", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z269", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2625,6 +2626,7 @@ function onLaneInput(e) {
   const id = e.target.id.replace("lane-", "");
   if (!(id in LANE_DEFAULT)) return;
   state.lane[id] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  if (id === "rpm") state.lane.rpmTyped = true;
   if (id === "ball") state.lane.noBall = !e.target.value.trim();
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
   refreshLane();
@@ -3644,6 +3646,7 @@ function pickStyle(key) {
     state.profile.rpm = String(style[2]);
     state.profile.guess = true;
     state.lane.rpm = String(style[2]);
+    delete state.lane.rpmTyped;
     localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
   } else if (guessed) {
     // 잘 모르겠어요: 어림으로 넣었던 값을 뺀다
