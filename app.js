@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z259";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z260";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z259";
+const APP_V = "20261231z260";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -124,6 +124,15 @@ const COVER_DRY = { 펄: 1.05, 하이브리드: 1.025, 솔리드: 1, 기타: 1.0
 const POLISH_DRY = 1.08;
 // 표면 표기에 적힌 방수들. '4K Fast'는 4000방이고, 스피너 회전수('300 RPM')는 방수가 아니다
 const gritsIn = (finish) => (finish.replace(/\d[\d,]*\s*rpm/gi, "").replace(/(\d)k\b/gi, "$1000").match(/\d{3,4}/g) || []).map(Number).filter((n) => n >= 180 && n <= 6000);
+// 공이 어디서 도는지(1 일찍 ~ 10 뒤에서). 라인 계산에 쓰는 값으로 어림한다: 표면이 거칠고 솔리드일수록 오일에서 일찍 잡혀 일찍 돌고,
+// 폴리시·펄이고 RG가 높을수록 길게 가다 뒤에서 돈다. 밖에서 잰 값과 견준 지표가 아니다. 표면을 모르는 공과 우레탄·플라스틱은 매기지 않는다
+function lateOf(b) {
+  if (b.rg === null || b.grit === null || !isReactive(b) || b.grade === "스페어") return null;
+  const early = Math.log2(oilGrip(b.grit) * (COVER_OIL[b.cover] ?? 1));
+  return clamp(5.5 - 3 * early + (b.rg - 2.5) * 20 + (b.polished ? 0.5 : 0) + ((COVER_DRY[b.cover] ?? 1) - 1) * 10, 1, 10);
+}
+const lateWord = (late) => (late < 4.5 ? "일찍 도는 공" : late <= 7 ? "가운데쯤에서 도는 공" : "뒤에서 도는 공");
+
 // 공장 표면의 방수. 폴리시·컴파운드는 표의 가장 매끈한 끝(5500)으로 놓는다. 실제 방수를 뜻하는 값은 아니다.
 // 폴리시인지는 방수로 판단하지 않는다(5000방으로 문지른 표면은 폴리시가 아니다). isPolished로 따로 본다
 function gritOf(finish) {
@@ -299,6 +308,7 @@ function prepare(all, cores) {
     b.rough = surface(b.finish);
     b.grit = gritOf(b.finish);
     b.polished = isPolished(b.finish);
+    b.late = lateOf(b);
     b.hook = hookIndex(b);
     b.grab = grabOf(b);
     // 등급은 근거가 있는 것만 쓴다(제조사·총판의 분류, 같은 시리즈의 분류). HOOK 점수로 짐작하지 않는다
@@ -471,7 +481,7 @@ function balanceNote(speed, rpm) {
 const profileNote = () => (hasProfile() ? "적어 뒀어요. 오일 패턴 화면이 이 값으로 시작해요." : "둘 다 적어 두면 오일 패턴 화면이 이 값으로 시작해요.");
 
 // 목록 위에, 지금 걸려 있는 필터를 하나씩 뺄 수 있는 칩으로 보여 준다
-const SORT_NAMES = { old: "오래된순", "rg-asc": "RG 낮은 순", "rg-desc": "RG 높은 순", "diff-asc": "Diff 낮은 순", "diff-desc": "Diff 높은 순", "hook-asc": "훅성 낮은 순", "hook-desc": "훅성 높은 순", "price-asc": "가격 낮은 순", "price-desc": "가격 높은 순" };
+const SORT_NAMES = { old: "오래된순", "rg-asc": "RG 낮은 순", "rg-desc": "RG 높은 순", "diff-asc": "Diff 낮은 순", "diff-desc": "Diff 높은 순", "hook-asc": "훅성 낮은 순", "hook-desc": "훅성 높은 순", "late-asc": "일찍 도는 순", "late-desc": "뒤에서 도는 순", "price-asc": "가격 낮은 순", "price-desc": "가격 높은 순" };
 const CHECK_NAMES = [["#f-sale", false, "판매 중만"], ["#f-spec", false, "스펙 있는 공만"], ["#f-recent", true, "2020년 이전 포함"]];
 function activeChips() {
   if (state.tab === "bag") return "";
@@ -503,7 +513,7 @@ function filterChips() {
   const fromSelect = (sel, all) => [...$(sel).options].map((o) => pick(sel, o.value, o.value ? o.textContent : all, o.value ? picked(sel).includes(o.value) : !picked(sel).length)).join("");
   const check = (id, label) => `<button type="button" class="chip" data-check="${id}" aria-pressed="${$(id).checked}">${label}</button>`;
   return group("나온 순서", pick("#f-sort", "", "최신순", sort === "" ) + pick("#f-sort", "old", "오래된순", sort === "old"))
-    + group("RG, Diff, 훅성 순", [["rg-asc", "RG 낮은 순"], ["rg-desc", "RG 높은 순"], ["diff-asc", "Diff 낮은 순"], ["diff-desc", "Diff 높은 순"], ["hook-asc", "훅성 낮은 순"], ["hook-desc", "훅성 높은 순"]].map(([v, l]) => pick("#f-sort", v, l, sort === v)).join(""), "pairs")
+    + group("RG, Diff, 훅성 순", [["rg-asc", "RG 낮은 순"], ["rg-desc", "RG 높은 순"], ["diff-asc", "Diff 낮은 순"], ["diff-desc", "Diff 높은 순"], ["hook-asc", "훅성 낮은 순"], ["hook-desc", "훅성 높은 순"], ["late-asc", "일찍 도는 순"], ["late-desc", "뒤에서 도는 순"]].map(([v, l]) => pick("#f-sort", v, l, sort === v)).join(""), "pairs")
     + group("가격", pick("#f-sort", "price-asc", "가격 낮은 순", sort === "price-asc") + pick("#f-sort", "price-desc", "가격 높은 순", sort === "price-desc"))
     + group("예산 (가격을 아는 공만)", [...$("#f-budget").options].filter((o) => o.value).map((o) => pick("#f-budget", o.value, o.textContent, $("#f-budget").value === o.value)).join(""))
     + group("등급", fromSelect("#f-power", "전체"))
@@ -837,6 +847,7 @@ function renderDetail() {
     ${b.note ? `<p class="lead">${esc(b.note)}</p>` : ""}
     <section><h2>어떤 공이냐면</h2>
       ${b.hook === null ? "" : `<div class="meter" role="img" aria-label="HOOK 점수 10 중 ${b.hook.toFixed(1)}"><span>덜 휨</span><div class="track" style="--at:${((b.hook - 1) / 9 * 100).toFixed(1)}%"><i style="inset-inline-start:${((b.hook - 1) / 9 * 100).toFixed(1)}%"></i></div><span>많이 휨</span></div><p class="verdict">HOOK ${b.hook.toFixed(1)} / 10</p>${tip("hook", HOOK_SHORT, HOOK_MORE)}`}
+      ${b.late === null ? "" : `<div class="meter shape" role="img" aria-label="${lateWord(b.late)}"><span>일찍 돎</span><div class="track"><i style="inset-inline-start:${((b.late - 1) / 9 * 100).toFixed(1)}%"></i></div><span>뒤에서 돎</span></div><p class="verdict">${lateWord(b.late)}</p>${tip("shape", "공장 표면, 외피, RG로 어림했어요.", "표면이 거칠고 솔리드일수록 오일에서 일찍 잡혀 힘을 먼저 쓰고, 폴리시·펄이고 RG가 높을수록 길게 가다 뒤에서 크게 꺾여요. HOOK은 전체로 얼마나 휘는지, 이건 어디서 도는지예요. 임의로 만든 어림이고 회사가 발표한 값이 아니에요. 표면을 바꾸거나 쓰다 보면 달라져요.")}`}
       <dl class="traits">${traits(b).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       ${b.memo ? `<p class="note">${esc(memoText(b.memo))}</p>` : ""}
     </section>
@@ -1374,6 +1385,8 @@ function onScore(act) {
   const ball = findBall(state.lane.ball), saved = state.lines.find((x) => isLine(x, lineKey(), ball?.id ?? ""));
   if (!saved) return;
   const games = [...(saved.games ?? [])];
+  // 관리 게임 수가 바뀌면 이 공의 표면(쓰던 만큼 매끈해진 것)도 바뀐다. 그러면 아래에서 라인을 다시 계산한다
+  const surfaceWas = ball ? JSON.stringify(surfaceNow(ball)) : "";
   // 공 관리(닦기·샌딩·오일 빼기)까지의 게임 수를 같이 움직인다
   // since: 지우는 점수를 적은 시각. 그 뒤에 손질했으면 손질 뒤 게임 수는 그대로 둔다
   const care = (by, since = 0) => { const note = { ...state.notes[saved.ball] }; for (const key of ["games", "sand", "oil"]) {
@@ -1396,6 +1409,7 @@ function onScore(act) {
   state.lines = state.lines.map((x) => (x === saved ? next : x));
   localStorage.setItem(LINES_KEY, JSON.stringify(state.lines));
   $("#my-error").textContent = "";
+  if (ball && JSON.stringify(surfaceNow(ball)) !== surfaceWas) { refreshLane(); return; }
   $(".scores").outerHTML = scoreBox(next);
 }
 
@@ -2261,7 +2275,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z259", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z260", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
