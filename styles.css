@@ -1423,3 +1423,9 @@ html { -webkit-tap-highlight-color: transparent; }
 .price-miss { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface); color: var(--ink); }
 .meter.shape { margin-top: 18px; }
 .meter.shape .track { background: var(--line); }
+.vs-key.paths { display: grid; gap: 10px; }
+.vs-key.paths li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 8px; align-items: center; }
+.vs-key.paths a { color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-key.paths small { grid-column: 2; font-size: 14px; font-weight: 400; color: var(--ink-2); }
+#my-paths-sec .lane-fig { margin: 0 auto; max-width: 300px; }
+#my-paths-sec .lane-path, .vs-lane .lane-path { stroke-width: 2.2; stroke-linecap: round; }

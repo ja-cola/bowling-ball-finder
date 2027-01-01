@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z260";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z261";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z260";
+const APP_V = "20261231z261";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -592,6 +592,7 @@ function myPage() {
   const empty = [["찜한 공", wish.length], ["맞았던 라인", lines], ["직접 만든 패턴", patterns]].filter(([, has]) => !has).map(([name]) => name);
   const wishSpec = wish.filter((b) => b.hasSpec);
   return (wish.length ? myPart("wish-sec", "찜한 공", (wishSpec.length > 1 ? `<a class="head-link wish-vs" href="#vs=${wishSpec.slice(0, 2).map((b) => b.id).join(",")}">찜한 공끼리 비교</a>` : "") + grid(wish, null)) : "")
+    + bagLanes()
     + (lines ? myPart("my-lines-sec", "내 라인", `<ul class="my-lines">${lines}</ul>`) : "")
     + scoreTable()
     + (patterns ? myPart("my-patterns-sec", "내 패턴", `<ul class="my-lines">${patterns}</ul>`) : "")
@@ -1409,7 +1410,7 @@ function onScore(act) {
   state.lines = state.lines.map((x) => (x === saved ? next : x));
   localStorage.setItem(LINES_KEY, JSON.stringify(state.lines));
   $("#my-error").textContent = "";
-  if (ball && JSON.stringify(surfaceNow(ball)) !== surfaceWas) { refreshLane(); return; }
+  if (ball && JSON.stringify(surfaceNow(ball)) !== surfaceWas) { refreshLaneKeep(); return; }
   $(".scores").outerHTML = scoreBox(next);
 }
 
@@ -1443,6 +1444,13 @@ function refreshLane() {
   if ($("#lane-profile-note")) $("#lane-profile-note").innerHTML = laneProfileNote();
   watchLane();
   animateLane(before);
+}
+
+// 공의 표면이 바뀌어 라인을 다시 계산할 때 쓴다. 저장하지 않고 적어 둔 내 라인 칸의 값은 그대로 되돌려 놓는다
+function refreshLaneKeep() {
+  const typed = ["my-stand", "my-arrow", "my-breakBoard"].map((id) => [id, $(`#${id}`)?.value]);
+  refreshLane();
+  for (const [id, value] of typed) if (value !== undefined && $(`#${id}`)) $(`#${id}`).value = value;
 }
 
 function saveLines(lines) {
@@ -2275,7 +2283,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z260", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z261", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2679,6 +2687,29 @@ function onSpare(t) {
 }
 
 // 두 공을 같은 자리에서 던졌을 때의 길을 한 레인에 겹쳐 그린다. 자리는 첫 공의 추천 라인이다
+// 여러 공의 길을 한 레인에 그릴 때 공마다 쓰는 색(어두운 화면과 밝은 화면 모두에서 오일의 파랑과 구분되는 색)
+const PATH_COLORS = ["#ff9f0a", "#30d158", "#ff375f", "#bf5af2", "#ffd60a", "#64d2ff"];
+
+// My Bag의 공들을 같은 자리에서 던졌을 때의 길. 지금 고른 오일 패턴과 내 투구로 그린다
+function bagLanes() {
+  const balls = bagBalls().filter(isReactive).sort((x, y) => y.hook - x.hook).slice(0, PATH_COLORS.length), { rows, known, pattern } = oilRows();
+  if (balls.length < 2 || !known) return "";
+  const plan = lanePlan(state.lane);
+  // 가운데 세기의 공이 포켓에 들어가는 자리에서 모두 던진다. 그 공이 못 찾으면 찾는 공으로
+  const order = [balls[Math.floor(balls.length / 2)], ...balls], ref = order.find((b) => physicsLine(plan, b));
+  if (!ref) return "";
+  const base = physicsLine(plan, ref);
+  const shots = balls.map((b, i) => ({ b, color: PATH_COLORS[i], r: simulate(plan, b, base.lay, base.arrow) }));
+  const say = ({ r }) => (r.gutter ? "거터" : `핀 앞 ${r.hit.toFixed(1)}번, 입사각 ${r.angle.toFixed(1)}도`);
+  return myPart("my-paths-sec", "내 공들의 길", `<p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. ${esc(ref.name)}의 추천 라인(스탠스 ${base.stand}, 에임스팟 ${base.arrow})에서 모두 던진 그림이에요. <a href="#lane">패턴 바꾸기</a></p>
+    <div class="vs-lane-body"><figure class="lane-fig"><svg class="lane-svg" viewBox="${-GUTTER} ${top - DECK} ${156 + GUTTER * 2} ${LANE_LEN + DECK}" role="img" aria-label="My Bag 공 ${balls.length}개의 길">
+      ${laneGutters()}<rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/><rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
+      <g class="lane-oil">${oilCells(rows)}</g>${laneBoards()}${laneArrows()}${lanePins()}
+      ${shots.map(({ color, r }) => `<path class="lane-path" style="stroke:${color}" d="${pathOf(r.path)}"/>`).join("")}</svg></figure>
+    <div class="vs-lane-text"><ul class="vs-key paths">${shots.map((s) => `<li><i style="background:${s.color}"></i><a href="#b=${s.b.id}">${esc(s.b.name)}</a><small>${say(s)}</small></li>`).join("")}</ul>
+      <p class="note">같은 자리에서 던지면 공마다 얼마나 다르게 가는지 보는 그림이에요. 공 메모의 지금 표면과 게임 수도 반영해요. 계산으로 낸 길이라 실제와 다를 수 있어요.</p></div></div>`);
+}
+
 function compareLane(a, b) {
   const plan = lanePlan(state.lane), { rows, known, pattern } = oilRows();
   if (!known) return "";
@@ -2695,8 +2726,8 @@ function compareLane(a, b) {
     <div class="vs-lane-body"><figure class="lane-fig"><svg class="lane-svg" viewBox="${-GUTTER} ${top - DECK} ${156 + GUTTER * 2} ${LANE_LEN + DECK}" role="img" aria-label="${esc(a.name)}, ${esc(b.name)}의 길">
       ${laneGutters()}<rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/><rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
       <g class="lane-oil">${oilCells(rows)}</g>${laneBoards()}${laneArrows()}${lanePins()}
-      <path class="lane-path vs-b" d="${pathOf(other.path)}"/><path class="lane-path" d="${pathOf(base.path)}"/></svg></figure>
-    <div class="vs-lane-text"><ul class="vs-key"><li><i></i>${esc(a.name)}</li><li class="b"><i></i>${esc(b.name)}</li></ul>
+      <path class="lane-path" style="stroke:${PATH_COLORS[1]}" d="${pathOf(other.path)}"/><path class="lane-path" style="stroke:${PATH_COLORS[0]}" d="${pathOf(base.path)}"/></svg></figure>
+    <div class="vs-lane-text"><ul class="vs-key"><li><i style="background:${PATH_COLORS[0]}"></i>${esc(a.name)}</li><li><i style="background:${PATH_COLORS[1]}"></i>${esc(b.name)}</li></ul>
       <p class="verdict">${said}</p><p class="note">${ownText} 계산으로 낸 길이라 실제와 다를 수 있어요.</p></div></div></section>`;
 }
 
@@ -3331,6 +3362,8 @@ function onCare({ games, care }) {
     // 그 사이 다른 공 화면으로 갔으면 그 화면의 관리 칸은 건드리지 않는다
     if ($("#care") && state.shownId === id) $("#care").outerHTML = careCard(state.byId.get(id));
     if ($("#worn-note") && state.shownId === id) $("#worn-note").textContent = wornNote(id);
+    // 손질을 오일 패턴 화면에서 되돌리면 그 화면의 라인도 이 표면으로 다시 계산한다
+    if (document.body.dataset.view !== "list" && $("#lane-out")) refreshLaneKeep();
     // 첫 화면의 손질 알림과 My Bag 카드의 손질 표시도 같은 기록을 본다
     if (document.body.dataset.view === "list") renderList(); else $("#quick").innerHTML = quickRow();
   };
