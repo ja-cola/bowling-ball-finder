@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z265";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z266";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z265";
+const APP_V = "20261231z266";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1771,7 +1771,8 @@ function surfaceNow(b) {
 }
 // 라인 계산에 쓰는 공의 스펙: My Bag에 적은 내 무게의 자료가 그 공에 있으면 그 값(RG, Diff, 매스바이어스), 없으면 15파운드 값
 function laneSpec(ball) {
-  const spec = specAt(ball);
+  // 두 공을 견줄 때 한쪽에 내 무게 자료가 없으면 둘 다 15파운드 값으로 던진다(비교 표와 같은 규칙)
+  const spec = state.only15 ? { lb: 15 } : specAt(ball);
   return spec.lb === 15 ? ball : { ...ball, rg: spec.rg, diff: spec.diff, mb: spec.mb, grab: grabOf({ ...ball, mb: spec.mb }) };
 }
 function shotOf(plan, whole, axis) {
@@ -2299,7 +2300,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z265", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z266", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2733,6 +2734,10 @@ function refreshBagPaths() {
 }
 
 function compareLane(a, b) {
+  state.only15 = myWeight() !== 15 && pairSpecs(a, b)[0].lb === 15;
+  try { return compareLaneAt(a, b); } finally { state.only15 = false; }
+}
+function compareLaneAt(a, b) {
   const plan = lanePlan(state.lane), { rows, known, pattern } = oilRows();
   if (!known) return "";
   const base = physicsLine(plan, a);
@@ -2744,7 +2749,7 @@ function compareLane(a, b) {
     : `같은 자리에서 던지면 ${esc(b.name)}${josa(b.ko || b.name, "이", "가")} 핀 앞에서 ${Math.abs(gap).toFixed(1)}보드 ${gap > 0 ? `더 꺾여요(${inner}으로 더 감)` : "덜 꺾여요"}.`;
   const ownText = own ? `${esc(b.name)}의 포켓 라인은 스탠스 ${own.stand} / 에임스팟 ${own.arrow}.` : `${esc(b.name)}${josa(b.ko || b.name, "은", "는")} 이 패턴에서 포켓 라인을 찾지 못했어요.`;
   return `<section class="vs-lane"><h2>같은 레인에서 던지면</h2>
-    <p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. ${esc(a.name)}의 추천 라인(스탠스 ${base.stand}, 에임스팟 ${base.arrow})에서 둘 다 던진 그림이에요. <a href="#lane">패턴 바꾸기</a></p>
+    <p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. ${esc(a.name)}의 추천 라인(스탠스 ${base.stand}, 에임스팟 ${base.arrow})에서 둘 다 던진 그림이에요.${state.only15 ? ` ${myWeight()}파운드 자료가 한쪽에 없어서 둘 다 15파운드 값으로 던졌어요.` : ""} <a href="#lane">패턴 바꾸기</a></p>
     <div class="vs-lane-body"><figure class="lane-fig"><svg class="lane-svg" viewBox="${-GUTTER} ${top - DECK} ${156 + GUTTER * 2} ${LANE_LEN + DECK}" role="img" aria-label="${esc(a.name)}, ${esc(b.name)}의 길">
       ${laneGutters()}<rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/><rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
       <g class="lane-oil">${oilCells(rows)}</g>${laneBoards()}${laneArrows()}${lanePins()}
@@ -3048,6 +3053,8 @@ async function load() {
           const [x, y] = pairSpecs(pair[0], pair[1]), text = (v) => (v === null || v === undefined ? "자료 없음" : v.toFixed(3));
           for (const [k, key] of [["RG", "rg"], ["Diff", "diff"], ["매스바이어스", "mb"]]) { const tr = vsBody.querySelector(`tr[data-k="${k}"]`); if (!tr) continue; tr.children[1].textContent = text(x[key]); tr.children[2].textContent = text(y[key]); tr.classList.toggle("diff", x[key] !== y[key]); }
           if ($("#vs-roll")) $("#vs-roll").innerHTML = rollSay(pair[0], pair[1], x, y);
+          // 같은 레인에서 던진 길과 추천 라인도 그 무게의 값으로 다시 계산한다
+          if ($(".vs-lane")) $(".vs-lane").outerHTML = compareLane(pair[0], pair[1]);
           if ($("#vs-note")) $("#vs-note").textContent = `다른 칸은 밝게 표시했어요. ${weightNote([x, y])} HOOK과 비슷한 정도는 15파운드 값으로 계산해요.`;
         }
       }
