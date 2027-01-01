@@ -1419,3 +1419,4 @@ html { -webkit-tap-highlight-color: transparent; }
 .score-chart .mean { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 4 4; }
 .score-chart p { display: flex; justify-content: space-between; margin: 0; font-size: 14px; color: var(--ink-2); }
 .score-chart p b { color: var(--ink); }
+.price-miss { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface); color: var(--ink); }

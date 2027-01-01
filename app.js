@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z248";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z249";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z248";
+const APP_V = "20261231z249";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1899,6 +1899,8 @@ function pickResults() {
   const target = clamp(plan.target + (PICK_SHIFT[want.use] ?? 0), 1.5, 9.5);
   // 예산은 가격을 아는 공에만 걸 수 있다. 가격 자료가 아직 안 왔으면 걸지 않고, 오면 다시 추천한다
   const budget = state.shops ? Number(want.budget) || 0 : 0;
+  // 예산을 골랐는데 가격 자료가 없으면(아직 안 왔거나 못 받음) 걸지 못했다고 보이는 곳에 알린다
+  const noPrice = !state.shops && Number(want.budget) > 0 ? '<p class="note price-miss">가격 자료를 받지 못해 예산은 걸지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</p>' : "";
   const pool = state.balls.filter((b) => b.status === "판매 중" && !state.bag.has(b.id) && (!want.brand || b.brand === want.brand) && (!budget || (priceOf(b) !== null && priceOf(b) <= budget))
     && (spare ? b.cover === "폴리에스터" : b.hasSpec && b.cover !== "폴리에스터" && (want.use === "control" ? isControl(b) : want.move === "any" || PICK_COVER[want.move].includes(b.cover))));
   const fresh = pool.filter((b) => spare || !owned.some((o) => o.hasSpec && similarity(o, b) >= 95));
@@ -1913,7 +1915,7 @@ function pickResults() {
     }).slice(0, 6);
   };
   const list = spare ? fresh.filter((b, i) => fresh.findIndex((o) => o.brand === b.brand && o.line === b.line) === i).sort((x, y) => (y.released || y.usbc || "").localeCompare(x.released || x.usbc || "")).slice(0, 6) : best();
-  if (!list.length) return '<p class="note">조건에 맞는 공이 없어요. 브랜드나 꺾이는 모양을 바꿔 보세요.</p>';
+  if (!list.length) return `${noPrice}<p class="note">조건에 맞는 공이 없어요. ${budget ? "예산을 올리거나 " : ""}브랜드나 꺾이는 모양을 바꿔 보세요.</p>`;
   const [top, ...rest] = list, gap = top.hook - target;
   const why = spare ? ["플라스틱이라 거의 안 꺾여서, 남은 핀을 곧게 노리기 좋아요."] : [
     `HOOK ${top.hook.toFixed(1)}. 고르신 조건에 맞는 점수 ${target.toFixed(1)}${Math.abs(gap) < 0.25 ? `${josa(target.toFixed(1), "과", "와")} 거의 같아요.` : `보다 조금 ${gap > 0 ? "강해요" : "약해요"}.`}`,
@@ -1922,7 +1924,7 @@ function pickResults() {
     ...(want.use === "first" ? ["처음 쓰기 쉽게 덜 꺾이고 완만하게 휘는 공을 먼저 골랐어요."] : want.use === "dry" ? ["오일이 줄어도 너무 일찍 꺾이지 않게 약한 공으로 골랐어요."] : want.use === "control" ? ["확 꺾이지 않고 완만하게 휘어서, 보낼 곳을 맞추기 쉬운 미드볼이에요. 대신 스트라이크 힘은 센 공보다 약해요."] : []),
   ];
   const skipped = pool.length - fresh.length;
-  return `<section class="pick-top"><h2>제일 먼저 볼 공</h2>${grid([top], spare ? null : { fits })}<ul>${why.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+  return `${noPrice}<section class="pick-top"><h2>제일 먼저 볼 공</h2>${grid([top], spare ? null : { fits })}<ul>${why.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
       ${spare ? "" : `<dl class="fit">${fits.get(top.id).parts.map(([name, , v]) => `<div><dt>${name}</dt><dd><i style="width:${Math.round(v * 100)}%"></i></dd></div>`).join("")}</dl>`}
       ${top.hasSpec ? `<button type="button" class="ghost" data-pick-lane="${esc(top.label)}">이 공으로 라인 보기</button>` : '<p class="note">스펙 자료가 없는 공이라 라인 계산은 못 해요.</p>'}</section>
     ${section("이 공들도 맞아요", grid(rest, spare ? null : { fits }), spare ? "최근에 나온 순서예요." : "조건에 맞는 정도를 100점으로 매긴 순서예요.")}
@@ -2163,7 +2165,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z248", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z249", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
