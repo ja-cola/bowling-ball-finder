@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z294";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z295";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z294";
+const APP_V = "20261231z295";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -611,7 +611,7 @@ function myPage() {
     + (seen.length ? myPart("my-seen", "최근 본 공", grid(seen, null)) : "")
     + bagGaps()
     + `<section class="my-part"><h2>백업하고 보내기</h2><p class="note">기록은 이 브라우저에만 있어요. 폰을 바꿀 땐 백업 링크를 쓰세요.</p>
-      <div class="my-actions"><button type="button" class="primary" data-act="backup">내 기록 백업</button>${state.bag.size ? '<button type="button" class="ghost" data-act="share">My Bag 공 목록 보내기</button>' : ""}<button type="button" class="ghost" data-act="intro">사용법 다시 보기</button></div><output id="share-out"></output></section>`;
+      <div class="my-actions"><button type="button" class="primary" data-act="backup">내 기록 백업</button>${state.bag.size ? '<button type="button" class="ghost" data-act="share">My Bag 공 목록 보내기</button>' : ""}<button type="button" class="ghost" data-act="intro">사용법 다시 보기</button></div><output id="share-out"></output></section><p class="note app-ver">지금 보는 판 ${APP_V.slice(8)}</p>`;
 }
 
 function bagGaps() {
@@ -764,7 +764,7 @@ function traits(b) {
   if (b.grit !== null && isReactive(b)) out.push(["공장 표면", `${b.finish ? `${b.finish} (계산에는 ${b.polished ? "폴리시" : `${b.grit}방`})` : b.polished ? "폴리시" : `${b.grit}방`}. ${b.polished ? "오일에서는 미끄러지며 힘을 갖고 가다가, 뒤에서 크게 꺾여요" : b.grit <= 1500 ? "거칠어서 오일에서 일찍 잡혀요. 힘을 먼저 쓰고 뒤는 완만하게 들어와요" : b.grit <= 3000 ? "중간쯤에서 잡히기 시작해요" : "매끈해서 길게 가요. 폴리시만큼 뒤에서 세게 꺾이지는 않아요"}`]);
   if (b.hasSpec) {
     // 성격을 가르는 기준이 15파운드 값이라, 내 무게가 다르면 그렇다고 적는다
-    out.push(["RG", `${b.rg.toFixed(3)}${myWeight() === 15 ? "" : " (15파운드 값)"}. ${b.rg < 2.5 ? "낮은 편이라 일찍 구르기 시작해요" : b.rg <= 2.55 ? "중간 정도예요" : "높은 편이라 길게 가다가 늦게 굴러요"}`]);
+    out.push(["RG", `${b.rg.toFixed(3)}${myWeight() === 15 ? "" : " (15파운드 값)"}. ${b.rg < 2.5 ? "낮은 편이에요. RG만 보면 일찍 구르는 쪽이에요" : b.rg <= 2.55 ? "중간 정도예요" : "높은 편이에요. RG만 보면 길게 가는 쪽이에요"}`]);
     out.push(["Diff", `${b.diff.toFixed(3)}${myWeight() === 15 ? "" : " (15파운드 값)"}. ${b.diff < 0.035 ? "낮아서 완만하게 휘고 다루기 쉬워요" : b.diff <= 0.05 ? "중간 정도예요" : "높아서 크게 꺾여요"}`]);
   }
   if (b.coreType === "비대칭") out.push(["코어", `비대칭${b.mb !== null ? ` (매스바이어스 ${b.mb.toFixed(3)}${myWeight() === 15 ? "" : ", 15파운드 값"})` : ""}. 꺾일 때 확 꺾이는 편이에요`]);
@@ -1465,6 +1465,14 @@ function myLineBox(line, ball) {
 }
 
 // 오일 화면의 구속·회전수가 My Bag에 적어 둔 값과 같은지 알려 주고, 다르면 되돌리는 버튼을 준다
+// 오일 화면의 구속과 회전수를 My Bag에 적어 둔 값으로 되돌린다
+function useProfileValues() {
+  Object.assign(state.lane, { speed: state.profile.speed, rpm: state.profile.rpm });
+  // 내 투구의 회전수가 스타일로 넣은 어림값이면 오일 화면의 값도 그렇다
+  if (rpmGuessed()) state.lane.rpmGuess = true; else delete state.lane.rpmGuess;
+  localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
+}
+
 function laneProfileNote() {
   const v = state.lane;
   // 오일 화면의 회전수가 스타일로 넣은 값일 때(rpmGuess) 알린다. 지금 내 투구의 스타일이나 값과는 따로 본다(어림으로 저장한 라인을 열었을 때도 알린다)
@@ -2343,7 +2351,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z294", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z295", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2768,7 +2776,10 @@ function bagLanes() {
   const base = physicsLine(plan, ref);
   const shots = balls.map((b, i) => ({ b, color: PATH_COLORS[i], on: state.paths.has(b.id), r: simulate(plan, b, base.lay, base.arrow) }));
   const say = ({ r }) => (r.gutter ? "거터" : `핀 앞 ${r.hit.toFixed(1)}번, 입사각 ${r.angle.toFixed(1)}도`);
-  return myPart("my-paths-sec", "내 공들의 길", `<p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. ${esc(ref.name)}의 추천 라인(스탠스 ${base.stand}, 에임스팟 ${base.arrow})에서 모두 던진 그림이에요. <a href="#lane">패턴 바꾸기</a></p>
+  // 이 그림은 오일 패턴 화면의 구속과 회전수로 그린다. My Bag에 적어 둔 값과 다르면 모르고 지나치기 쉬우므로 알리고 바로 바꿀 수 있게 한다
+  const off = hasProfile() && (Number(state.lane.speed) !== Number(state.profile.speed) || Number(state.lane.rpm) !== Number(state.profile.rpm));
+  const warn = off ? `<div class="path-warn"><p>오일 패턴 화면의 값(${esc(state.lane.speed)}km/h, ${esc(state.lane.rpm)} RPM)으로 그렸어요. My Bag에는 ${esc(state.profile.speed)}km/h, ${esc(state.profile.rpm)} RPM으로 적혀 있어요.</p><button type="button" class="ghost" data-paths-profile>My Bag 값으로 바꾸기</button></div>` : "";
+  return myPart("my-paths-sec", "내 공들의 길", `<p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. ${esc(ref.name)}의 추천 라인(스탠스 ${base.stand}, 에임스팟 ${base.arrow})에서 모두 던진 그림이에요. <a href="#lane">패턴 바꾸기</a></p>${warn}
     <div class="vs-lane-body"><figure class="lane-fig"><svg class="lane-svg" viewBox="${-GUTTER} ${top - DECK} ${156 + GUTTER * 2} ${LANE_LEN + DECK}" role="img" aria-label="${esc(shots.some((s) => s.on) ? `내 공 ${balls.length}개 중 ${shots.filter((s) => s.on).map((s) => s.b.name).join(", ")}의 길` : `내 공 ${balls.length}개 중 고른 공이 없어요`)}">
       ${laneGutters()}<rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/><rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
       <g class="lane-oil">${oilCells(rows)}</g>${laneBoards()}${laneArrows()}${lanePins()}
@@ -3301,10 +3312,7 @@ $("#detail").addEventListener("click", (e) => {
   const pattern = e.target.closest("[data-preset]");
   if (pattern) { applyPreset(pattern.dataset.preset); return; }
   if (e.target.closest('[data-act="use-profile"]')) {
-    Object.assign(state.lane, { speed: state.profile.speed, rpm: state.profile.rpm });
-    // 내 투구의 회전수가 스타일로 넣은 어림값이면 오일 화면의 값도 그렇다
-    if (rpmGuessed()) state.lane.rpmGuess = true; else delete state.lane.rpmGuess;
-    localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
+    useProfileValues();
     renderLane();
     return;
   }
@@ -3677,6 +3685,11 @@ $(".theme-switch")?.addEventListener("click", () => {
 applyTheme();
 
 document.addEventListener("click", (e) => {
+  if (e.target.closest("#my-paths [data-paths-profile]")) {
+    useProfileValues();
+    refreshBagPaths();
+    return;
+  }
   const pathKey = e.target.closest("#my-paths [data-path]");
   if (pathKey) {
     const id = pathKey.dataset.path;
