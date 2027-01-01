@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z292";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z293";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z292";
+const APP_V = "20261231z293";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -89,7 +89,7 @@ const state = {
   balls: [], byId: new Map(), tab: "all", shown: PAGE_SIZE,
   bag: new Set(stored(BAG_KEY, [])),
   wish: new Set(stored(WISH_KEY, [])),
-  simSale: true, simOther: false, spare: new Set([10]), weights: {}, shops: null, leaving: false, leave: new Set(), open: {},
+  simSale: true, simOther: false, spare: new Set([10]), weights: {}, shops: null, leaving: false, leave: new Set(), open: {}, paths: null,
   patterns: { hidden: [], added: [], mine: [], detail: false, ...stored(PATTERN_KEY, {}) },
   circles: {}, presets: [], patternMode: "", patternQuery: "", draft: null,
   feed: "",
@@ -2343,7 +2343,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z292", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z293", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2759,20 +2759,22 @@ const PATH_COLORS = ["#ff9f0a", "#30d158", "#ff375f", "#bf5af2", "#ffd60a", "#64
 function bagLanes() {
   const balls = bagBalls().filter(isReactive).sort((x, y) => y.hook - x.hook).slice(0, PATH_COLORS.length), { rows, known, pattern } = oilRows();
   if (balls.length < 2 || !known) return "";
+  // 길이 겹쳐 보이지 않게 고른 공만 그린다. 처음에는 가장 센 공 하나만 켜고, 켜 둔 공이 가방에서 빠지면 처음으로 돌아간다
+  if (!state.paths || ![...state.paths].every((id) => balls.some((b) => b.id === id))) state.paths = new Set([balls[0].id]);
   const plan = lanePlan(state.lane);
   // 가운데 세기의 공이 포켓에 들어가는 자리에서 모두 던진다. 그 공이 못 찾으면 찾는 공으로
   const order = [balls[Math.floor(balls.length / 2)], ...balls], ref = order.find((b) => physicsLine(plan, b));
   if (!ref) return "";
   const base = physicsLine(plan, ref);
-  const shots = balls.map((b, i) => ({ b, color: PATH_COLORS[i], r: simulate(plan, b, base.lay, base.arrow) }));
+  const shots = balls.map((b, i) => ({ b, color: PATH_COLORS[i], on: state.paths.has(b.id), r: simulate(plan, b, base.lay, base.arrow) }));
   const say = ({ r }) => (r.gutter ? "거터" : `핀 앞 ${r.hit.toFixed(1)}번, 입사각 ${r.angle.toFixed(1)}도`);
   return myPart("my-paths-sec", "내 공들의 길", `<p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. ${esc(ref.name)}의 추천 라인(스탠스 ${base.stand}, 에임스팟 ${base.arrow})에서 모두 던진 그림이에요. <a href="#lane">패턴 바꾸기</a></p>
     <div class="vs-lane-body"><figure class="lane-fig"><svg class="lane-svg" viewBox="${-GUTTER} ${top - DECK} ${156 + GUTTER * 2} ${LANE_LEN + DECK}" role="img" aria-label="My Bag 공 ${balls.length}개의 길">
       ${laneGutters()}<rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/><rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
       <g class="lane-oil">${oilCells(rows)}</g>${laneBoards()}${laneArrows()}${lanePins()}
-      ${shots.map(({ color, r }) => `<path class="lane-path" style="stroke:${color}" d="${pathOf(r.path)}"/>`).join("")}</svg></figure>
-    <div class="vs-lane-text"><ul class="vs-key paths">${shots.map((s) => `<li><i style="background:${s.color}"></i><a href="#b=${s.b.id}">${esc(s.b.name)}</a><small>${say(s)}</small></li>`).join("")}</ul>
-      <p class="note">같은 자리에서 던지면 공마다 얼마나 다르게 가는지 보는 그림이에요. 공 메모의 지금 표면과 게임 수도 반영해요. 계산으로 낸 길이라 실제와 다를 수 있어요.</p></div></div>`);
+      ${shots.filter((s) => s.on).map(({ color, r }) => `<path class="lane-path" style="stroke:${color}" d="${pathOf(r.path)}"/>`).join("")}</svg></figure>
+    <div class="vs-lane-text"><ul class="vs-key paths">${shots.map((s) => `<li><button type="button" data-path="${s.b.id}" aria-pressed="${s.on}"><i style="background:${s.color}"></i><b>${esc(s.b.name)}</b><small>${say(s)}</small></button></li>`).join("")}</ul>
+      <p class="note">공 이름을 누르면 그 공의 길이 켜지고 꺼져요. 같은 자리에서 던지면 공마다 얼마나 다르게 가는지 보는 그림이에요. 공 메모의 지금 표면과 게임 수도 반영해요. 계산으로 낸 길이라 실제와 다를 수 있어요.</p></div></div>`);
 }
 
 // 내 투구가 바뀌면 My Bag의 길 그림도 다시 그린다
@@ -3675,6 +3677,15 @@ $(".theme-switch")?.addEventListener("click", () => {
 applyTheme();
 
 document.addEventListener("click", (e) => {
+  const pathKey = e.target.closest("#my-paths [data-path]");
+  if (pathKey) {
+    const id = pathKey.dataset.path;
+    if (!state.paths.delete(id)) state.paths.add(id);
+    refreshBagPaths();
+    // 다시 그리면 누른 버튼이 새로 만들어지므로 초점을 돌려준다(키보드로 이어서 고를 수 있게)
+    $(`#my-paths [data-path="${id}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   const quick = e.target.closest(".quick [data-open-line]");
   if (quick) { setLine(state.lines[Number(quick.dataset.openLine)]); location.hash = "lane"; return; }
   if (!e.target.closest("[data-quick-play]")) return;

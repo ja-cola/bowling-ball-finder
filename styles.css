@@ -1463,3 +1463,10 @@ html { -webkit-tap-highlight-color: transparent; }
 @media (min-width: 381px) and (max-width: 640px) { .callouts li:has(.core-img) strong { font-size: 19px; } }
 /* 움직임의 시간은 네 단계뿐이다(--t-tap 누르는 순간·숫자, --t-fast 색, --t-mid 카드·창·화면 넘어감, --t-slow 아래 메뉴·화면 색), 곡선은 --ease 하나. 화면이 넘어갈 때 바탕도 날아가는 공 사진과 같은 시간·곡선으로 바뀐다 */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--t-mid); animation-timing-function: var(--ease); }
+/* 내 공들의 길: 범례의 공 이름이 켜고 끄는 버튼이다. 꺼진 공은 흐리게, 색 막대는 테두리만 */
+.vs-key.paths li { display: block; }
+.vs-key.paths button { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 2px 8px; align-items: center; width: 100%; min-height: 48px; padding: 6px 12px; border: 0; border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.vs-key.paths button b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-key.paths button[aria-pressed="false"] { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.vs-key.paths button[aria-pressed="false"] b, .vs-key.paths button[aria-pressed="false"] small { opacity: 0.55; }
+.vs-key.paths button[aria-pressed="false"] i { background: none !important; box-shadow: inset 0 0 0 1.5px var(--ink-2); }
