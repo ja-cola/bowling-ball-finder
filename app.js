@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z272";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z273";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z272";
+const APP_V = "20261231z273";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1459,9 +1459,10 @@ function myLineBox(line, ball) {
 function laneProfileNote() {
   const v = state.lane;
   // 오일 화면의 회전수가 스타일로 넣은 값일 때(rpmGuess) 알린다. 지금 내 투구의 스타일이나 값과는 따로 본다(어림으로 저장한 라인을 열었을 때도 알린다)
-  if (v.rpmGuess) return `<p class="note wide" id="guess-note">회전수 ${esc(v.rpm)} RPM은 투구 스타일로 넣은 어림값이에요. 같은 스타일이어도 사람마다 달라요. 재 보고 꼭 바꿔 주세요.</p>`;
-  if (!hasProfile()) return '<p class="note wide">My Bag에 적어 두면 자동으로 들어와요.</p>';
-  return Number(v.speed) === Number(state.profile.speed) && Number(v.rpm) === Number(state.profile.rpm) ? '<p class="note wide">My Bag에 적어 둔 값이에요.</p>' : `<button type="button" class="ghost wide" data-act="use-profile">My Bag에 적어 둔 값으로 되돌리기 (구속 ${esc(state.profile.speed)}, 회전수 ${esc(state.profile.rpm)})</button>`;
+  const guess = v.rpmGuess ? `<p class="note wide" id="guess-note">회전수 ${esc(v.rpm)} RPM은 투구 스타일로 넣은 어림값이에요. 같은 스타일이어도 사람마다 달라요. 재 보고 꼭 바꿔 주세요.</p>` : "";
+  if (!hasProfile()) return guess || '<p class="note wide">My Bag에 적어 두면 자동으로 들어와요.</p>';
+  // 어림값 안내가 있어도, 내 투구와 다르면 되돌리는 버튼은 함께 낸다
+  return Number(v.speed) === Number(state.profile.speed) && Number(v.rpm) === Number(state.profile.rpm) ? guess || '<p class="note wide">My Bag에 적어 둔 값이에요.</p>' : guess + `<button type="button" class="ghost wide" data-act="use-profile">My Bag에 적어 둔 값으로 되돌리기 (구속 ${esc(state.profile.speed)}, 회전수 ${esc(state.profile.rpm)})</button>`;
 }
 
 function refreshLane() {
@@ -2331,7 +2332,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z272", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z273", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
