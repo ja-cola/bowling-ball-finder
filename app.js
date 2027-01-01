@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z296";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z297";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z296";
+const APP_V = "20261231z297";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -89,7 +89,7 @@ const state = {
   balls: [], byId: new Map(), tab: "all", shown: PAGE_SIZE,
   bag: new Set(stored(BAG_KEY, [])),
   wish: new Set(stored(WISH_KEY, [])),
-  simSale: true, simOther: false, spare: new Set([10]), weights: {}, shops: null, leaving: false, leave: new Set(), open: {}, paths: null,
+  simSale: true, simOther: false, spare: new Set([10]), weights: {}, shops: null, leaving: false, leave: new Set(), open: {}, paths: null, carried: null,
   patterns: { hidden: [], added: [], mine: [], detail: false, ...stored(PATTERN_KEY, {}) },
   circles: {}, presets: [], patternMode: "", patternQuery: "", draft: null,
   feed: "",
@@ -2217,7 +2217,9 @@ function prepBox(plan, ball) {
 }
 
 function bagLines(plan, ball) {
-  const mine = bagBalls().slice(0, 8);
+  // 다른 화면에서 가져온 공은 줄의 맨 앞에 둔다(가방에 없는 공이어도 보이게). 줄 안에서 공을 눌러 바꿀 때는 자리를 옮기지 않는다
+  const all = bagBalls(), carried = state.carried && state.byId.get(state.carried);
+  const mine = (carried?.hasSpec ? [carried, ...all.filter((b) => b !== carried)] : all).slice(0, 8);
   if (!mine.length) return "";
   // 지금 고른 공은 옮겨 본 자리를 보여 준다(레인 그림과 같게)
   const line = (b) => { const l = b === ball ? tuneLine(lineToUse(plan, b), plan, b) : lineToUse(plan, b); return l.noPocket ? "맞는 라인 없음" : `스탠스 ${l.stand}, 에임스팟 ${l.arrow}`; };
@@ -2351,7 +2353,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z296", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z297", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3243,6 +3245,7 @@ $("#detail").addEventListener("click", (e) => {
   if (tryLane) {
     // 이미 그 공이 골라져 있으면 이름을 다시 써넣지 않는다. 옮겨 본 자리는 적혀 있는 이름에 묶여 있어, 이름표가 바뀌면 풀린다
     if (findBall(state.lane.ball)?.id !== findBall(tryLane.dataset.pickLane)?.id) state.lane.ball = tryLane.dataset.pickLane;
+    state.carried = findBall(tryLane.dataset.pickLane)?.id ?? null;
     localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
     location.hash = "lane";
     return;
