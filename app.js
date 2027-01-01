@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z246";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z247";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z246";
+const APP_V = "20261231z247";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1885,7 +1885,9 @@ function pickResults() {
   const owned = ballsOf([...state.bag]), spare = want.use === "spare";
   if (want.use === "first") plan.control = 1;
   const target = clamp(plan.target + (PICK_SHIFT[want.use] ?? 0), 1.5, 9.5);
-  const pool = state.balls.filter((b) => b.status === "판매 중" && !state.bag.has(b.id) && (!want.brand || b.brand === want.brand)
+  // 예산은 가격을 아는 공에만 걸 수 있다. 가격 자료가 아직 안 왔으면 걸지 않고, 오면 다시 추천한다
+  const budget = state.shops ? Number(want.budget) || 0 : 0;
+  const pool = state.balls.filter((b) => b.status === "판매 중" && !state.bag.has(b.id) && (!want.brand || b.brand === want.brand) && (!budget || (priceOf(b) !== null && priceOf(b) <= budget))
     && (spare ? b.cover === "폴리에스터" : b.hasSpec && b.cover !== "폴리에스터" && (want.use === "control" ? isControl(b) : want.move === "any" || PICK_COVER[want.move].includes(b.cover))));
   const fresh = pool.filter((b) => spare || !owned.some((o) => o.hasSpec && similarity(o, b) >= 95));
   const fits = new Map(spare ? [] : fresh.map((b) => [b.id, fitScore(b, plan, target, want, owned.filter((o) => o.hasSpec))]));
@@ -1912,7 +1914,7 @@ function pickResults() {
       ${spare ? "" : `<dl class="fit">${fits.get(top.id).parts.map(([name, , v]) => `<div><dt>${name}</dt><dd><i style="width:${Math.round(v * 100)}%"></i></dd></div>`).join("")}</dl>`}
       ${top.hasSpec ? `<button type="button" class="ghost" data-pick-lane="${esc(top.label)}">이 공으로 라인 보기</button>` : '<p class="note">스펙 자료가 없는 공이라 라인 계산은 못 해요.</p>'}</section>
     ${section("이 공들도 맞아요", grid(rest, spare ? null : { fits }), spare ? "최근에 나온 순서예요." : "조건에 맞는 정도를 100점으로 매긴 순서예요.")}
-    ${tip("pick-why", "사기 전에 프로샵에 한 번 물어보세요.", `지금 파는 공만 골랐어요.${owned.length ? " My Bag에 있는 공은 뺐어요." : ""}${skipped ? ` 내 볼링공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_SHORT}`} ${spare ? "" : `추천 점수 비율(${want.use === "control" ? "세기 35, 모양 40" : "세기 50, 모양 25"}, 나머지 25)도 임의로 정했어요. `}`)}`;
+    ${tip("pick-why", "사기 전에 프로샵에 한 번 물어보세요.", `지금 파는 공만 골랐어요.${budget ? ` 가격을 아는 공 가운데 ${budget / 10000}만 원 이하만 봤어요.` : ""}${owned.length ? " My Bag에 있는 공은 뺐어요." : ""}${skipped ? ` 내 볼링공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_SHORT}`} ${spare ? "" : `추천 점수 비율(${want.use === "control" ? "세기 35, 모양 40" : "세기 50, 모양 25"}, 나머지 25)도 임의로 정했어요. `}`)}`;
 }
 
 // 받침이 있으면 앞의 조사. 숫자는 읽는 소리(영일이삼…)로 본다
@@ -1935,9 +1937,10 @@ function renderPick() {
         <input id="pick-search" class="pick-search" type="search" placeholder="다른 제품명으로 찾기" autocomplete="off" spellcheck="false" aria-label="기준으로 볼 공 찾기"><div class="suggest" id="pick-suggest"></div></div>
       ${ask(["step", "어떤 공을 찾으세요?", PICK_STEP])}`
     : `${PICK_ASK.map(ask).join("")}
-      <details class="setup pick-more" data-keep="pick"${state.open.pick ? " open" : ""}><summary><span>구속, 회전수, 브랜드</span><b>바꾸기</b></summary><div>
+      <details class="setup pick-more" data-keep="pick"${state.open.pick ? " open" : ""}><summary><span>구속, 회전수, 브랜드, 예산</span><b>바꾸기</b></summary><div>
       <div class="profile"><label>구속 (km/h)<input data-pick-num="speed" type="number" inputmode="decimal" min="15" max="36" step="0.5" value="${esc(state.profile.speed ?? "")}" placeholder="예: 26"></label><label>회전수 (RPM)<input data-pick-num="rpm" type="number" inputmode="numeric" min="100" max="650" step="10" value="${esc(state.profile.rpm ?? "")}" placeholder="예: 300"></label><p class="note">모르면 비워 두세요. ${LANE_DEFAULT.speed}km/h, ${LANE_DEFAULT.rpm} RPM으로 볼게요.</p><div id="pick-balance">${balanceNote(state.profile.speed, state.profile.rpm)}</div></div>
-      <label class="pick-brand">브랜드<select data-pick-brand><option value="">전체</option>${brands.map((b) => `<option${b === state.pick.brand ? " selected" : ""}>${esc(b)}</option>`).join("")}</select></label></div></details>`;
+      <label class="pick-brand">브랜드<select data-pick-brand><option value="">전체</option>${brands.map((b) => `<option${b === state.pick.brand ? " selected" : ""}>${esc(b)}</option>`).join("")}</select></label>
+      <label class="pick-brand">예산<select data-pick-budget><option value="">상관없음</option>${[15, 20, 25, 30].map((n) => `<option value="${n * 10000}"${Number(state.pick.budget) === n * 10000 ? " selected" : ""}>${n}만 원 이하</option>`).join("")}</select></label></div></details>`;
   $("#detail").innerHTML = `
     <header class="lane-head"><h1>볼링공 추천</h1></header>
     <div class="hand pick-mode" role="group" aria-label="추천 방법">${[["ball", "내 공 기준"], ["cond", "조건으로 찾기"]].map(([value, text]) => `<button type="button" data-pick="mode" data-value="${value}" aria-pressed="${mode === value}">${text}</button>`).join("")}</div>
@@ -1972,6 +1975,7 @@ $("#detail").addEventListener("input", (e) => {
     setPick({});
   } else if (e.target.id === "pick-search") $("#pick-suggest").innerHTML = e.target.value.trim() ? suggestions(e.target.value, "pick-base") : "";
   else if (e.target.matches("[data-pick-brand]")) setPick({ brand: e.target.value });
+  else if (e.target.matches("[data-pick-budget]")) setPick({ budget: e.target.value });
 });
 
 // 제목만 남기고 접어 둔다. 바로 가기로 오면 glideTo가 펼친다
@@ -2147,7 +2151,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z246", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z247", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2842,6 +2846,7 @@ async function load() {
     }
     fetch("data/stores.json").then((r) => (r.ok ? r.json() : null)).catch(() => null).then((shops) => {
       state.shops = shops;
+      if (shops && state.pick.budget && $("#pick-out") && pickMode() === "cond") $("#pick-out").innerHTML = pickResults();
     if (shops && document.body.dataset.view === "list") renderList();
       // 비교 화면을 먼저 열었으면 가격 줄이 빠져 있다. 다시 그린다
       // 화면을 다시 그리면 적던 검색어와 보던 자리가 사라지므로 가격 줄만 붙인다
