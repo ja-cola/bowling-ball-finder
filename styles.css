@@ -1436,3 +1436,9 @@ html { -webkit-tap-highlight-color: transparent; }
 #intro-style .note { margin: 10px 0 0; }
 #intro-style .intro-fix { display: block; margin: 10px 0 4px; min-height: 48px; line-height: 48px; text-align: center; border-radius: 14px; text-decoration: none; }
 #surface-math h3 { margin: 22px 0 6px; font-size: 17px; }
+.ball-lane-body { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 12px; }
+.ball-lane-body .lane-fig { margin: 0; }
+.ball-lane-body .ghost { margin-top: 12px; }
+#ball-lane .lane-path { stroke-width: 2.6; stroke-linecap: round; }
+.ball-lane-body > div { min-width: 0; }
+@media (max-width: 360px) { .ball-lane-body { grid-template-columns: 112px minmax(0, 1fr); gap: 12px; } }

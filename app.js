@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z273";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z274";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z273";
+const APP_V = "20261231z274";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -639,7 +639,7 @@ function surfaceMath(b) {
     const r = tryAt(s), gap = r.gutter ? null : r.hit - here.hit;
     return `<div><dt>${name(s)}</dt><dd>${r.gutter ? "거터로 빠져요" : `${Math.round(r.breakFt)}피트에서 꺾이기 시작, 핀 앞에서 ${Math.abs(gap) < 0.25 ? "거의 같은 곳" : `${Math.abs(gap).toFixed(1)}보드 ${gap > 0 ? "더" : "덜"} 꺾여요`}`}</dd></div>`;
   }).join("");
-  return `<div id="surface-math"><h3>이 레인에서는</h3><p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. 지금 표면(${name(now)})의 추천 라인(스탠스 ${base.stand}, 에임스팟 ${base.arrow})에서 그대로 던졌을 때예요. 지금은 ${Math.round(here.breakFt)}피트에서 꺾이기 시작해요.</p><dl class="traits">${rows}</dl><p class="note">계산으로 낸 값이라 실제와 다를 수 있어요. <a href="#lane">패턴 바꾸기</a></p></div>`;
+  return `<h3>이 레인에서는</h3><p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. 지금 표면(${name(now)})의 추천 라인(스탠스 ${base.stand}, 에임스팟 ${base.arrow})에서 그대로 던졌을 때예요. 지금은 ${Math.round(here.breakFt)}피트에서 꺾이기 시작해요.</p><dl class="traits">${rows}</dl><p class="note">계산으로 낸 값이라 실제와 다를 수 있어요. <a href="#lane">패턴 바꾸기</a></p>`;
 }
 
 function surfaceGuide(b) {
@@ -648,7 +648,7 @@ function surfaceGuide(b) {
   const earlier = polished ? "광택을 걷어내고 3000방쯤으로 문지르기. 더 일찍 잡게 하려면 2000방" : b.rough === null ? "지금 표면보다 낮은 번호(거친) 패드로 문지르기" : b.rough >= 0.8 ? "이미 거친 표면이에요. 닳아서 매끈해졌으면 같은 번호로 다시 문지르기" : b.rough >= 0.55 ? "1000방처럼 번호가 더 낮은 패드로 문지르기" : "2000방이나 1000방처럼 번호가 낮은 패드로 문지르기";
   const longer = polished ? "이미 광택 표면이에요. 광택이 죽었으면 광택제로 다시 내기" : "4000방처럼 번호가 높은 패드로 문지르기. 더 길게 보내려면 광택 내기";
   const rows = [["출고 상태", b.finish || "자료 없음"], ["더 일찍 구르게", earlier], ["더 길게 보내기", longer]];
-  return section("표면 손보기", `<dl class="traits">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>${state.open.surface ? surfaceMath(b) : '<div id="surface-math" data-wait></div>'}`, "패드 번호가 낮을수록 표면이 거칠어져서 일찍 굴러요. 일반적인 방법이라 공마다 차이가 있어요. 대회에서는 경기 중에 표면을 바꾸는 걸 막는 경우가 있으니 규정을 확인하세요.");
+  return section("표면 손보기", `<dl class="traits">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl><div id="surface-math"${state.open.surface ? "" : " data-wait"}>${state.open.surface ? surfaceMath(b) : ""}</div>`, "패드 번호가 낮을수록 표면이 거칠어져서 일찍 굴러요. 일반적인 방법이라 공마다 차이가 있어요. 대회에서는 경기 중에 표면을 바꾸는 걸 막는 경우가 있으니 규정을 확인하세요.");
 }
 
 const VIEW_IDS = ["q", "f-brand", "f-cover", "f-power", "f-sort", "f-spec", "f-sale", "f-recent", "f-budget"];
@@ -877,6 +877,7 @@ function renderDetail() {
       <dl class="traits">${traits(b).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       ${b.memo ? `<p class="note">${esc(memoText(b.memo))}</p>` : ""}
     </section>
+    <section id="ball-lane" hidden></section>
     ${body}
     ${fold("surface", surfaceGuide(b))}
     ${fold("facts", `<section><h2>스펙</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
@@ -887,6 +888,8 @@ function renderDetail() {
   addJumps(el);
   if (state.shownId !== b.id) window.scrollTo(0, 0);
   state.shownId = b.id;
+  // 라인을 찾는 계산이 화면을 여는 것을 늦추지 않게, 화면을 그린 뒤에 채운다
+  requestAnimationFrame(() => setTimeout(fillBallLane, 0));
 }
 
 const isLeft = () => state.profile.hand === "left";
@@ -2224,9 +2227,11 @@ function laneResults() {
   const ball = findBall(state.lane.ball);
   const unknown = !ball && state.lane.ball.trim() !== "";
   const line = tuneLine(lineToUse(plan, ball), plan, ball);
-  const fit = !ball ? "" : line.delta > 0.8 ? `이 레인에서 치기엔 센 공이에요(맞는 점수보다 HOOK ${signed(line.delta, 1)}).`
+  const fitOnly = !ball ? "" : line.delta > 0.8 ? `이 레인에서 치기엔 센 공이에요(맞는 점수보다 HOOK ${signed(line.delta, 1)}).`
     : line.delta < -0.8 ? `이 레인에서 치기엔 약한 공이에요(맞는 점수보다 HOOK ${signed(line.delta, 1)}).`
     : `이 레인에 잘 맞는 세기예요(맞는 점수와 차이 ${signed(line.delta, 1)}).`;
+  // 어디서 도는 공인지도 한마디(공장 표면 기준의 어림)
+  const fit = !ball || ball.late === null ? fitOnly : `${fitOnly} ${ball.late < 4.5 ? "일찍 도는 공이에요. 오일에서 먼저 잡혀서 완만하게 들어가요" : ball.late <= 7 ? "가운데쯤에서 도는 공이에요" : "뒤에서 도는 공이에요. 길게 미끄러졌다가 핀 앞에서 꺾여요"}(공장 표면 기준).`;
   return `
     ${bagLines(plan, ball)}
     <div class="lane-view">${laneDiagram(plan, line, ball)}<div class="lane-side">
@@ -2332,7 +2337,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z273", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z274", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2624,7 +2629,7 @@ function applyPreset(key) {
 document.addEventListener("toggle", (e) => {
   // 표면 손보기의 '이 레인에서는'은 여러 번 굴려 보는 계산이라 그 칸을 펼칠 때 한다
   const wait = e.target.open && e.target.querySelector?.("#surface-math[data-wait]");
-  if (wait) wait.outerHTML = surfaceMath(state.byId.get(state.shownId));
+  if (wait) { wait.innerHTML = surfaceMath(state.byId.get(state.shownId)); wait.removeAttribute("data-wait"); }
   if (e.target.dataset?.keep) state.open[e.target.dataset.keep] = e.target.open;
   // 대회 준비는 펼칠 때 계산한다
   if (e.target.dataset?.keep === "prep" && e.target.open && !e.target.querySelector(".prep-list, .note")) refreshLane();
@@ -2767,6 +2772,34 @@ function bagLanes() {
 // 내 투구가 바뀌면 My Bag의 길 그림도 다시 그린다
 function refreshBagPaths() {
   if ($("#my-paths")) $("#my-paths").innerHTML = bagLanes();
+}
+
+function fillBallLane() {
+  const b = state.byId.get(state.shownId), box = $("#ball-lane");
+  if (!b || !box || document.body.dataset.view !== "detail") return;
+  const html = ballLane(b);
+  box.innerHTML = html;
+  box.hidden = !html;
+}
+// 계산에 들어가는 값(공 메모의 지금 표면, 손질 뒤 게임 수, 무게 자료)이 바뀌면 공 화면의 두 계산을 다시 한다. 표면 비교는 이미 펼쳐서 계산해 둔 때만
+function refreshBallCalc() {
+  fillBallLane();
+  const math = $("#surface-math:not([data-wait])"), b = state.byId.get(state.shownId);
+  if (math && b && document.body.dataset.view === "detail") math.innerHTML = surfaceMath(b);
+}
+
+// 공 화면의 '내 레인에서는': 지금 고른 오일 패턴과 내 투구에서 이 공의 라인과 길. 오일 패턴 화면이 보여 주는 라인(저장한 라인, 내 기록으로 옮긴 자리 포함)과 같은 것을 쓴다
+function ballLane(b) {
+  const { rows, known, pattern } = oilRows();
+  if (!b.hasSpec || !known) return "";
+  const plan = lanePlan(state.lane), line = lineToUse(plan, b);
+  if (!line.physics || !line.path || line.noPocket) return "";
+  const facts = [["스탠스", line.stand], ["에임스팟", line.arrow], ["브레이크 스팟", line.breakBoard], ...(Number.isFinite(line.breakFt) ? [["꺾이기 시작", `${Math.round(line.breakFt)}피트`]] : []), ...(Number.isFinite(line.angle) ? [["입사각", `${line.angle.toFixed(1)}도`]] : [])];
+  return `<h2>내 레인에서는</h2><p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM.${line.saved ? " 저장해 둔 내 라인이에요." : ""} <a href="#lane">패턴 바꾸기</a></p>
+    <div class="ball-lane-body"><figure class="lane-fig"><svg class="lane-svg" viewBox="${-GUTTER} ${top - DECK} ${156 + GUTTER * 2} ${LANE_LEN + DECK}" role="img" aria-label="${esc(b.name)}의 길">
+      ${laneGutters()}<rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/><rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
+      <g class="lane-oil">${oilCells(rows)}</g>${laneBoards()}${laneArrows()}${lanePins()}<path class="lane-path" style="stroke:${PATH_COLORS[0]}" d="${pathOf(line.path)}"/></svg></figure>
+    <div><dl class="traits">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl><button type="button" class="ghost" data-pick-lane="${esc(b.label)}">이 라인 자세히 보기</button><p class="note">계산으로 낸 길이라 실제와 다를 수 있어요.</p></div></div>`;
 }
 
 function compareLane(a, b) {
@@ -3096,6 +3129,7 @@ async function load() {
       }
       const box = $(".hero .spec-box"), ball = state.byId?.get(state.shownId);
       if (box && ball) box.outerHTML = specBlock(ball);
+      if (myWeight() !== 15) refreshBallCalc();
       if (ball && $("#facts-note")) $("#facts-note").textContent = factsNote(ball);
     });
     // 보조 자료는 요청이 실패하든 본문을 읽다 끊기든 빈 것으로 치고 넘어간다
@@ -3435,6 +3469,7 @@ function onCare({ games, care }) {
     // 그 사이 다른 공 화면으로 갔으면 그 화면의 관리 칸은 건드리지 않는다
     if ($("#care") && state.shownId === id) $("#care").outerHTML = careCard(state.byId.get(id));
     if ($("#worn-note") && state.shownId === id) $("#worn-note").textContent = wornNote(id);
+    if (state.shownId === id) refreshBallCalc();
     // 손질을 오일 패턴 화면에서 되돌리면 그 화면의 라인도 이 표면으로 다시 계산한다
     if (document.body.dataset.view !== "list" && $("#lane-out")) refreshLaneKeep();
     // 첫 화면의 손질 알림과 My Bag 카드의 손질 표시도 같은 기록을 본다
@@ -3486,6 +3521,7 @@ function onNote() {
   localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes));
   $("#drill-note").textContent = "저장했어요.";
   $("#worn-note").textContent = wornNote(id);
+  refreshBallCalc();
 }
 
 // 기록 전부를 압축해 링크에 담는다. 서버에는 아무것도 보내지 않는다
