@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z258";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z259";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z258";
+const APP_V = "20261231z259";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -210,6 +210,7 @@ const PAPERS = [
   ["PBA 투어 스트라이크 비율(2024): BowlingLife", "https://bowlinglife.eu/odds-of-bowling-a-300-game"],
   ["같은 공의 표면만 바꿔 던진 시범: National Bowling Academy", "https://www.nationalbowlingacademy.com/video/ball-reaction-surface-adjustments-016738/"],
   ["굴리면 변하는 표면(레인 샤인) 측정: National Bowling Academy", "https://www.nationalbowlingacademy.com/video/lane-shine-important-017681/"],
+  ["표면 측정기로 잰 게임별 표면 변화: Bowling This Month", "https://www.bowlingthismonth.com/bowling-tips/surface-management-whats-your-number/"],
 ];
 
 function physicsMath(line, plan) {
@@ -1725,11 +1726,16 @@ function surfacePick(text) {
   const grit = Number(text.replaceAll(",", "").match(/\d{3,4}/)?.[0]);
   return grit ? SURFACES.slice(1, -1).map(([v]) => v).reduce((a, b) => (Math.abs(Math.log(b / grit)) < Math.abs(Math.log(a / grit)) ? b : a)) : "";
 }
-// 지금 표면의 방수: 공 메모에서 고른 것이 있으면 그것, 없으면 공장 표면.
-// 굴리면 표면이 매끈해지지만(2500방이 한 게임 만에 4300방으로 재인 측정이 하나 있다) 공 하나의 실험이라 자동으로 고쳐 넣지 않는다. 쓰는 사람이 지금 표면을 고른다
+// 문지른 표면은 굴릴수록 매끈해진다(볼 리턴의 벨트와 바퀴가 닦는다). 표면 측정기로 잰 세 가지에 맞춘 어림 곡선이다:
+// 708방 → 3게임 뒤 3221방, 4759방 → 3게임 뒤 5304방(Bowling This Month), 2500방 → 한 게임쯤 뒤 4300방(Creating the Difference).
+// 공과 볼링장마다 다르므로 어림값이다. 폴리시한 표면이 닳는 것은 잰 자료가 없어 그대로 둔다
+const WORN_GRIT = 5400, WORN_GAMES = 1.5;
+const wornGrit = (grit, games) => (grit >= WORN_GRIT || !(games > 0) ? grit : Math.exp(Math.log(WORN_GRIT) - Math.log(WORN_GRIT / grit) * Math.exp(-games / WORN_GAMES)));
+// 지금 표면: 공 메모에서 고른 것이 있으면 그것, 없으면 공장 표면. 표면 손질 뒤(새 공이면 처음부터) 친 게임 수를 적어 둔 공은 그만큼 매끈해진 것으로 본다
 function surfaceNow(b) {
-  const pick = surfacePick(state.notes[b.id]?.surface);
-  return pick === "polish" ? { grit: GRIT_POLISH, polished: true } : pick ? { grit: Number(pick), polished: false } : { grit: b.grit, polished: b.polished };
+  const note = state.notes[b.id], pick = surfacePick(note?.surface);
+  const base = pick === "polish" ? { grit: GRIT_POLISH, polished: true } : pick ? { grit: Number(pick), polished: false } : { grit: b.grit, polished: b.polished };
+  return base.polished || base.grit === null ? base : { grit: Math.round(wornGrit(base.grit, note?.sand ?? 0)), polished: false };
 }
 function shotOf(plan, ball, axis) {
   const { grit, polished } = ball ? surfaceNow(ball) : { grit: null, polished: false }, grip = gripOf(ball) * (polished ? POLISH_DRY : 1) * (ball ? COVER_DRY[ball.cover] ?? 1 : 1);
@@ -2255,7 +2261,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z258", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z259", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3310,6 +3316,7 @@ function onCare({ games, care }) {
     localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes));
     // 그 사이 다른 공 화면으로 갔으면 그 화면의 관리 칸은 건드리지 않는다
     if ($("#care") && state.shownId === id) $("#care").outerHTML = careCard(state.byId.get(id));
+    if ($("#worn-note") && state.shownId === id) $("#worn-note").textContent = wornNote(id);
     // 첫 화면의 손질 알림과 My Bag 카드의 손질 표시도 같은 기록을 본다
     if (document.body.dataset.view === "list") renderList(); else $("#quick").innerHTML = quickRow();
   };
@@ -3326,6 +3333,14 @@ function onCare({ games, care }) {
   });
 }
 
+// 표면 손질 뒤 친 게임 수 때문에 라인 계산이 다른 방수를 쓰고 있으면 그렇다고 알린다
+function wornNote(id) {
+  const b = state.byId.get(id), note = state.notes[id], games = note?.sand ?? 0, now = b && surfaceNow(b);
+  if (!b || !now || now.polished || now.grit === null || !(games > 0)) return "";
+  const pick = surfacePick(note?.surface), start = Number(pick) || b.grit;
+  return now.grit === start ? "" : `표면 손질 뒤 ${games}게임을 쳐서, 라인은 ${start}방이 아니라 약 ${Math.round(now.grit / 100) * 100}방으로 계산해요. 굴리면 표면이 매끈해지기 때문이에요(어림값).`;
+}
+
 function noteCard(id) {
   const note = state.notes[id];
   // PAP는 손에서 나오는 값이라 보통 공마다 같다. 다른 공에 적었으면 가져온다
@@ -3335,7 +3350,7 @@ function noteCard(id) {
     const value = esc(note?.[key] ?? (key === "pap" ? pap : "")), common = `data-note="${key}" maxlength="${max}" placeholder="${hint}" autocomplete="off" spellcheck="false"`;
     return `<label>${label}${key === "memo" ? `<textarea rows="2" ${common}>${value}</textarea>` : `<input type="text" ${common} value="${value}">`}</label>`;
   };
-  return `<div class="drill"><h2>지공 메모</h2>${NOTE_FIELDS.map(field).join("")}<p class="note" id="drill-note" aria-live="polite">${pap ? "PAP는 다른 공에 적은 걸 가져왔어요." : "적으면 바로 저장돼요. 지금 표면을 고르면 라인을 그 표면으로 계산해요. 문지른 표면은 굴리면 금방 매끈해지니, 오래 안 문질렀으면 더 높은 방수로 골라 두세요."}</p></div>`;
+  return `<div class="drill"><h2>지공 메모</h2>${NOTE_FIELDS.map(field).join("")}<p class="note" id="worn-note">${wornNote(id)}</p><p class="note" id="drill-note" aria-live="polite">${pap ? "PAP는 다른 공에 적은 걸 가져왔어요." : "적으면 바로 저장돼요. 지금 표면은 마지막으로 문지른 방수를 고르세요. 그 뒤 친 게임 수는 위의 공 관리에서 세요."}</p></div>`;
 }
 
 function onNote() {
@@ -3350,6 +3365,7 @@ function onNote() {
   if (Object.values(all).some(Boolean)) state.notes[id] = all; else delete state.notes[id];
   localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes));
   $("#drill-note").textContent = "저장했어요.";
+  $("#worn-note").textContent = wornNote(id);
 }
 
 // 기록 전부를 압축해 링크에 담는다. 서버에는 아무것도 보내지 않는다
