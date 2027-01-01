@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z256";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z257";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z256";
+const APP_V = "20261231z257";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -121,19 +121,21 @@ const COVER_OIL = { 솔리드: 1.1, 하이브리드: 1.05, 펄: 1, 기타: 1.03 
 const COVER_DRY = { 펄: 1.05, 하이브리드: 1.025, 솔리드: 1, 기타: 1.02 };
 // 폴리시한 공은 오일을 벗어난 뒤 더 세게 반응한다(시범의 코치 설명과 주인의 경험. 크기를 잰 자료는 없다). 이만큼 주면 4000방으로 문지른 공보다 조금 더 꺾인다
 const POLISH_DRY = 1.08;
+// 표면 표기에 적힌 방수들. '4K Fast'는 4000방이고, 스피너 회전수('300 RPM')는 방수가 아니다
+const gritsIn = (finish) => (finish.replace(/\d[\d,]*\s*rpm/gi, "").replace(/(\d)k\b/gi, "$1000").match(/\d{3,4}/g) || []).map(Number).filter((n) => n >= 180 && n <= 6000);
 // 공장 표면의 방수. 폴리시·컴파운드는 표의 가장 매끈한 끝(5500)으로 놓는다. 실제 방수를 뜻하는 값은 아니다.
 // 폴리시인지는 방수로 판단하지 않는다(5000방으로 문지른 표면은 폴리시가 아니다). isPolished로 따로 본다
 function gritOf(finish) {
   if (!finish) return null;
   if (isPolished(finish)) return GRIT_POLISH;
   // '4K Fast'는 4000방이다
-  const grits = (finish.replace(/(\d)k\b/gi, "$1000").match(/\d{3,4}/g) || []).map(Number).filter((n) => n >= 180 && n <= 6000);
+  const grits = gritsIn(finish);
   return grits.length ? grits.at(-1) : null;
 }
 
 function surface(finish) {
   if (!finish) return null;
-  const grits = (finish.match(/\d{3,4}/g) || []).map(Number).filter((n) => n >= 180 && n <= 6000);
+  const grits = gritsIn(finish);
   const polished = isPolished(finish);
   if (polished) return 0.15;
   if (!grits.length) return null;
@@ -2252,7 +2254,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z256", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z257", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
