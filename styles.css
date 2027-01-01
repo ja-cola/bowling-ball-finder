@@ -1414,3 +1414,12 @@ html { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 380px) { .line-tags button { padding-inline: 2px; font-size: 15px; letter-spacing: -0.02em; } }
 .quick-line.due small { color: var(--link); font-weight: 600; }
 .quick-line.half { flex: 1 1 120px; }
+.score-chart { margin: 0 0 14px; padding: 12px 14px; border-radius: 16px; background: var(--surface); }
+.score-chart figcaption { font-size: 15px; color: var(--ink-2); }
+.score-chart figcaption b { color: var(--ink); font-size: 17px; }
+.score-chart svg { display: block; width: 100%; height: auto; margin: 6px 0 2px; }
+.score-chart polyline { fill: none; stroke: var(--link); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.score-chart circle { fill: var(--link); }
+.score-chart .mean { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 4 4; }
+.score-chart p { display: flex; justify-content: space-between; margin: 0; font-size: 14px; color: var(--ink-2); }
+.score-chart p b { color: var(--ink); }

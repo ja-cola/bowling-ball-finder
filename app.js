@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z245";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z246";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z245";
+const APP_V = "20261231z246";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -478,7 +478,20 @@ function scoreTable() {
   for (const r of played) groups.set(groupOf(r.x), [...(groups.get(groupOf(r.x)) ?? []), r]);
   const names = [...groups.values()].map((rows) => rows[0].x.pattern), title = (x) => `${x.pattern}${names.filter((n) => n === x.pattern).length > 1 ? ` (${[!x.pattern.includes(`${x.lane.length}피트`) && `${x.lane.length}피트`, x.lane.volume && `${x.lane.volume}mL`, x.lane.ratio && `${x.lane.ratio}:1`, x.key[0] === "L" && "왼손"].filter(Boolean).join(", ")})` : ""}`;
   const body = [...groups].map(([, rows]) => `<h3>${esc(title(rows[0].x))}</h3><ul class="my-lines">${rows.sort((a, b) => avg(b.x.games) - avg(a.x.games)).map(({ x, i, n }) => `<li><button type="button" data-open-line="${i}"><strong>${esc((x.ballName || "공 안 고름") + (x.tag ? `, ${tagName(x)}` : ""))}</strong><span>평균 ${Math.round(avg(x.games))}, 최고 ${Math.max(...x.games.map((g) => g.s))}, ${n}게임${n < 3 ? " (게임이 적어요)" : ""}</span></button></li>`).join("")}</ul>`).join("");
-  return myPart("my-scores-sec", "패턴별 성적", body);
+  return myPart("my-scores-sec", "패턴별 성적", scoreChart() + body);
+}
+
+// 적어 둔 점수의 흐름. 최근 30게임을 오래된 것부터 꺾은선으로 그리고 평균을 점선으로 긋는다. 글자는 그림 밖에 둔다(그림은 폭에 따라 줄어든다)
+function scoreChart() {
+  const games = recentGames(state.lines).slice(0, 30).reverse();
+  if (games.length < 3) return "";
+  const scores = games.map((g) => g.s), mean = scores.reduce((a, b) => a + b, 0) / scores.length, W = 320, H = 110, PAD = 8;
+  const lo = Math.max(0, Math.min(...scores) - 15), hi = Math.min(300, Math.max(...scores) + 15);
+  const x = (i) => PAD + (i * (W - PAD * 2)) / (scores.length - 1), y = (s) => H - PAD - ((s - lo) / (hi - lo || 1)) * (H - PAD * 2);
+  const day = (g) => (g.d ? `${Number(g.d.slice(5, 7))}월 ${Number(g.d.slice(8, 10))}일` : "");
+  return `<figure class="score-chart"><figcaption>최근 ${scores.length}게임 <b>평균 ${Math.round(mean)}</b> · 최고 ${Math.max(...scores)} · 최저 ${Math.min(...scores)}</figcaption>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 ${scores.length}게임 점수 그래프. 평균 ${Math.round(mean)}점"><line class="mean" x1="${PAD}" x2="${W - PAD}" y1="${y(mean).toFixed(1)}" y2="${y(mean).toFixed(1)}"/><polyline points="${scores.map((s, i) => `${x(i).toFixed(1)},${y(s).toFixed(1)}`).join(" ")}"/>${scores.map((s, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(s).toFixed(1)}" r="${i === scores.length - 1 ? 4 : 2.5}"/>`).join("")}</svg>
+    <p><span>${day(games[0])}</span><span>${day(games.at(-1))} <b>${scores.at(-1)}</b></span></p></figure>`;
 }
 
 function myPage() {
@@ -544,7 +557,8 @@ function quickRow() {
 
 // 손질할 때가 된 공은 첫 화면에서 바로 알려 준다(공 화면까지 들어가야 보이면 놓친다). 많으면 둘까지만
 function quickCare() {
-  return bagBalls().map((b) => [b, careDue(b)]).filter(([, due]) => due.length).slice(0, 2).map(([b, due]) => `<a class="quick-line half due" href="#b=${b.id}"><small>${esc(due.join(" · "))} 할 때</small><b>${esc(b.name)}</b></a>`).join("");
+  // 스펙이 없는 공도 손질은 해야 한다(bagBalls는 스펙 있는 공만 준다)
+  return ballsOf([...state.bag]).map((b) => [b, careDue(b)]).filter(([, due]) => due.length).slice(0, 2).map(([b, due]) => `<a class="quick-line half due" href="#b=${b.id}"><small>${esc(due.join(" · "))} 할 때</small><b>${esc(b.name)}</b></a>`).join("");
 }
 
 // 적은 점수를 최근 것부터. 날짜가 같으면 시각이 있는 것이 먼저다(시각은 나중에 생긴 기능이라, 시각 없는 점수는 그보다 전에 적은 것이다).
@@ -2133,7 +2147,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z245", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z246", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3187,8 +3201,8 @@ function onCare({ games, care }) {
     localStorage.setItem(NOTE_KEY, JSON.stringify(state.notes));
     // 그 사이 다른 공 화면으로 갔으면 그 화면의 관리 칸은 건드리지 않는다
     if ($("#care") && state.shownId === id) $("#care").outerHTML = careCard(state.byId.get(id));
-    // 첫 화면의 손질 알림도 같은 기록을 본다
-    $("#quick").innerHTML = quickRow();
+    // 첫 화면의 손질 알림과 My Bag 카드의 손질 표시도 같은 기록을 본다
+    if (document.body.dataset.view === "list") renderList(); else $("#quick").innerHTML = quickRow();
   };
   keep(note);
   // 되돌릴 때는 그 손질만 무른다. 그 사이 더한 게임 수와 적은 메모는 그대로 둔다
