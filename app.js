@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z274";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z275";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z274";
+const APP_V = "20261231z275";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -2337,7 +2337,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z274", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z275", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2792,10 +2792,11 @@ function refreshBallCalc() {
 function ballLane(b) {
   const { rows, known, pattern } = oilRows();
   if (!b.hasSpec || !known) return "";
-  const plan = lanePlan(state.lane), line = lineToUse(plan, b);
+  // 오일 패턴 화면에서 고른 공이 이 공이면, 거기서 저장하지 않고 옮겨 본 자리까지 같게 보여 준다
+  const plan = lanePlan(state.lane), used = lineToUse(plan, b), line = findBall(state.lane.ball)?.id === b.id ? tuneLine(used, plan, b) : used;
   if (!line.physics || !line.path || line.noPocket) return "";
   const facts = [["스탠스", line.stand], ["에임스팟", line.arrow], ["브레이크 스팟", line.breakBoard], ...(Number.isFinite(line.breakFt) ? [["꺾이기 시작", `${Math.round(line.breakFt)}피트`]] : []), ...(Number.isFinite(line.angle) ? [["입사각", `${line.angle.toFixed(1)}도`]] : [])];
-  return `<h2>내 레인에서는</h2><p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM.${line.saved ? " 저장해 둔 내 라인이에요." : ""} <a href="#lane">패턴 바꾸기</a></p>
+  return `<h2>내 레인에서는</h2><p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM.${line.tuned ? " 오일 패턴 화면에서 옮겨 본 자리예요." : line.saved ? " 저장해 둔 내 라인이에요." : ""} <a href="#lane">패턴 바꾸기</a></p>
     <div class="ball-lane-body"><figure class="lane-fig"><svg class="lane-svg" viewBox="${-GUTTER} ${top - DECK} ${156 + GUTTER * 2} ${LANE_LEN + DECK}" role="img" aria-label="${esc(b.name)}의 길">
       ${laneGutters()}<rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/><rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
       <g class="lane-oil">${oilCells(rows)}</g>${laneBoards()}${laneArrows()}${lanePins()}<path class="lane-path" style="stroke:${PATH_COLORS[0]}" d="${pathOf(line.path)}"/></svg></figure>
