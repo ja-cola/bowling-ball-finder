@@ -1442,3 +1442,11 @@ html { -webkit-tap-highlight-color: transparent; }
 #ball-lane .lane-path { stroke-width: 2.6; stroke-linecap: round; }
 .ball-lane-body > div { min-width: 0; }
 @media (max-width: 360px) { .ball-lane-body { grid-template-columns: 112px minmax(0, 1fr); gap: 12px; } }
+/* 화면 색 스위치를 넓힘: 동그라미가 움직이는 거리가 22px뿐이라 답답해 보였음. 폭 360 이상에서 띠 72px, 움직이는 거리 38px. 더 좁은 폰은 윗줄에 자리가 없어 그대로 */
+@media (min-width: 360px) { .top .top-tools .theme-switch { width: 72px; padding: 0; } .top .theme-switch i { transform: translateX(38px); } [data-theme="light"] .top .theme-switch i { transform: none; } .top .theme-switch .sun { left: 10px; } .top .theme-switch .moon { right: 10px; } }
+/* 화면 색을 바꿀 때 스위치의 동그라미: 화면 전체와 한 장으로 찍히면 미끄러지지 않고 흐려졌다 나타난다. 넘기는 동안 동그라미만 따로 떼어 자리 이동으로 보이게 한다 */
+.theme-swap .theme-switch i { view-transition-name: theme-knob; }
+::view-transition-group(theme-knob) { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1); }
+/* 목록을 불러오는 동안의 윗줄: 목록 화면과 같은 버튼(돋보기 숨김, ? 보임) */
+body:has(.loading[data-for="list"]) .tool-search { display: none; }
+@media (max-width: 520px) { body:has(.loading[data-for="list"]) .top-tools [data-top="help"] { display: inline-flex; } }
