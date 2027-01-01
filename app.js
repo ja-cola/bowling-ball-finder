@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z275";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z276";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z275";
+const APP_V = "20261231z276";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -2337,7 +2337,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z275", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z276", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2792,15 +2792,16 @@ function refreshBallCalc() {
 function ballLane(b) {
   const { rows, known, pattern } = oilRows();
   if (!b.hasSpec || !known) return "";
-  // 오일 패턴 화면에서 고른 공이 이 공이면, 거기서 저장하지 않고 옮겨 본 자리까지 같게 보여 준다
-  const plan = lanePlan(state.lane), used = lineToUse(plan, b), line = findBall(state.lane.ball)?.id === b.id ? tuneLine(used, plan, b) : used;
+  // 오일 패턴 화면에서 고른 공이 이 공이면, 거기서 저장하지 않고 옮겨 본 자리까지 같게 보여 준다.
+  // 그때는 '이 라인 자세히 보기'가 공 이름을 다시 써넣지 않는다(옮겨 본 자리는 적혀 있는 이름에 묶여 있어, 이름표가 바뀌면 풀린다)
+  const plan = lanePlan(state.lane), used = lineToUse(plan, b), same = findBall(state.lane.ball)?.id === b.id, line = same ? tuneLine(used, plan, b) : used;
   if (!line.physics || !line.path || line.noPocket) return "";
   const facts = [["스탠스", line.stand], ["에임스팟", line.arrow], ["브레이크 스팟", line.breakBoard], ...(Number.isFinite(line.breakFt) ? [["꺾이기 시작", `${Math.round(line.breakFt)}피트`]] : []), ...(Number.isFinite(line.angle) ? [["입사각", `${line.angle.toFixed(1)}도`]] : [])];
   return `<h2>내 레인에서는</h2><p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM.${line.tuned ? " 오일 패턴 화면에서 옮겨 본 자리예요." : line.saved ? " 저장해 둔 내 라인이에요." : ""} <a href="#lane">패턴 바꾸기</a></p>
     <div class="ball-lane-body"><figure class="lane-fig"><svg class="lane-svg" viewBox="${-GUTTER} ${top - DECK} ${156 + GUTTER * 2} ${LANE_LEN + DECK}" role="img" aria-label="${esc(b.name)}의 길">
       ${laneGutters()}<rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/><rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
       <g class="lane-oil">${oilCells(rows)}</g>${laneBoards()}${laneArrows()}${lanePins()}<path class="lane-path" style="stroke:${PATH_COLORS[0]}" d="${pathOf(line.path)}"/></svg></figure>
-    <div><dl class="traits">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl><button type="button" class="ghost" data-pick-lane="${esc(b.label)}">이 라인 자세히 보기</button><p class="note">계산으로 낸 길이라 실제와 다를 수 있어요.</p></div></div>`;
+    <div><dl class="traits">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>${same ? '<a class="ghost" href="#lane">이 라인 자세히 보기</a>' : `<button type="button" class="ghost" data-pick-lane="${esc(b.label)}">이 라인 자세히 보기</button>`}<p class="note">계산으로 낸 길이라 실제와 다를 수 있어요.</p></div></div>`;
 }
 
 function compareLane(a, b) {
@@ -3738,6 +3739,7 @@ function pickStyle(key) {
   // 회전수를 쓰는 다른 화면이 열려 있으면 새 값으로 다시 그린다(안내 창은 그 위에 떠 있다)
   if (location.hash === "#pick") renderPick();
   else if (location.hash.startsWith("#vs=")) render();
+  else refreshBallCalc();
 }
 function showIntro() {
   if (/^#(save|bag)=/.test(location.hash) || localStorage.getItem(INTRO_KEY) === dayText(0)) return;
