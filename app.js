@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z276";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z277";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z276";
+const APP_V = "20261231z277";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -624,6 +624,7 @@ function bagGaps() {
   return `<section><h2>빈자리 찾기</h2>${rows}${tip("roles", "꼭 네 가지를 다 갖출 필요는 없어요.", `지금 파는 공 중 최근 것을 보여 드려요. 등급은 근거가 있는 것만 써요(제조사나 판매처의 분류, 같은 시리즈 기준).${unknown ? ` 등급을 못 찾은 ${unknown}개는 빼고 봤어요.` : ""}`)}</section>`;
 }
 
+const surfaceName = (s) => (s.polished ? "폴리시" : s.grit === null ? "표면 모름" : `${s.grit}방`);
 // 표면을 바꾸면 지금 고른 레인에서 어떻게 달라지는지. 지금 표면의 추천 라인에서 그대로 던졌을 때를 계산한다
 function surfaceMath(b) {
   if (!b.hasSpec || !isReactive(b)) return "";
@@ -633,13 +634,12 @@ function surfaceMath(b) {
   if (!base) return "";
   const now = surfaceNow(b), here = simulate(plan, b, base.lay, base.arrow);
   if (here.gutter) return "";
-  const name = (s) => (s.polished ? "폴리시" : s.grit === null ? "표면 모름" : `${s.grit}방`);
   const tryAt = (s) => { state.surfaceTry = { id: b.id, now: s }; try { return simulate(plan, b, base.lay, base.arrow); } finally { state.surfaceTry = null; } };
-  const rows = [[1000, false], [2000, false], [3000, false], [4000, false], [GRIT_POLISH, true]].map(([grit, polished]) => ({ grit, polished })).filter((s) => name(s) !== name(now)).map((s) => {
+  const rows = [[1000, false], [2000, false], [3000, false], [4000, false], [GRIT_POLISH, true]].map(([grit, polished]) => ({ grit, polished })).filter((s) => surfaceName(s) !== surfaceName(now)).map((s) => {
     const r = tryAt(s), gap = r.gutter ? null : r.hit - here.hit;
-    return `<div><dt>${name(s)}</dt><dd>${r.gutter ? "거터로 빠져요" : `${Math.round(r.breakFt)}피트에서 꺾이기 시작, 핀 앞에서 ${Math.abs(gap) < 0.25 ? "거의 같은 곳" : `${Math.abs(gap).toFixed(1)}보드 ${gap > 0 ? "더" : "덜"} 꺾여요`}`}</dd></div>`;
+    return `<div><dt>${surfaceName(s)}</dt><dd>${r.gutter ? "거터로 빠져요" : `${Math.round(r.breakFt)}피트에서 꺾이기 시작, 핀 앞에서 ${Math.abs(gap) < 0.25 ? "거의 같은 곳" : `${Math.abs(gap).toFixed(1)}보드 ${gap > 0 ? "더" : "덜"} 꺾여요`}`}</dd></div>`;
   }).join("");
-  return `<h3>이 레인에서는</h3><p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. 지금 표면(${name(now)})의 추천 라인(스탠스 ${base.stand}, 에임스팟 ${base.arrow})에서 그대로 던졌을 때예요. 지금은 ${Math.round(here.breakFt)}피트에서 꺾이기 시작해요.</p><dl class="traits">${rows}</dl><p class="note">계산으로 낸 값이라 실제와 다를 수 있어요. <a href="#lane">패턴 바꾸기</a></p>`;
+  return `<h3>이 레인에서는</h3><p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. 공장 마감 ${esc(b.finish || "자료 없음")}. 지금 표면(${surfaceName(now)})의 추천 라인(스탠스 ${base.stand}, 에임스팟 ${base.arrow})에서 그대로 던졌을 때예요. 지금은 ${Math.round(here.breakFt)}피트에서 꺾이기 시작해요.</p><dl class="traits">${rows}</dl><p class="note">계산으로 낸 값이라 실제와 다를 수 있어요. <a href="#lane">패턴 바꾸기</a></p>`;
 }
 
 function surfaceGuide(b) {
@@ -755,7 +755,9 @@ function traits(b) {
   const out = [];
   const lane = { 솔리드: "오일이 많아도 레인을 일찍 잡아요", 펄: "앞에서는 쭉 밀리다가 뒤에서 꺾여요. 오일이 보통이거나 적을 때 좋아요", 하이브리드: "솔리드와 펄의 중간이에요", 우레탄: "일찍 구르고 완만하게 휘어요. 짧은 패턴이나 컨트롤할 때 좋아요", 폴리에스터: "거의 안 꺾여요. 스페어 잡을 때 써요" }[b.cover];
   if (lane) out.push(["외피", `${b.cover}. ${lane}`]);
-  if (b.grit !== null && isReactive(b)) out.push(["공장 표면", `${b.polished ? "폴리시" : `${b.grit}방`}. ${b.polished ? "오일에서는 미끄러지며 힘을 갖고 가다가, 뒤에서 크게 꺾여요" : b.grit <= 1500 ? "거칠어서 오일에서 일찍 잡혀요. 힘을 먼저 쓰고 뒤는 완만하게 들어와요" : b.grit <= 3000 ? "중간쯤에서 잡히기 시작해요" : "매끈해서 길게 가요. 폴리시만큼 뒤에서 세게 꺾이지는 않아요"}`]);
+  // 제조사가 적은 공장 마감을 그대로 보여 주고, 계산에 쓰는 방수를 옆에 적는다. 방수를 못 읽는 공과 리액티브가 아닌 공은 원문만
+  if (b.finish && !(b.grit !== null && isReactive(b))) out.push(["공장 표면", b.finish]);
+  if (b.grit !== null && isReactive(b)) out.push(["공장 표면", `${b.finish ? `${b.finish} (계산에는 ${b.polished ? "폴리시" : `${b.grit}방`})` : b.polished ? "폴리시" : `${b.grit}방`}. ${b.polished ? "오일에서는 미끄러지며 힘을 갖고 가다가, 뒤에서 크게 꺾여요" : b.grit <= 1500 ? "거칠어서 오일에서 일찍 잡혀요. 힘을 먼저 쓰고 뒤는 완만하게 들어와요" : b.grit <= 3000 ? "중간쯤에서 잡히기 시작해요" : "매끈해서 길게 가요. 폴리시만큼 뒤에서 세게 꺾이지는 않아요"}`]);
   if (b.hasSpec) {
     // 성격을 가르는 기준이 15파운드 값이라, 내 무게가 다르면 그렇다고 적는다
     out.push(["RG", `${b.rg.toFixed(3)}${myWeight() === 15 ? "" : " (15파운드 값)"}. ${b.rg < 2.5 ? "낮은 편이라 일찍 구르기 시작해요" : b.rg <= 2.55 ? "중간 정도예요" : "높은 편이라 길게 가다가 늦게 굴러요"}`]);
@@ -2337,7 +2339,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z276", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z277", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2792,16 +2794,16 @@ function refreshBallCalc() {
 function ballLane(b) {
   const { rows, known, pattern } = oilRows();
   if (!b.hasSpec || !known) return "";
-  // 오일 패턴 화면에서 고른 공이 이 공이면, 거기서 저장하지 않고 옮겨 본 자리까지 같게 보여 준다.
-  // 그때는 '이 라인 자세히 보기'가 공 이름을 다시 써넣지 않는다(옮겨 본 자리는 적혀 있는 이름에 묶여 있어, 이름표가 바뀌면 풀린다)
+  // 오일 패턴 화면에서 고른 공이 이 공이면, 거기서 저장하지 않고 옮겨 본 자리까지 같게 보여 준다
   const plan = lanePlan(state.lane), used = lineToUse(plan, b), same = findBall(state.lane.ball)?.id === b.id, line = same ? tuneLine(used, plan, b) : used;
   if (!line.physics || !line.path || line.noPocket) return "";
+  const now = surfaceNow(b);
   const facts = [["스탠스", line.stand], ["에임스팟", line.arrow], ["브레이크 스팟", line.breakBoard], ...(Number.isFinite(line.breakFt) ? [["꺾이기 시작", `${Math.round(line.breakFt)}피트`]] : []), ...(Number.isFinite(line.angle) ? [["입사각", `${line.angle.toFixed(1)}도`]] : [])];
-  return `<h2>내 레인에서는</h2><p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM.${line.tuned ? " 오일 패턴 화면에서 옮겨 본 자리예요." : line.saved ? " 저장해 둔 내 라인이에요." : ""} <a href="#lane">패턴 바꾸기</a></p>
+  return `<h2>내 레인에서는</h2><p class="note">${esc(pattern.name)}, ${plan.speed}km/h, ${plan.rpm} RPM. 공장 마감 ${esc(b.finish || "자료 없음")}${now.polished || now.grit !== null ? `, 지금 표면 ${surfaceName(now)}` : ""}.${line.tuned ? " 오일 패턴 화면에서 옮겨 본 자리예요." : line.saved ? " 저장해 둔 내 라인이에요." : ""} <a href="#lane">패턴 바꾸기</a></p>
     <div class="ball-lane-body"><figure class="lane-fig"><svg class="lane-svg" viewBox="${-GUTTER} ${top - DECK} ${156 + GUTTER * 2} ${LANE_LEN + DECK}" role="img" aria-label="${esc(b.name)}의 길">
       ${laneGutters()}<rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/><rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>
       <g class="lane-oil">${oilCells(rows)}</g>${laneBoards()}${laneArrows()}${lanePins()}<path class="lane-path" style="stroke:${PATH_COLORS[0]}" d="${pathOf(line.path)}"/></svg></figure>
-    <div><dl class="traits">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>${same ? '<a class="ghost" href="#lane">이 라인 자세히 보기</a>' : `<button type="button" class="ghost" data-pick-lane="${esc(b.label)}">이 라인 자세히 보기</button>`}<p class="note">계산으로 낸 길이라 실제와 다를 수 있어요.</p></div></div>`;
+    <div><dl class="traits">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl><button type="button" class="ghost" data-pick-lane="${esc(b.label)}">이 라인 자세히 보기</button><p class="note">계산으로 낸 길이라 실제와 다를 수 있어요.</p></div></div>`;
 }
 
 function compareLane(a, b) {
@@ -3217,7 +3219,8 @@ $("#detail").addEventListener("click", (e) => {
   }
   const tryLane = e.target.closest("[data-pick-lane]");
   if (tryLane) {
-    state.lane.ball = tryLane.dataset.pickLane;
+    // 이미 그 공이 골라져 있으면 이름을 다시 써넣지 않는다. 옮겨 본 자리는 적혀 있는 이름에 묶여 있어, 이름표가 바뀌면 풀린다
+    if (findBall(state.lane.ball)?.id !== findBall(tryLane.dataset.pickLane)?.id) state.lane.ball = tryLane.dataset.pickLane;
     localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
     location.hash = "lane";
     return;
