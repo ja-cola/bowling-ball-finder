@@ -1485,4 +1485,5 @@ html { -webkit-tap-highlight-color: transparent; }
 .app-ver { margin: 28px 0 0; text-align: center; font-size: 13px; color: var(--ink-3); }
 /* 공 줄의 버튼: 공 이름과 라인 숫자가 작고 흐려 읽기 어려웠다. 글을 키우고, 둘째 줄은 버튼의 글자색을 그대로 써서 또렷하게 한다 */
 .bag-lines strong { font-size: 16px; }
-.bag-lines small, .bag-lines button[aria-pressed="true"] small { font-size: 15px; color: inherit; opacity: 0.82; }
+.bag-lines small, .bag-lines button[aria-pressed="true"] small { font-size: 15px; color: inherit; }
+[data-theme="light"] .bag-lines button[aria-pressed="true"] small { color: inherit; }
