@@ -1451,3 +1451,11 @@ html { -webkit-tap-highlight-color: transparent; }
 /* 돋보기를 숨기는 것은 목록 화면의 규칙과 같은 폭(640 이하)에서만. 컴퓨터의 목록에는 돋보기가 있다 */
 @media (max-width: 640px) { body:has(.loading[data-for="list"]) .tool-search { display: none; } }
 @media (max-width: 520px) { body:has(.loading[data-for="list"]) .top-tools [data-top="help"] { display: inline-flex; } }
+/* 폰의 첫 화면 바로 가기: 두 줄로 쌓이면 공이 화면 아래로 밀린다. 한 줄에 놓고 옆으로 넘긴다(누르는 높이 44px) */
+@media (max-width: 640px) {
+  .quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin-inline: calc(-1 * clamp(16px, 4vw, 44px)); padding-inline: clamp(16px, 4vw, 44px); }
+  .quick::-webkit-scrollbar { display: none; }
+  .quick .quick-line, .quick .quick-line.half { display: flex; align-items: center; gap: 8px; flex: none; min-height: 44px; max-width: 78vw; padding: 0 16px; border-radius: 22px; }
+  .quick .quick-line small { flex: none; }
+  .quick .quick-play { min-height: 44px; padding: 0 18px; border-radius: 22px; }
+}
