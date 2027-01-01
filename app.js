@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z257";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z258";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z257";
+const APP_V = "20261231z258";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -101,8 +101,9 @@ const state = {
 const tip = (key, line, more) => `<details class="tip" data-keep="${key}"${state.open[key] ? " open" : ""}><summary>${line.endsWith(".") ? line : `<span>${line}</span>`} <i></i></summary><p>${more}</p></details>`;
 
 // LSP는 모티브의 표기다(Laser Scan Polish. LSS는 문지른 표면)
-// Rough Buff·Light Buff(Brunswick 계열의 컴파운드), Sheen·Shine, Powerhouse Factory Finish(Ebonite 계열의 폴리시)도 문지른 뒤 광을 낸 표면이다
-const isPolished = (finish) => /polish|compound|gloss|power\s*edge|\bLSP\b|buff|sheen|shine|factory\s*finish|ポリッシュ|コンパウンド/i.test(finish ?? "");
+// Rough Buff·Light Buff(Brunswick 계열의 컴파운드), Shine, Clean N' Sheen·Powerhouse Factory Finish(Ebonite 계열의 폴리시)도 문지른 뒤 광을 낸 표면이다.
+// Storm의 '3000 Sheen'은 폴리시한 뒤 3000방으로 다시 문지른 표면이라 폴리시가 아니다(방수대로 읽는다)
+const isPolished = (finish) => /polish|compound|gloss|power\s*edge|\bLSP\b|buff|clean\s*n.?\s*sheen|shine|factory\s*finish|ポリッシュ|コンパウンド/i.test(finish ?? "");
 
 // 오일 위에서 공이 레인을 잡는 정도(방수별). 같은 공의 표면만 바꿔 던진 시범에 맞췄다: 폴리시 대비 꺾이는 곳이 1000방 2보드, 500방 3~4보드(5피트 일찍), 360방 5보드 안쪽
 // (National Bowling Academy의 두 시범). 그 사이 방수는 로그 눈금으로 이었다. 1이 공을 고르지 않았을 때의 기준이다
@@ -2254,7 +2255,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z257", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z258", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
