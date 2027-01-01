@@ -1459,3 +1459,5 @@ html { -webkit-tap-highlight-color: transparent; }
   .quick .quick-line small { flex: none; }
   .quick .quick-play { min-height: 44px; padding: 0 18px; border-radius: 22px; }
 }
+/* 코어 그림이 있는 줄의 이름: 폰에서는 글 칸이 좁아 'Asymmetrical' 같은 긴 낱말의 끝 글자가 떨어졌다. 글자를 조금 줄여 낱말이 통째로 들어가게 한다(폭 340 이하의 아주 좁은 폰은 칸이 79px뿐이라 그대로 둔다) */
+@media (min-width: 381px) and (max-width: 640px) { .callouts li:has(.core-img) strong { font-size: 19px; } }
