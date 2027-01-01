@@ -1429,3 +1429,9 @@ html { -webkit-tap-highlight-color: transparent; }
 .vs-key.paths small { grid-column: 2; font-size: 14px; font-weight: 400; color: var(--ink-2); }
 #my-paths-sec .lane-fig { margin: 0 auto; max-width: 300px; }
 #my-paths-sec .lane-path, .vs-lane .lane-path { stroke-width: 2.2; stroke-linecap: round; }
+#intro-style h3 { margin: 18px 0 8px; font-size: 17px; }
+.intro-styles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.intro-styles button { min-height: 48px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font-size: 16px; font-weight: 600; cursor: pointer; }
+.intro-styles button[aria-pressed="true"] { background: var(--action); border-color: var(--action); color: var(--on-action); }
+#intro-style .note { margin: 10px 0 0; }
+#intro-style .intro-fix { display: block; margin: 10px 0 4px; min-height: 48px; line-height: 48px; text-align: center; border-radius: 14px; text-decoration: none; }

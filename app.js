@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z266";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z267";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z266";
+const APP_V = "20261231z267";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -485,7 +485,7 @@ function balanceNote(speed, rpm) {
   const range = b.low >= 100 && b.high <= 650 ? `구속 ${speed}km/h면 회전수 ${b.low}~${b.high} RPM쯤이 균형이에요. ` : "";
   return tip("balance", BALANCE_TEXT[b.kind], `${range}추천이 공을 고를 때 쓰는 계산과 같은 기준이에요. 같은 비율이면 구속이 회전수보다 꺾임을 훨씬 크게 바꿔서(USBC 투구 로봇 실험) 범위가 넓어요. 어림값이에요.`);
 }
-const profileNote = () => (hasProfile() ? "적어 뒀어요. 오일 패턴 화면이 이 값으로 시작해요." : "둘 다 적어 두면 오일 패턴 화면이 이 값으로 시작해요.");
+const profileNote = () => (rpmGuessed() ? guessNote() : hasProfile() ? "적어 뒀어요. 오일 패턴 화면이 이 값으로 시작해요." : "둘 다 적어 두면 오일 패턴 화면이 이 값으로 시작해요.");
 
 // 목록 위에, 지금 걸려 있는 필터를 하나씩 뺄 수 있는 칩으로 보여 준다
 const SORT_NAMES = { old: "오래된순", "rg-asc": "RG 낮은 순", "rg-desc": "RG 높은 순", "diff-asc": "Diff 낮은 순", "diff-desc": "Diff 높은 순", "hook-asc": "훅성 낮은 순", "hook-desc": "훅성 높은 순", "late-asc": "일찍 도는 순", "late-desc": "뒤에서 도는 순", "price-asc": "가격 낮은 순", "price-desc": "가격 높은 순" };
@@ -1440,6 +1440,7 @@ function myLineBox(line, ball) {
 // 오일 화면의 구속·회전수가 My Bag에 적어 둔 값과 같은지 알려 주고, 다르면 되돌리는 버튼을 준다
 function laneProfileNote() {
   const v = state.lane;
+  if (rpmGuessed() && Number(v.rpm) === Number(state.profile.rpm)) return `<p class="note wide" id="guess-note">${guessNote()}</p>`;
   if (!hasProfile()) return '<p class="note wide">My Bag에 적어 두면 자동으로 들어와요.</p>';
   return Number(v.speed) === Number(state.profile.speed) && Number(v.rpm) === Number(state.profile.rpm) ? '<p class="note wide">My Bag에 적어 둔 값이에요.</p>' : `<button type="button" class="ghost wide" data-act="use-profile">My Bag에 적어 둔 값으로 되돌리기 (구속 ${esc(state.profile.speed)}, 회전수 ${esc(state.profile.rpm)})</button>`;
 }
@@ -2300,7 +2301,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z266", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z267", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3354,6 +3355,8 @@ $("#bagbar").addEventListener("input", (e) => {
   const key = { "me-speed": "speed", "me-rpm": "rpm" }[e.target.id];
   if (!key) return;
   state.profile[key] = e.target.value;
+  // 회전수를 직접 적으면 스타일로 넣은 어림값이 아니다
+  if (key === "rpm") delete state.profile.guess;
   localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
   if (Number(e.target.value) > 0) {
     state.lane[key] = e.target.value;
@@ -3589,7 +3592,7 @@ document.addEventListener("click", (e) => {
 
 document.querySelector(".top-tools").addEventListener("click", (e) => {
   const act = e.target.closest("[data-top]")?.dataset.top;
-  if (act === "help") $("#intro").showModal();
+  if (act === "help") openIntro();
   else if (act === "wish") {
     const show = () => glideTo($("#wish-sec"));
     if (location.hash === "#bag") show();
@@ -3608,11 +3611,54 @@ document.querySelector(".top-tools").addEventListener("click", (e) => {
 });
 
 // 열거나 새로 고칠 때마다 사용법을 띄운다. '오늘 하루 안 보기'를 누른 날에만 안 나온다. 받은 링크로 들어왔을 때는 그 내용을 먼저 보여 준다
-function showIntro() {
-  if (/^#(save|bag)=/.test(location.hash) || localStorage.getItem(INTRO_KEY) === dayText(0)) return;
+// 투구 스타일로 넣는 회전수의 시작값(RPM). 잰 통계가 아니라 어림이다: 아대는 스트로커(200~300)와 비슷하거나 낮다는 주인의 말로,
+// 덤리스와 투핸드는 유형별 안내 범위(크랭커 400~600+, 투핸드 500~700+)의 아래쪽으로 잡았다. 같은 스타일이어도 사람마다 다르다
+const STYLES = [["wrist", "아대", 230], ["thumbless", "덤리스", 430], ["two", "투핸드", 520]];
+const styleOf = () => STYLES.find(([key]) => key === state.profile.style);
+// 회전수가 스타일로 넣은 어림값 그대로인지(직접 적거나 재면 아니다)
+const rpmGuessed = () => Boolean(state.profile.guess && styleOf() && Number(state.profile.rpm) === styleOf()[2]);
+const guessNote = () => `회전수 ${styleOf()[2]} RPM은 투구 스타일(${styleOf()[1]})로 넣은 어림값이에요. 같은 스타일이어도 사람마다 달라요. 재 보고 꼭 바꿔 주세요.`;
+// 안내 창의 스타일 칸: 회전수를 직접 적어 둔 사람에게는 묻지 않는다
+function introStyle() {
+  if (Number(state.profile.rpm) > 0 && !rpmGuessed()) return "";
+  const picked = rpmGuessed() ? state.profile.style : state.profile.style === "none" ? "none" : "";
+  return `<h3>어떻게 던지세요?</h3><div class="intro-styles" role="group" aria-label="투구 스타일">${[...STYLES, ["none", "잘 모르겠어요"]].map(([key, name]) => `<button type="button" data-style="${key}" aria-pressed="${picked === key}">${name}</button>`).join("")}</div>
+    ${rpmGuessed() ? `<p class="note">${guessNote()}</p><a class="ghost intro-fix" href="#bag" data-intro="close">My Bag에서 내 구속·회전수 적기</a>` : '<p class="note">고르면 회전수를 어림으로 넣어 둬요. 구속은 스타일로 알 수 없어서 그대로 둬요.</p>'}`;
+}
+function openIntro() {
+  $("#intro-style").innerHTML = introStyle();
   $("#intro").showModal();
 }
+function pickStyle(key) {
+  // 스타일을 바꾸기 전에, 지금 회전수가 스타일로 넣은 어림값인지 봐 둔다
+  const style = STYLES.find(([k]) => k === key), guessed = rpmGuessed();
+  state.profile.style = key;
+  if (style) {
+    state.profile.rpm = String(style[2]);
+    state.profile.guess = true;
+    state.lane.rpm = String(style[2]);
+    localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
+  } else if (guessed) {
+    // 잘 모르겠어요: 어림으로 넣었던 값을 뺀다
+    delete state.profile.rpm;
+    delete state.profile.guess;
+    state.lane.rpm = String(LANE_DEFAULT.rpm);
+    localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
+  }
+  localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
+  $("#intro-style").innerHTML = introStyle();
+  if ($("#me-rpm")) { $("#me-rpm").value = state.profile.rpm ?? ""; $("#me-note").textContent = profileNote(); $("#me-sum").textContent = profileLine(); }
+  if ($("#lane-rpm")) $("#lane-rpm").value = state.lane.rpm;
+  refreshLane();
+  refreshBagPaths();
+}
+function showIntro() {
+  if (/^#(save|bag)=/.test(location.hash) || localStorage.getItem(INTRO_KEY) === dayText(0)) return;
+  openIntro();
+}
 $("#intro").addEventListener("click", (e) => {
+  const style = e.target.closest("[data-style]");
+  if (style) { pickStyle(style.dataset.style); return; }
   const act = e.target === e.currentTarget ? "close" : e.target.dataset.intro;
   if (act === "today") localStorage.setItem(INTRO_KEY, dayText(0));
   if (act) $("#intro").close();
@@ -3675,7 +3721,7 @@ async function onMyPage(e) {
     e.target.hidden = true;
     return;
   }
-  if (e.target.closest('[data-act="intro"]')) { $("#intro").showModal(); return; }
+  if (e.target.closest('[data-act="intro"]')) { openIntro(); return; }
   // 아직 0개면 만드는 곳으로 보낸다
   const make = e.target.closest("[data-make]")?.dataset.make;
   if (make) {
