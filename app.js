@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z251";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z252";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z251";
+const APP_V = "20261231z252";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -102,6 +102,29 @@ const tip = (key, line, more) => `<details class="tip" data-keep="${key}"${state
 
 const isPolished = (finish) => /polish|compound|gloss|power\s*edge|ポリッシュ|コンパウンド/i.test(finish ?? "");
 
+// 오일 위에서 공이 레인을 잡는 정도(방수별). 같은 공의 표면만 바꿔 던진 시범에 맞췄다: 폴리시 대비 꺾이는 곳이 1000방 2보드, 500방 3~4보드(5피트 일찍), 360방 5보드 안쪽
+// (National Bowling Academy의 두 시범). 그 사이 방수는 로그 눈금으로 이었다. 1이 공을 고르지 않았을 때의 기준이다
+const GRIT_POLISH = 5500, OIL_GRIP = [[5500, 0.75], [4000, 0.92], [3000, 1.07], [2000, 1.28], [1500, 1.44], [1000, 1.65], [500, 2.5], [360, 3.6]];
+function oilGrip(grit) {
+  const x = Math.log(clamp(grit, 360, GRIT_POLISH));
+  for (let i = 1; i < OIL_GRIP.length; i++) {
+    const [g0, v0] = OIL_GRIP[i - 1], [g1, v1] = OIL_GRIP[i];
+    if (x >= Math.log(g1)) return v0 + (v1 - v0) * (Math.log(g0) - x) / (Math.log(g0) - Math.log(g1));
+  }
+  return OIL_GRIP.at(-1)[1];
+}
+// 같은 방수라도 솔리드가 오일을 조금 더 잘 잡는다(크기는 짐작)
+const COVER_OIL = { 솔리드: 1.1, 하이브리드: 1.05, 펄: 1, 기타: 1.03 };
+// 폴리시한 공은 오일을 벗어난 뒤 더 세게 반응한다(시범의 코치 설명과 주인의 경험. 크기를 잰 자료는 없다). 이만큼 주면 4000방으로 문지른 공보다 조금 더 꺾인다
+const POLISH_DRY = 1.08;
+// 공장 표면의 방수. 폴리시·컴파운드는 표의 가장 매끈한 끝(5500)으로 놓는다. 실제 방수를 뜻하는 값은 아니다
+function gritOf(finish) {
+  if (!finish) return null;
+  if (isPolished(finish)) return GRIT_POLISH;
+  const grits = (finish.match(/\d{3,4}/g) || []).map(Number).filter((n) => n >= 180 && n <= 6000);
+  return grits.length ? grits.at(-1) : null;
+}
+
 function surface(finish) {
   if (!finish) return null;
   const grits = (finish.match(/\d{3,4}/g) || []).map(Number).filter((n) => n >= 180 && n <= 6000);
@@ -127,11 +150,11 @@ function hookMarks(b) {
 }
 const pullTo = (marks, now) => clamp((marks.reduce((sum, [, v]) => sum + v, 0) / marks.length - now) / 2, -1.5, 1.5);
 
-// 라인 계산에서 공이 레인을 잡는 정도: 외피, 매스바이어스, 표면, 등급. Diff와 RG는 움직임 식에 따로 들어가므로 여기에 넣지 않는다
+// 라인 계산에서 공이 마른 레인을 잡는 정도: 외피, 매스바이어스, 등급. 표면은 오일 위에서 잡는 정도(oilGrip)로 따로 들어가고, Diff와 RG는 움직임 식에 따로 들어간다
 // (HOOK에서 그 몫을 빼는 식으로 만들면, 등급 쪽으로 당기며 절반이 된 몫을 통째로 빼게 되어 Diff가 클수록 덜 잡는 것으로 뒤집힌다)
 function grabOf(b) {
   if (b.rg === null || b.diff === null || !isReactive(b)) return null;
-  const raw = (HOOK_COVER[b.cover] ?? 5.3) + Math.min(b.mb ?? 0, 0.03) * 60 + (b.rough === null ? 0 : b.rough - 0.4), marks = hookMarks(b);
+  const raw = (HOOK_COVER[b.cover] ?? 5.3) + Math.min(b.mb ?? 0, 0.03) * 60, marks = hookMarks(b);
   return marks.length ? raw + pullTo(marks, raw) : raw;
 }
 
@@ -175,12 +198,14 @@ const PAPERS = [
   ["입사각과 스트라이크 확률: USBC 공 움직임 연구 (2008)", "https://images.bowl.com/bowl/media/legacy/internap/bowl/equipandspecs/pdfs/BallMotionASQ.pdf"],
   ["평균 200점 볼러의 스트라이크 비율: Bowling This Month", "https://www.bowlingthismonth.com/bowling-tips/breaking-down-barriers-plotting-a-course-for-220/"],
   ["PBA 투어 스트라이크 비율(2024): BowlingLife", "https://bowlinglife.eu/odds-of-bowling-a-300-game"],
+  ["같은 공의 표면만 바꿔 던진 시범: National Bowling Academy", "https://www.nationalbowlingacademy.com/video/ball-reaction-surface-adjustments-016738/"],
+  ["굴리면 변하는 표면(레인 샤인) 측정: National Bowling Academy", "https://www.nationalbowlingacademy.com/video/lane-shine-important-017681/"],
 ];
 
 function physicsMath(line, plan) {
   const row = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
   const launch = Math.atan2((line.lay - line.arrow) * 0.02703, 4.572) * 180 / Math.PI;
-  return `<h3>추천 라인</h3>${tip("how-line", "어떻게 고르나요", "오일 양으로 보드마다 마찰을 정하고, 공이 미끄러지다 구르는 움직임을 계산해요. 에임스팟이 1보드쯤 빗나가도 스트라이크가 잘 나오는 라인을 골라요. 스트라이크 확률은 공이 핀에 닿는 자리와 각도로 USBC 핀 실험에서 찾은 값이에요.")}
+  return `<h3>추천 라인</h3>${tip("how-line", "어떻게 고르나요", "오일 양으로 보드마다 마찰을 정하고, 공이 미끄러지다 구르는 움직임을 계산해요. 공의 표면이 거칠수록 오일 위에서 일찍 잡히고, 폴리시한 공은 오일을 벗어난 뒤 더 세게 꺾이는 것으로 봐요. 에임스팟이 1보드쯤 빗나가도 스트라이크가 잘 나오는 라인을 골라요. 스트라이크 확률은 공이 핀에 닿는 자리와 각도로 USBC 핀 실험에서 찾은 값이에요.")}
     <dl class="sum">${row("파울 라인에서 공 놓는 곳", `${line.lay}번`)}${row(`15피트에서 에임스팟(출발각 ${launch.toFixed(1)}도)`, `${line.arrow}번`)}${row(`오일을 벗어나는 곳${plan.board >= 1 ? `(31의 법칙으로는 ${plan.board}번)` : ""}`, `${line.exit.toFixed(1)}번`)}${row(`가장 바깥으로 가는 곳, ${Math.round(line.breakFt)}피트`, `${line.breakBoard}번`)}${row("곧게 갔을 때보다 꺾인 양", `${line.hook.toFixed(1)}보드`)}${row(`핀에 맞는 곳(입사각 ${line.angle.toFixed(1)}도)`, `${line.hit.toFixed(1)}번`)}
       <div class="total"><dt>스탠스: 공 놓는 곳 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 드리프트 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
     ${tip("how-check", "얼마나 정확한가요", "로봇 실험과 비교하면 꺾인 양은 11.5보드(실제 12.2), 입사각은 4.11도(실제 4.26)예요. 평평한 패턴에서는 2.6보드쯤 차이 났어요. 레인 재질과 지공은 넣지 못했으니 쳐 보면서 맞추세요.")}
@@ -261,6 +286,7 @@ function prepare(all, cores) {
     b.recent = Number(b.year) >= 2020;
     b.hasSpec = b.rg !== null && b.diff !== null;
     b.rough = surface(b.finish);
+    b.grit = gritOf(b.finish);
     b.hook = hookIndex(b);
     b.grab = grabOf(b);
     // 등급은 근거가 있는 것만 쓴다(제조사·총판의 분류, 같은 시리즈의 분류). HOOK 점수로 짐작하지 않는다
@@ -681,6 +707,7 @@ function traits(b) {
   const out = [];
   const lane = { 솔리드: "오일이 많아도 레인을 일찍 잡아요", 펄: "앞에서는 쭉 밀리다가 뒤에서 꺾여요. 오일이 보통이거나 적을 때 좋아요", 하이브리드: "솔리드와 펄의 중간이에요", 우레탄: "일찍 구르고 완만하게 휘어요. 짧은 패턴이나 컨트롤할 때 좋아요", 폴리에스터: "거의 안 꺾여요. 스페어 잡을 때 써요" }[b.cover];
   if (lane) out.push(["외피", `${b.cover}. ${lane}`]);
+  if (b.grit !== null && isReactive(b)) out.push(["공장 표면", `${b.grit >= 5000 ? "폴리시" : `${b.grit}방`}. ${b.grit >= 5000 ? "오일에서는 미끄러지며 힘을 갖고 가다가, 뒤에서 크게 꺾여요" : b.grit <= 1500 ? "거칠어서 오일에서 일찍 잡혀요. 힘을 먼저 쓰고 뒤는 완만하게 들어와요" : b.grit <= 3000 ? "중간쯤에서 잡히기 시작해요" : "매끈해서 길게 가요. 폴리시만큼 뒤에서 세게 꺾이지는 않아요"}`]);
   if (b.hasSpec) {
     // 성격을 가르는 기준이 15파운드 값이라, 내 무게가 다르면 그렇다고 적는다
     out.push(["RG", `${b.rg.toFixed(3)}${myWeight() === 15 ? "" : " (15파운드 값)"}. ${b.rg < 2.5 ? "낮은 편이라 일찍 구르기 시작해요" : b.rg <= 2.55 ? "중간 정도예요" : "높은 편이라 길게 가다가 늦게 굴러요"}`]);
@@ -1281,7 +1308,7 @@ function fixKey(x) {
 const feels = new Map();
 function feelFor(plan, ball, stand, arrow, goal) {
   const oil = oilRows().pattern;
-  const key = JSON.stringify([tuneKey(), ball?.id, stand, arrow, goal, oil?.f, oil?.r, footGap(), walkDrift(), rollAxis()]);
+  const key = JSON.stringify([tuneKey(), ball?.id, ball && gritNow(ball), stand, arrow, goal, oil?.f, oil?.r, footGap(), walkDrift(), rollAxis()]);
   if (feels.has(key)) return feels.get(key);
   // 거터로 빠지면 마지막으로 있던 보드를 본다
   const hit = (f) => { const r = simulate(plan, ball, layOf(stand, arrow), arrow, rollAxis(), f); return r.gutter ? r.path.at(-1)[1] : r.hit; };
@@ -1678,7 +1705,27 @@ function laneFriction(pattern, length) {
 // 외피와 표면이 레인을 잡는 정도. RG와 디퍼렌셜은 움직임 식에 따로 들어간다
 const gripOf = (b) => (b ? clamp(0.55 + 0.075 * (b.grab ?? ((COVER_BASE[b.cover] ?? 5.5) + (b.rough === null ? 0 : (b.rough - 0.4) * 2.4))), 0.55, 1.3) : 1);
 // 전광판 구속은 레인 중간에서 재므로 놓는 순간은 조금 더 빠르다
-const shotOf = (plan, ball, axis) => ({ speed: plan.speed * 1.05, rpm: plan.rpm, axis, rg: ball?.rg ?? 2.5, diff: ball?.diff ?? 0.045, grip: gripOf(ball), length: plan.length });
+// 공 메모에서 고른 지금 표면: ""(공장 표면 그대로), 방수, "polish". 예전에 글로 적어 둔 것도 읽는다
+const SURFACES = [["", "공장 표면 그대로"], ["500", "500방"], ["1000", "1000방"], ["1500", "1500방"], ["2000", "2000방"], ["3000", "3000방"], ["4000", "4000방"], ["polish", "폴리시"]];
+function surfacePick(text) {
+  if (!text) return "";
+  if (/polish|폴리|광택/i.test(text)) return "polish";
+  const grit = Number(text.match(/\d{3,4}/)?.[0]);
+  return grit ? SURFACES.slice(1, -1).map(([v]) => v).reduce((a, b) => (Math.abs(Math.log(b / grit)) < Math.abs(Math.log(a / grit)) ? b : a)) : "";
+}
+// 지금 표면의 방수: 공 메모에서 고른 것이 있으면 그것, 없으면 공장 표면.
+// 굴리면 표면이 매끈해지지만(2500방이 한 게임 만에 4300방으로 재인 측정이 하나 있다) 공 하나의 실험이라 자동으로 고쳐 넣지 않는다. 쓰는 사람이 지금 표면을 고른다
+function gritNow(b) {
+  const pick = surfacePick(state.notes[b.id]?.surface);
+  return pick === "polish" ? GRIT_POLISH : Number(pick) || b.grit;
+}
+function shotOf(plan, ball, axis) {
+  const grit = ball ? gritNow(ball) : null, grip = gripOf(ball) * (grit !== null && grit >= 5000 ? POLISH_DRY : 1);
+  // 표면을 모르면 오일 위에서도 마른 데와 같은 정도로 잡는 것으로 본다
+  return { speed: plan.speed * 1.05, rpm: plan.rpm, axis, rg: ball?.rg ?? 2.5, diff: ball?.diff ?? 0.045, grip, gripOil: grit === null ? grip : oilGrip(grit) * (COVER_OIL[ball.cover] ?? 1), length: plan.length };
+}
+// 이 레인이 계산보다 공을 더 잡는 정도(feel)는 오일 위와 마른 데에 똑같이 곱한다
+const felt = (shot, feel) => ({ ...shot, grip: shot.grip * feel, gripOil: shot.gripOil * feel });
 
 // 정한 자리와 겨냥으로 던졌을 때 공이 가는 길
 // feel: 방금 맞은 걸 보고 알게 된, 이 레인이 계산보다 공을 더 잡는 정도
@@ -1686,7 +1733,7 @@ const shotOf = (plan, ball, axis) => ({ speed: plan.speed * 1.05, rpm: plan.rpm,
 function simulate(plan, ball, lay, arrow, axis = rollAxis(), feel = 1, shift = 0) {
   const { pattern } = oilRows(), path = [];
   const shot = shotOf(plan, ball, axis);
-  const r = rollOnLane(laneFriction(pattern, plan.length), { ...shot, grip: shot.grip * feel, lay, arrow }, path);
+  const r = rollOnLane(laneFriction(pattern, plan.length), { ...felt(shot, feel), lay, arrow }, path);
   return { physics: true, path: shift ? path.map(([ft, board]) => [ft, board + shift * (ft / 60) ** 2]) : path, gutter: Boolean(r.gutter), hit: r.board + shift, angle: r.angle, exit: r.exit, breakBoard: r.gutter ? 0 : Math.round(r.low), breakFt: r.lowFt, hook: r.gutter ? null : r.board + shift - (lay - (lay - arrow) * 4) };
 }
 
@@ -1694,7 +1741,7 @@ function simulate(plan, ball, lay, arrow, axis = rollAxis(), feel = 1, shift = 0
 const AIM_MISS = 0.55;
 const oddsAt = (plan, ball, lay, arrow, feel = 1, shift = 0) => {
   const shot = shotOf(plan, ball, rollAxis());
-  return strikeOdds(laneFriction(oilRows().pattern, plan.length), { ...shot, grip: shot.grip * feel, lay, arrow }, AIM_MISS, shift);
+  return strikeOdds(laneFriction(oilRows().pattern, plan.length), { ...felt(shot, feel), lay, arrow }, AIM_MISS, shift);
 };
 
 const lineCache = new Map();
@@ -2196,7 +2243,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z251", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z252", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3225,7 +3272,7 @@ $("#bagbar").addEventListener("input", (e) => {
 const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 
 // 공마다 적는 지공 메모. 지공은 라인 계산에 쓰지 않는다(USBC 시험에서 핀-PAP 3 3/8인치와 5인치가 거의 같게 굴렀다)
-const NOTE_FIELDS = [["pap", "PAP", "예: 옆 5 1/4, 위 3/8", 40], ["layout", "레이아웃", "예: 5 x 4 x 2", 40], ["surface", "지금 표면", "예: 2000방, 폴리시 한 번", 40], ["memo", "메모", "지공한 날처럼 남길 것", 200]];
+const NOTE_FIELDS = [["pap", "PAP", "예: 옆 5 1/4, 위 3/8", 40], ["layout", "레이아웃", "예: 5 x 4 x 2", 40], ["surface", "지금 표면", "", 40], ["memo", "메모", "지공한 날처럼 남길 것", 200]];
 
 // 표면 손질은 스톰 60~80게임, 모티브 50게임쯤, 기름 빼기는 30~50게임마다가 권장이라 가장 이른 때에 알린다
 const CARE = [["sand", "표면 손질", "손질했어요"], ["oil", "기름 빼기", "기름 뺐어요"]];
@@ -3272,10 +3319,11 @@ function noteCard(id) {
   // PAP는 손에서 나오는 값이라 보통 공마다 같다. 다른 공에 적었으면 가져온다
   const pap = note && "pap" in note ? "" : Object.values(state.notes).find((x) => x.pap)?.pap ?? "";
   const field = ([key, label, hint, max]) => {
+    if (key === "surface") return `<label>${label}<select data-note="surface">${SURFACES.map(([v, t]) => `<option value="${v}"${v === surfacePick(note?.surface) ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
     const value = esc(note?.[key] ?? (key === "pap" ? pap : "")), common = `data-note="${key}" maxlength="${max}" placeholder="${hint}" autocomplete="off" spellcheck="false"`;
     return `<label>${label}${key === "memo" ? `<textarea rows="2" ${common}>${value}</textarea>` : `<input type="text" ${common} value="${value}">`}</label>`;
   };
-  return `<div class="drill"><h2>지공 메모</h2>${NOTE_FIELDS.map(field).join("")}<p class="note" id="drill-note" aria-live="polite">${pap ? "PAP는 다른 공에 적은 걸 가져왔어요." : "적으면 바로 저장돼요. 추천 라인은 바뀌지 않아요."}</p></div>`;
+  return `<div class="drill"><h2>지공 메모</h2>${NOTE_FIELDS.map(field).join("")}<p class="note" id="drill-note" aria-live="polite">${pap ? "PAP는 다른 공에 적은 걸 가져왔어요." : "적으면 바로 저장돼요. 지금 표면을 고르면 라인을 그 표면으로 계산해요. 문지른 표면은 굴리면 금방 매끈해지니, 오래 안 문질렀으면 더 높은 방수로 골라 두세요."}</p></div>`;
 }
 
 function onNote() {

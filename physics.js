@@ -33,9 +33,10 @@ export function frictionMap(film, length, { half, base } = { half: 5, base: 0.9 
 }
 
 // lay: 파울 라인의 공 위치, arrow: 15피트의 위치(보드). 안쪽으로 꺾이는 쪽이 보드가 커지는 쪽
-export function rollBall(mu, { lay, arrow, speed, rpm, axis, rg, diff, grip, length = 0 }, trace) {
+// grip: 마른 데서 공이 레인을 잡는 정도, gripOil: 오일 위에서 잡는 정도(표면이 거칠수록 크다). 둘이 같으면 어디서나 같은 정도로 잡는다
+export function rollBall(mu, { lay, arrow, speed, rpm, axis, rg, diff, grip, gripOil = grip, length = 0 }, trace) {
   const v0 = speed / 3.6, w = rpm * Math.PI / 30, a = axis * Math.PI / 180, k2 = (rg * INCH) ** 2;
-  const launch = Math.atan2((lay - arrow) * BOARD, 15 * FT), dt = 0.004, factor = grip * (1 + FLARE * (diff - 0.035));
+  const launch = Math.atan2((lay - arrow) * BOARD, 15 * FT), dt = 0.004, flare = 1 + FLARE * (diff - 0.035);
   let x = lay * BOARD, y = 0, vx = -v0 * Math.sin(launch), vy = v0 * Math.cos(launch), wx = -w * Math.cos(a + launch), wy = w * Math.sin(a + launch);
   let low = lay, lowFt = 0, exit = lay;
   for (let i = 0; i < 1200; i++) {
@@ -53,7 +54,9 @@ export function rollBall(mu, { lay, arrow, speed, rpm, axis, rg, diff, grip, len
     }
     const row = mu[Math.min(38, Math.max(0, Math.round(board) - 1))];
     const sx = vx - R * wy, sy = vy + R * wx, s = Math.hypot(sx, sy);
-    const f = row[Math.min(row.length - 1, Math.floor(ft * 2))] * factor * G * Math.min(1, s / 0.08) / Math.max(s, 1e-9);
+    // 그 자리에 오일이 덮인 만큼(0 마름 ~ 1 오일) 두 정도를 섞는다
+    const here = row[Math.min(row.length - 1, Math.floor(ft * 2))], oily = (MU_DRY - here) / (MU_DRY - MU_OIL);
+    const f = here * (grip + (gripOil - grip) * oily) * flare * G * Math.min(1, s / 0.08) / Math.max(s, 1e-9);
     const ax = -f * sx, ay = -f * sy;
     wx += R * ay / k2 * dt; wy -= R * ax / k2 * dt; vx += ax * dt; vy += ay * dt; x += vx * dt; y += vy * dt;
   }
