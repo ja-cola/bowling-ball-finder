@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z253";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z255";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z253";
+const APP_V = "20261231z255";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -100,7 +100,8 @@ const state = {
 // 처음에는 한 줄만 보이고, 흐린 '자세히'를 누르면 나머지가 나온다. 문장이 아니라 제목이면 제목째 흐리게 둔다
 const tip = (key, line, more) => `<details class="tip" data-keep="${key}"${state.open[key] ? " open" : ""}><summary>${line.endsWith(".") ? line : `<span>${line}</span>`} <i></i></summary><p>${more}</p></details>`;
 
-const isPolished = (finish) => /polish|compound|gloss|power\s*edge|ポリッシュ|コンパウンド/i.test(finish ?? "");
+// LSP는 모티브의 표기다(Laser Scan Polish. LSS는 문지른 표면)
+const isPolished = (finish) => /polish|compound|gloss|power\s*edge|\bLSP\b|ポリッシュ|コンパウンド/i.test(finish ?? "");
 
 // 오일 위에서 공이 레인을 잡는 정도(방수별). 같은 공의 표면만 바꿔 던진 시범에 맞췄다: 폴리시 대비 꺾이는 곳이 1000방 2보드, 500방 3~4보드(5피트 일찍), 360방 5보드 안쪽
 // (National Bowling Academy의 두 시범). 그 사이 방수는 로그 눈금으로 이었다. 1이 공을 고르지 않았을 때의 기준이다
@@ -115,6 +116,8 @@ function oilGrip(grit) {
 }
 // 같은 방수라도 솔리드가 오일을 조금 더 잘 잡는다(크기는 짐작)
 const COVER_OIL = { 솔리드: 1.1, 하이브리드: 1.05, 펄: 1, 기타: 1.03 };
+// 오일을 벗어난 뒤 반응하는 세기는 외피에 따라 다르다: 펄이 끝에서 가장 크게 꺾이고 솔리드가 가장 완만하다(주인의 경험. 크기를 잰 자료는 없다)
+const COVER_DRY = { 펄: 1.05, 하이브리드: 1.025, 솔리드: 1, 기타: 1.02 };
 // 폴리시한 공은 오일을 벗어난 뒤 더 세게 반응한다(시범의 코치 설명과 주인의 경험. 크기를 잰 자료는 없다). 이만큼 주면 4000방으로 문지른 공보다 조금 더 꺾인다
 const POLISH_DRY = 1.08;
 // 공장 표면의 방수. 폴리시·컴파운드는 표의 가장 매끈한 끝(5500)으로 놓는다. 실제 방수를 뜻하는 값은 아니다.
@@ -155,7 +158,8 @@ const pullTo = (marks, now) => clamp((marks.reduce((sum, [, v]) => sum + v, 0) /
 // (HOOK에서 그 몫을 빼는 식으로 만들면, 등급 쪽으로 당기며 절반이 된 몫을 통째로 빼게 되어 Diff가 클수록 덜 잡는 것으로 뒤집힌다)
 function grabOf(b) {
   if (b.rg === null || b.diff === null || !isReactive(b)) return null;
-  const raw = (HOOK_COVER[b.cover] ?? 5.3) + Math.min(b.mb ?? 0, 0.03) * 60, marks = hookMarks(b);
+  // 외피 종류는 여기에 넣지 않는다(오일 위에서는 COVER_OIL, 끝에서 꺾이는 각은 COVER_DRY로 따로 들어간다). 5.45는 HOOK의 외피 출발값들의 가운데다
+  const raw = 5.45 + Math.min(b.mb ?? 0, 0.03) * 60, marks = hookMarks(b);
   return marks.length ? raw + pullTo(marks, raw) : raw;
 }
 
@@ -1710,9 +1714,10 @@ const gripOf = (b) => (b ? clamp(0.55 + 0.075 * (b.grab ?? ((COVER_BASE[b.cover]
 // 공 메모에서 고른 지금 표면: ""(공장 표면 그대로), 방수, "polish". 예전에 글로 적어 둔 것도 읽는다
 const SURFACES = [["", "공장 표면 그대로"], ["500", "500방"], ["1000", "1000방"], ["1500", "1500방"], ["2000", "2000방"], ["3000", "3000방"], ["4000", "4000방"], ["5000", "5000방"], ["polish", "폴리시"]];
 function surfacePick(text) {
-  if (!text) return "";
+  if (!text || text === "factory") return "";
   if (/polish|폴리|광택/i.test(text)) return "polish";
-  const grit = Number(text.match(/\d{3,4}/)?.[0]);
+  // '1,000방'처럼 쉼표를 넣어 적은 것도 읽는다
+  const grit = Number(text.replaceAll(",", "").match(/\d{3,4}/)?.[0]);
   return grit ? SURFACES.slice(1, -1).map(([v]) => v).reduce((a, b) => (Math.abs(Math.log(b / grit)) < Math.abs(Math.log(a / grit)) ? b : a)) : "";
 }
 // 지금 표면의 방수: 공 메모에서 고른 것이 있으면 그것, 없으면 공장 표면.
@@ -1722,7 +1727,7 @@ function surfaceNow(b) {
   return pick === "polish" ? { grit: GRIT_POLISH, polished: true } : pick ? { grit: Number(pick), polished: false } : { grit: b.grit, polished: b.polished };
 }
 function shotOf(plan, ball, axis) {
-  const { grit, polished } = ball ? surfaceNow(ball) : { grit: null, polished: false }, grip = gripOf(ball) * (polished ? POLISH_DRY : 1);
+  const { grit, polished } = ball ? surfaceNow(ball) : { grit: null, polished: false }, grip = gripOf(ball) * (polished ? POLISH_DRY : 1) * (ball ? COVER_DRY[ball.cover] ?? 1 : 1);
   // 표면을 모르면 오일 위에서도 마른 데와 같은 정도로 잡는 것으로 본다
   return { speed: plan.speed * 1.05, rpm: plan.rpm, axis, rg: ball?.rg ?? 2.5, diff: ball?.diff ?? 0.045, grip, gripOil: grit === null ? grip : oilGrip(grit) * (COVER_OIL[ball.cover] ?? 1), length: plan.length };
 }
@@ -2245,7 +2250,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z253", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z255", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3333,6 +3338,8 @@ function onNote() {
   // 지금 표면을 글로 적어 둔 예전 메모는, 고르기를 건드리지 않았으면 적은 그대로 둔다
   const wrote = state.notes[id]?.surface;
   if (wrote && note.surface === surfacePick(wrote)) note.surface = wrote;
+  // 다른 표면을 골랐다가 공장 표면으로 되돌린 것은 값으로 남긴다. 빈칸이면 기록을 되살릴 때 '고른 적 없음'과 구분되지 않아 옛 값이 남는다
+  else if (wrote && note.surface === "") note.surface = "factory";
   // 메모 칸이 아닌 값(게임 수, 손질한 시각)은 그대로 둔다
   const kept = Object.fromEntries(Object.entries(state.notes[id] ?? {}).filter(([key]) => !NOTE_FIELDS.some(([field]) => field === key))), all = { ...kept, ...note };
   if (Object.values(all).some(Boolean)) state.notes[id] = all; else delete state.notes[id];
