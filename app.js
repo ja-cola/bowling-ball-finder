@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z263";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z264";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z263";
+const APP_V = "20261231z264";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -122,8 +122,8 @@ const COVER_OIL = { 솔리드: 1.1, 하이브리드: 1.05, 펄: 1, 기타: 1.03 
 const COVER_DRY = { 펄: 1.05, 하이브리드: 1.025, 솔리드: 1, 기타: 1.02 };
 // 폴리시한 공은 오일을 벗어난 뒤 더 세게 반응한다(시범의 코치 설명과 주인의 경험. 크기를 잰 자료는 없다). 이만큼 주면 4000방으로 문지른 공보다 조금 더 꺾인다
 const POLISH_DRY = 1.08;
-// 표면 표기에 적힌 방수들. '4K Fast'는 4000방이고, 스피너 회전수('300 RPM')는 방수가 아니다
-const gritsIn = (finish) => (finish.replace(/\d[\d,]*\s*rpm/gi, "").replace(/(\d)k\b/gi, "$1000").match(/\d{3,4}/g) || []).map(Number).filter((n) => n >= 180 && n <= 6000);
+// 표면 표기에 적힌 방수들. '4K Fast'는 4000방, '4,000'처럼 쉼표를 넣은 것도 읽는다. 스피너 회전수('300 RPM')는 방수가 아니다
+const gritsIn = (finish) => (finish.replace(/\d[\d,]*\s*rpm/gi, "").replace(/(?<!\d)(\d),(\d{3})(?!\d)/g, "$1$2").replace(/(\d)k\b/gi, "$1000").match(/\d{3,4}/g) || []).map(Number).filter((n) => n >= 180 && n <= 6000);
 // 공이 어디서 도는지(1 일찍 ~ 10 뒤에서). 라인 계산에 쓰는 값으로 어림한다: 표면이 거칠고 솔리드일수록 오일에서 일찍 잡혀 일찍 돌고,
 // 폴리시·펄이고 RG가 높을수록 길게 가다 뒤에서 돈다. 밖에서 잰 값과 견준 지표가 아니다. 표면을 모르는 공과 우레탄·플라스틱은 매기지 않는다
 function lateOf(b) {
@@ -2298,7 +2298,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z263", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z264", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
