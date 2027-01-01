@@ -60,9 +60,9 @@ export function makeRun(rand = Math.random) {
     run.items = run.items.filter((it) => it.y > -0.5);
     return events;
   };
-  // 한 번에 멀리 가면 그 사이에 스친 핀이나 막대를 놓친다. 레인 폭의 0.02씩 잘게 나눠 계산하고, 공도 그 사이를 고르게 옮긴다
+  // 한 번에 멀리 가면(앞으로든 옆으로든) 그 사이에 스친 핀이나 막대를 놓친다. 레인 폭의 0.02씩 잘게 나눠 계산하고, 공도 그 사이를 고르게 옮긴다
   run.update = (dt, wantX) => {
-    const steps = Math.max(1, Math.ceil((run.speed() * dt) / 0.02)), from = run.x, events = [];
+    const from = run.x, events = [], steps = Math.max(1, Math.ceil(Math.max(run.speed() * dt, Math.abs(clamp(wantX, BALL_R, 1 - BALL_R) - from)) / 0.02));
     for (let i = 1; i <= steps; i += 1) events.push(...tick(dt / steps, from + (wantX - from) * (i / steps)));
     return events;
   };
