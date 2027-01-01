@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z267";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z268";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z267";
+const APP_V = "20261231z268";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -2118,6 +2118,8 @@ $("#detail").addEventListener("input", (e) => {
   const { pickNum } = e.target.dataset;
   if (pickNum) {
     state.profile[pickNum] = e.target.value;
+    // 회전수를 직접 적으면 스타일로 넣은 어림값이 아니다
+    if (pickNum === "rpm") delete state.profile.guess;
     if ($("#pick-balance")) $("#pick-balance").innerHTML = balanceNote(state.profile.speed, state.profile.rpm);
     state.lane[pickNum] = e.target.value || LANE_DEFAULT[pickNum];
     localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
@@ -2301,7 +2303,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z267", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z268", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3486,6 +3488,9 @@ async function unpackRecords(code) {
   for (const [key, lo, hi] of [["speed", 15, 36], ["rpm", 100, 650], ["gap", 2, 14], ["axis", 20, 70], ["weight", 13, 16]]) if (numIn(p[key], lo, hi)) profile[key] = numIn(p[key], lo, hi);
   if (p.hand === "left" || p.hand === "right") profile.hand = p.hand;
   if (p.walk === "angle" || p.walk === "straight") profile.walk = p.walk;
+  // 회전수가 스타일로 넣은 어림값이면 그 표시도 함께 옮긴다(그 스타일의 값과 같을 때만)
+  const style = STYLES.find(([key]) => key === p.style);
+  if (style && p.guess === true && profile.rpm === style[2]) { profile.style = p.style; profile.guess = true; }
   const keys = (list) => (list ?? []).filter((k) => known.has(k));
   const notes = Object.fromEntries(balls(Object.keys(data.notes ?? {})).map((id) => [id, Object.fromEntries(NOTE_FIELDS.map(([key, , , max]) => { const v = data.notes[id]?.[key]; return [key, typeof v === "string" ? v.slice(0, max) : ""]; }).concat(["games", "sand", "oil"].flatMap((key) => { const v = numIn(data.notes[id]?.[key], 0, 9999); return v === null ? [] : [[key, v]]; })).concat(["sandAt", "oilAt"].flatMap((key) => { const v = numIn(data.notes[id]?.[key], 1, 4e12); return v === null ? [] : [[key, v]]; })))]));
   return { bag: balls(data.bag), wish: balls(data.wish), lines: merged, notes, profile, patterns: { mine, hidden: keys(data.patterns?.hidden), added: keys(data.patterns?.added) } };
@@ -3523,6 +3528,8 @@ async function renderRestore(code) {
       }
       state.notes[id] = next;
     }
+    // 받은 회전수가 직접 적은 값이면, 이 기기에 남아 있던 '스타일로 넣은 어림값' 표시를 지운다
+    if ("rpm" in got.profile && !got.profile.guess) delete state.profile.guess;
     Object.assign(state.profile, got.profile);
     Object.assign(state.lane, got.profile.speed && { speed: got.profile.speed }, got.profile.rpm && { rpm: got.profile.rpm });
     const p = state.patterns;
@@ -3649,8 +3656,12 @@ function pickStyle(key) {
   $("#intro-style").innerHTML = introStyle();
   if ($("#me-rpm")) { $("#me-rpm").value = state.profile.rpm ?? ""; $("#me-note").textContent = profileNote(); $("#me-sum").textContent = profileLine(); }
   if ($("#lane-rpm")) $("#lane-rpm").value = state.lane.rpm;
+  if ($("#me-balance")) $("#me-balance").innerHTML = balanceNote(state.profile.speed, state.profile.rpm);
   refreshLane();
   refreshBagPaths();
+  // 회전수를 쓰는 다른 화면이 열려 있으면 새 값으로 다시 그린다(안내 창은 그 위에 떠 있다)
+  if (location.hash === "#pick") renderPick();
+  else if (location.hash.startsWith("#vs=")) render();
 }
 function showIntro() {
   if (/^#(save|bag)=/.test(location.hash) || localStorage.getItem(INTRO_KEY) === dayText(0)) return;
