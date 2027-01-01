@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z282";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z283";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z282";
+const APP_V = "20261231z283";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -2339,7 +2339,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z282", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z283", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3076,8 +3076,8 @@ function timeLimit(ms) {
 async function load() {
   const el = $("#detail");
   document.body.dataset.view = "detail";
-  // 불러오는 동안 윗줄 버튼은 곧 열릴 화면에 맞춘다(목록이면 돋보기를 숨기고 ?를 보인다). 그러지 않으면 목록이 뜰 때 버튼이 바뀐다
-  el.innerHTML = `<div class="empty loading" data-for="${location.hash.length > 1 ? "page" : "list"}"><p>공 목록을 불러오고 있어요</p><div class="skel" aria-hidden="true">${"<i></i>".repeat(8)}</div></div>`;
+  // 불러오는 동안 윗줄 버튼은 곧 열릴 화면에 맞춘다. 목록과 My Bag(받은 My Bag 포함)은 목록 화면으로 끝난다. 그러지 않으면 화면이 뜰 때 버튼이 바뀐다
+  el.innerHTML = `<div class="empty loading" data-for="${location.hash.length <= 1 || location.hash === "#bag" || new URLSearchParams(location.hash.slice(1)).has("bag") ? "list" : "page"}"><p>공 목록을 불러오고 있어요</p><div class="skel" aria-hidden="true">${"<i></i>".repeat(8)}</div></div>`;
   try {
     // 자료 다섯 개를 한꺼번에 받는다. index.html이 미리 받기 시작한다
     // 응답이 끝내 안 오는 연결에서는 25초 뒤에 그만두고 이유를 보여 준다(다시 시도한 뒤에도 마찬가지)
