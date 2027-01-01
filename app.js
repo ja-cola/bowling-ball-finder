@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z264";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z265";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z264";
+const APP_V = "20261231z265";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1339,7 +1339,8 @@ function fixKey(x) {
 const feels = new Map();
 function feelFor(plan, ball, stand, arrow, goal) {
   const oil = oilRows().pattern;
-  const key = JSON.stringify([tuneKey(), ball?.id, ball && surfaceNow(ball), stand, arrow, goal, oil?.f, oil?.r, footGap(), walkDrift(), rollAxis()]);
+  // 내 무게를 바꾸면 라인 계산에 쓰는 스펙이 달라지므로 열쇠에 넣는다
+  const key = JSON.stringify([tuneKey(), ball?.id, ball && specAt(ball), ball && surfaceNow(ball), stand, arrow, goal, oil?.f, oil?.r, footGap(), walkDrift(), rollAxis()]);
   if (feels.has(key)) return feels.get(key);
   // 거터로 빠지면 마지막으로 있던 보드를 본다
   const hit = (f) => { const r = simulate(plan, ball, layOf(stand, arrow), arrow, rollAxis(), f); return r.gutter ? r.path.at(-1)[1] : r.hit; };
@@ -2298,7 +2299,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z264", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z265", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2613,6 +2614,7 @@ document.addEventListener("change", (e) => {
   e.target.value = state.profile.gap;
   localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
   refreshLane();
+  refreshBagPaths();
 });
 
 function onLaneInput(e) {
@@ -3036,6 +3038,8 @@ async function load() {
     // 13~16파운드 스펙. 받으면 열려 있는 공 화면의 스펙 칸에 표를 붙인다
     fetch("data/weights.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((weights) => {
       state.weights = weights;
+      // 내 무게가 15파운드가 아니면 라인 계산이 이 자료를 쓴다. 먼저 그려 둔 라인과 길 그림을 그 무게의 값으로 다시 계산한다
+      if (myWeight() !== 15) { if (document.body.dataset.view !== "list" && $("#lane-out")) refreshLaneKeep(); refreshBagPaths(); }
       // 비교 화면을 먼저 열었으면 15파운드 값이 적혀 있다. 내 무게 값으로 그 칸만 바꾼다
       const vsBody = location.hash.startsWith("#vs=") && $("table.vs tbody");
       if (vsBody && myWeight() !== 15) {
