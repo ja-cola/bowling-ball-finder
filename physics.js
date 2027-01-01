@@ -4,6 +4,8 @@
 // 스트라이크 확률: USBC 핀 캐리 연구(입사각 2, 4, 6도).
 const G = 9.81, R = 0.1085, FT = 0.3048, BOARD = 0.02703, INCH = 0.0254;
 const MU_OIL = 0.004, MU_DRY = 0.145, FLARE = 2;
+// 플레어가 충분해지면 Diff가 더 커도 더 휘지 않는다(USBC 볼러 시험: 0.030과 0.060은 1.3보드·0.4도 차이, 0.060과 0.080은 거의 같음)
+const FLARE_FULL = 0.06;
 export const CENTER = 20;
 
 const STRIKE = {
@@ -36,7 +38,7 @@ export function frictionMap(film, length, { half, base } = { half: 5, base: 0.9 
 // grip: 마른 데서 공이 레인을 잡는 정도, gripOil: 오일 위에서 잡는 정도(표면이 거칠수록 크다). 둘이 같으면 어디서나 같은 정도로 잡는다
 export function rollBall(mu, { lay, arrow, speed, rpm, axis, rg, diff, grip, gripOil = grip, length = 0 }, trace) {
   const v0 = speed / 3.6, w = rpm * Math.PI / 30, a = axis * Math.PI / 180, k2 = (rg * INCH) ** 2;
-  const launch = Math.atan2((lay - arrow) * BOARD, 15 * FT), dt = 0.004, flare = 1 + FLARE * (diff - 0.035);
+  const launch = Math.atan2((lay - arrow) * BOARD, 15 * FT), dt = 0.004, flare = 1 + FLARE * (Math.min(diff, FLARE_FULL) - 0.035);
   let x = lay * BOARD, y = 0, vx = -v0 * Math.sin(launch), vy = v0 * Math.cos(launch), wx = -w * Math.cos(a + launch), wy = w * Math.sin(a + launch);
   let low = lay, lowFt = 0, exit = lay;
   for (let i = 0; i < 1200; i++) {
