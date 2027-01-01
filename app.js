@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z242";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z243";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z242";
+const APP_V = "20261231z243";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -539,7 +539,18 @@ function quickRow() {
   if (state.tab === "bag" || !state.bag.size) return "";
   // 새로 저장한 라인이 맨 앞이다. 누르면 그 패턴과 공으로 오일 패턴 화면을 연다
   const last = state.lines[0];
-  return `${last ? `<button type="button" class="quick-line" data-open-line="0"><small>지난번 라인</small><b>${esc(`${last.pattern}, 스탠스 ${last.stand} / 에임스팟 ${last.arrow}`)}</b></button>` : '<a class="quick-line" href="#lane"><small>오일 패턴</small><b>내 공으로 라인 보기</b></a>'}<button type="button" class="quick-play" data-quick-play>치면서 맞추기</button>`;
+  return `${last ? `<button type="button" class="quick-line" data-open-line="0"><small>지난번 라인</small><b>${esc(`${last.pattern}, 스탠스 ${last.stand} / 에임스팟 ${last.arrow}`)}</b></button>` : '<a class="quick-line" href="#lane"><small>오일 패턴</small><b>내 공으로 라인 보기</b></a>'}<button type="button" class="quick-play" data-quick-play>치면서 맞추기</button>${quickCare()}${quickScores()}`;
+}
+
+// 손질할 때가 된 공은 첫 화면에서 바로 알려 준다(공 화면까지 들어가야 보이면 놓친다). 많으면 둘까지만
+function quickCare() {
+  return bagBalls().map((b) => [b, careDue(b)]).filter(([, due]) => due.length).slice(0, 2).map(([b, due]) => `<a class="quick-line half due" href="#b=${b.id}"><small>${esc(due.join(" · "))} 할 때</small><b>${esc(b.name)}</b></a>`).join("");
+}
+
+// 가장 최근에 적은 점수 셋(최근 것이 앞)
+function quickScores() {
+  const games = state.lines.flatMap((x) => x.games ?? []).sort((a, b) => (b.d ?? "").localeCompare(a.d ?? "") || (b.t ?? b.c ?? 0) - (a.t ?? a.c ?? 0)).slice(0, 3);
+  return games.length ? `<a class="quick-line half" href="#bag"><small>최근 점수</small><b>${games.map((g) => g.s).join(", ")}</b></a>` : "";
 }
 
 function renderList() {
@@ -2114,7 +2125,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z242", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z243", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
