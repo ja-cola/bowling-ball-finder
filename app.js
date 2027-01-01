@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z270";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z271";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z270";
+const APP_V = "20261231z271";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1507,6 +1507,8 @@ function setLine(line) {
   state.unpicked = null;
   // 공은 저장해 둔 번호로 찾는다. 이름이 같은 다른 연식의 공이 있어 이름표는 바뀔 수 있다
   Object.assign(state.lane, line.lane, { ball: state.byId.get(line.ball)?.label ?? line.ballLabel, noBall: !line.ballLabel, tag: line.tag ?? "" });
+  // 회전수를 직접 적었는지는 이 라인을 저장할 때의 것을 따른다(저장본에 없으면 지운다)
+  if (!line.lane.rpmTyped) delete state.lane.rpmTyped;
   const THROW = ["hand", "gap", "walk", "axis"], was = Object.fromEntries(THROW.map((key) => [key, state.profile[key]])), shown = [isLeft(), footGap(), walkDrift(), rollAxis()].join();
   state.profile.hand = line.key[0] === "L" ? "left" : "right";
   // 저장할 때의 퍼스널 넘버, 스텝, 회전 방향으로 되돌린다. 그래야 같은 스탠스가 같은 공 놓는 곳을 뜻한다
@@ -1982,6 +1984,10 @@ const PICK_ASK = [
 ];
 const PICK_LANE = { low: { length: 36, volume: 18 }, mid: { length: 40, volume: 24 }, high: { length: 44, volume: 29 } };
 const PICK_COVER = { smooth: ["솔리드", "우레탄"], sharp: ["펄", "하이브리드"] };
+// '부드럽게'와 '핀 앞에서 확'을 가르는 곳: 일찍 도는 공(4.5 미만)과 뒤에서 도는 공(7 초과)의 가운데
+const LATE_MID = 5.75;
+// 고른 모양에 드는 공인지. 어디서 도는지를 아는 공은 그것으로(문지른 펄은 부드럽게, 폴리시한 솔리드는 확), 모르는 공은 외피 종류로 가른다
+const fitsMove = (b, move) => move === "any" || (b.late === null ? PICK_COVER[move].includes(b.cover) : move === "smooth" ? b.late < LATE_MID : b.late >= LATE_MID);
 const PICK_SHIFT = { main: 0, first: -1, dry: -1.7, control: -1.5 };
 // 컨트롤용: 미드볼 가운데 우레탄이거나, 펄이 아니면서 Diff가 낮고 대칭인 공. Diff가 거의 없는 스페어용 우레탄은 뺀다
 const isControl = (b) => b.hasSpec && b.tier === "미드" && (b.cover === "우레탄" ? b.diff >= 0.012 && b.diff <= 0.05 : ["솔리드", "하이브리드"].includes(b.cover) && b.diff <= 0.04 && !(b.mb >= 0.008) && b.coreType !== "비대칭");
@@ -2014,7 +2020,8 @@ const PICK_LEVEL = { low: 2, mid: 3, high: 4 };
 // 조건에 맞는 정도를 항목별 0~1로 매겨 100점으로 합친다. 모르는 항목은 빼고 나눈다. 비중은 이 페이지가 정했다
 function fitScore(b, plan, target, want, owned) {
   const like = want.use === "control" ? -0.9 : want.move === "smooth" ? -0.8 : want.move === "sharp" ? 0.8 : want.use === "first" || plan.balance > 1.2 ? -0.5 : 0;
-  const shape = clamp((COVER_SHAPE[b.cover] ?? 0) + (b.diff - 0.045) / 0.015 * 0.4 + ((b.mb ?? 0) >= 0.012 ? 0.2 : 0), -1, 1);
+  // 모양의 바탕: 어디서 도는지(표면·외피·RG로 본 late)를 알면 그것, 모르면 외피 종류. 거기에 코어가 셀수록 더 확 꺾이는 쪽으로 더한다
+  const shape = clamp((b.late === null ? COVER_SHAPE[b.cover] ?? 0 : (b.late - LATE_MID) / 4) + (b.diff - 0.045) / 0.015 * 0.4 + ((b.mb ?? 0) >= 0.012 ? 0.2 : 0), -1, 1);
   const level = laneLevel(b.lane), years = (Date.now() - Date.parse(b.released || b.usbc || "2020-01-01")) / 31557600000;
   const gap = owned.length ? Math.min(...owned.map((o) => Math.abs(o.hook - b.hook))) : null;
   const parts = [
@@ -2039,7 +2046,7 @@ function pickResults() {
   // 예산을 골랐는데 가격 자료가 없으면(아직 안 왔거나 못 받음) 걸지 못했다고 보이는 곳에 알린다
   const noPrice = !state.shops && Number(want.budget) > 0 ? '<p class="note price-miss">가격 자료를 받지 못해 예산은 걸지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</p>' : "";
   const pool = state.balls.filter((b) => b.status === "판매 중" && !state.bag.has(b.id) && (!want.brand || b.brand === want.brand) && (!budget || (priceOf(b) !== null && priceOf(b) <= budget))
-    && (spare ? b.cover === "폴리에스터" : b.hasSpec && b.cover !== "폴리에스터" && (want.use === "control" ? isControl(b) : want.move === "any" || PICK_COVER[want.move].includes(b.cover))));
+    && (spare ? b.cover === "폴리에스터" : b.hasSpec && b.cover !== "폴리에스터" && (want.use === "control" ? isControl(b) : fitsMove(b, want.move))));
   const fresh = pool.filter((b) => spare || !owned.some((o) => o.hasSpec && similarity(o, b) >= 95));
   const fits = new Map(spare ? [] : fresh.map((b) => [b.id, fitScore(b, plan, target, want, owned.filter((o) => o.hasSpec))]));
   const best = () => {
@@ -2056,7 +2063,7 @@ function pickResults() {
   const [top, ...rest] = list, gap = top.hook - target;
   const why = spare ? ["플라스틱이라 거의 안 꺾여서, 남은 핀을 곧게 노리기 좋아요."] : [
     `HOOK ${top.hook.toFixed(1)}. 고르신 조건에 맞는 점수 ${target.toFixed(1)}${Math.abs(gap) < 0.25 ? `${josa(target.toFixed(1), "과", "와")} 거의 같아요.` : `보다 조금 ${gap > 0 ? "강해요" : "약해요"}.`}`,
-    `${top.cover}: ${COVER_MOVE[top.cover] ?? "외피 종류가 따로 정해지지 않은 공이에요"}.`,
+    top.late === null ? `${top.cover}: ${COVER_MOVE[top.cover] ?? "외피 종류가 따로 정해지지 않은 공이에요"}.` : `${top.cover}, 공장 표면 ${top.polished ? "폴리시" : `${top.grit}방`}: ${top.late < 4.5 ? "오일에서 일찍 잡혀서 부드럽게 꺾여요" : top.late <= 7 ? "가운데쯤에서 돌기 시작해요" : "멀리 미끄러졌다가 핀 앞에서 꺾여요"}.`,
     ...(plan.balance > 1.2 ? ["구속에 비해 회전이 많으셔서 한 단계 약한 쪽으로 골랐어요."] : plan.balance < 0.85 ? ["회전에 비해 구속이 빠르셔서 한 단계 강한 쪽으로 골랐어요."] : []),
     ...(want.use === "first" ? ["처음 쓰기 쉽게 덜 꺾이고 완만하게 휘는 공을 먼저 골랐어요."] : want.use === "dry" ? ["오일이 줄어도 너무 일찍 꺾이지 않게 약한 공으로 골랐어요."] : want.use === "control" ? ["확 꺾이지 않고 완만하게 휘어서, 보낼 곳을 맞추기 쉬운 미드볼이에요. 대신 스트라이크 힘은 센 공보다 약해요."] : []),
   ];
@@ -2304,7 +2311,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z270", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z271", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3481,7 +3488,7 @@ async function unpackRecords(code) {
   const lines = (data.lines ?? []).map((x) => {
     const ball = state.byId.get(x.ball), board = (v) => numIn(v, 1, 39);
     const games = (Array.isArray(x.games) ? x.games : []).filter((g) => typeof g?.s === "number").map((g) => ({ d: textIn(g.d), s: g.s, ...(Number.isFinite(g.c) && g.c > 0 && { c: g.c }), ...(Number.isFinite(g.t) && g.t > 0 && { t: g.t }) })).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.d) && Number.isInteger(g.s) && g.s >= 0 && g.s <= 300).slice(-60);
-    const lane = { preset: textIn(x.lane?.preset), length: numIn(x.lane?.length, 20, 60), volume: (x.lane?.volume || "") && (numIn(x.lane.volume, 0, 60) ?? ""), ratio: (x.lane?.ratio || "") && (numIn(x.lane.ratio, 0, 100) ?? ""), speed: clamp(Number(x.lane?.speed) || LANE_DEFAULT.speed, 15, 36), rpm: clamp(Number(x.lane?.rpm) || LANE_DEFAULT.rpm, 100, 650), sale: x.lane?.sale !== false, ball: ball?.label ?? "" };
+    const lane = { preset: textIn(x.lane?.preset), length: numIn(x.lane?.length, 20, 60), volume: (x.lane?.volume || "") && (numIn(x.lane.volume, 0, 60) ?? ""), ratio: (x.lane?.ratio || "") && (numIn(x.lane.ratio, 0, 100) ?? ""), speed: clamp(Number(x.lane?.speed) || LANE_DEFAULT.speed, 15, 36), rpm: clamp(Number(x.lane?.rpm) || LANE_DEFAULT.rpm, 100, 650), sale: x.lane?.sale !== false, ball: ball?.label ?? "", ...(x.lane?.rpmTyped === true && { rpmTyped: true }) };
     // 저장할 때의 퍼스널 넘버·스텝·회전 방향도 아는 값만 받는다
     const t = x.throw ?? {}, thrown = { ...(numIn(t.gap, 2, 14) && { gap: numIn(t.gap, 2, 14) }), ...((t.walk === "angle" || t.walk === "straight") && { walk: t.walk }), ...(numIn(t.axis, 20, 70) && { axis: numIn(t.axis, 20, 70) }) };
     const tag = LINE_TAGS.some(([k]) => k && k === x.tag) ? x.tag : "";
