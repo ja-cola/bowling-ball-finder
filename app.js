@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z249";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z250";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z249";
+const APP_V = "20261231z250";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -22,7 +22,7 @@ window.ballogStep = "프로그램 시작";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
-const HOOK_MORE = "공이 휘는 세기를 1~10점으로 매긴 거예요. 회사가 발표한 값이 아니라 외피, 표면, RG, Diff로 계산했어요. 같은 솔리드라도 커버스톡 제품마다 다른 차이는 못 나눠요. 구속이나 회전수, 지공에 따라서도 달라져요.";
+const HOOK_MORE = "공이 휘는 세기를 1~10점으로 매긴 거예요. 회사가 발표한 값이 아니라 Diff, 매스바이어스, RG, 외피, 표면으로 계산하고, 등급이나 회사 권장 레인이 확인된 공은 그쪽으로 절반 당겼어요. 비중은 bowlingball.com의 훅 점수(Perfect Scale) 44개와 등급이 확인된 공 2,041개에 맞췄어요. 같은 솔리드라도 커버스톡 제품마다 다른 차이는 못 나눠요. 구속이나 회전수, 지공에 따라서도 달라져요.";
 const HOOK_SHORT = "HOOK은 임의로 만든 점수라 정확하지 않아요.";
 const BAG_KEY = "bowling-bag";
 const LANE_KEY = "bowling-lane";
@@ -57,6 +57,11 @@ const brandLogo = (brand) => {
 };
 const LANE_DEFAULT = { preset: "jinseung-c", length: 43, volume: 29.9, ratio: 12.27, speed: 26, rpm: 350, sale: true, ball: "" };
 const COVER_BASE = { 솔리드: 6.5, 하이브리드: 6, 펄: 5.2, 기타: 5.5, 우레탄: 3, 폴리에스터: 1 };
+// 리액티브 공의 HOOK 출발값. 외피 종류만으로 갈리는 차이는 작다(2027-01-01에 밖의 평가와 견줘 다시 맞춤. 아래 hookParts의 주석)
+const HOOK_COVER = { 솔리드: 5.6, 하이브리드: 5.5, 펄: 5.3, 기타: 5.3 };
+// 제조사·총판이 나눈 등급이 가리키는 세기. 등급이 확인된 공은 계산한 점수를 이쪽으로 절반 당긴다
+const GRADE_HOOK = { 하이: 7.5, 미드: 5.5, 로우: 3.5, 엔트리: 3.5 };
+const isReactive = (b) => !["우레탄", "폴리에스터"].includes(b.cover);
 const COVER_GAP = {
   "솔리드|하이브리드": 0.6, "하이브리드|펄": 0.6, "솔리드|펄": 1.1,
   "솔리드|기타": 0.5, "하이브리드|기타": 0.4, "펄|기타": 0.5,
@@ -106,7 +111,8 @@ function surface(finish) {
   return clamp((4000 - grits[grits.length - 1]) / 3500, 0, 1);
 }
 
-// 비중은 USBC 공 움직임 연구(2008)의 영향 순서를 따른다: 표면 거칠기와 마찰, 오일 흡수, RG, 디퍼렌셜, 매스바이어스
+// 리액티브 공의 비중은 두 가지 밖의 근거에 함께 맞췄다(2027-01-01): bowlingball.com의 Perfect Scale 훅 점수 44개, 등급(하이·미드·엔트리)이 확인된 공 2,041개.
+// 예전 식(외피 종류와 표면에 큰 점수, 매스바이어스는 0.1점)은 Perfect Scale과의 순위 일치가 0.49였고 이 식은 0.86이다. 우레탄과 플라스틱은 견줄 자료가 없어 예전 비중 그대로 둔다
 const LANE_LEVEL = { 드라이: 1, "미디엄 드라이": 2, 미디엄: 3, "미디엄 헤비": 4, 헤비: 5 };
 // "미디엄~미디엄 헤비"처럼 적힌 권장 레인을 1(드라이)~5(헤비)로 바꾼다
 function laneLevel(lane) {
@@ -115,23 +121,30 @@ function laneLevel(lane) {
 }
 
 function hookParts(b) {
-  const parts = [
-    [`외피 ${b.cover || "미확인"}`, COVER_BASE[b.cover] ?? 5.5],
+  const parts = isReactive(b) ? [
+    [`외피 ${b.cover || "미확인"}`, HOOK_COVER[b.cover] ?? 5.3],
+    [`Diff ${b.diff.toFixed(3)}`, (b.diff - 0.04) * 70],
+    [`RG ${b.rg.toFixed(3)}`, (2.52 - b.rg) * 5.5],
+    ...((b.mb ?? 0) > 0 ? [[`매스바이어스 ${b.mb.toFixed(3)}`, Math.min(b.mb, 0.03) * 60]] : []),
+    ...(b.rough !== null ? [["표면 마감", b.rough - 0.4]] : []),
+  ] : [
+    [`외피 ${b.cover}`, COVER_BASE[b.cover]],
     [`Diff ${b.diff.toFixed(3)}`, (b.diff - 0.04) * 45],
     [`RG ${b.rg.toFixed(3)}`, (2.52 - b.rg) * 15],
     ...((b.mb ?? 0) >= 0.012 ? [[`매스바이어스 ${b.mb.toFixed(3)}`, 0.1]] : []),
     ...(b.rough !== null ? [["표면 마감", (b.rough - 0.4) * 2.4]] : []),
   ];
-  const want = laneLevel(b.lane);
-  if (want === null) return parts;
-  // 회사가 권장 레인을 밝힌 공은 그 판단을 절반 반영한다
+  // 회사가 밝힌 권장 레인과 등급이 가리키는 세기가 있으면, 그 평균 쪽으로 절반 당긴다(우레탄과 플라스틱은 등급으로 당기지 않는다)
+  const want = laneLevel(b.lane), grade = isReactive(b) ? GRADE_HOOK[b.grade] : undefined;
+  const marks = [...(want === null ? [] : [[`회사 권장 레인 ${b.lane}`, 6.43 + 1.67 * (want - 3.26)]]), ...(grade === undefined ? [] : [[`등급 ${b.grade === "로우" ? "엔트리" : b.grade}`, grade]])];
+  if (!marks.length) return parts;
   const now = parts.reduce((sum, [, v]) => sum + v, 0);
-  return [...parts, [`회사 권장 레인 ${b.lane}`, clamp((6.43 + 1.67 * (want - 3.26) - now) / 2, -1.5, 1.5)]];
+  return [...parts, [marks.map(([name]) => name).join(", "), clamp((marks.reduce((sum, [, v]) => sum + v, 0) / marks.length - now) / 2, -1.5, 1.5)]];
 }
 
 function hookIndex(b) {
   if (b.rg === null || b.diff === null) return null;
-  const cap = b.cover === "폴리에스터" ? 2 : b.cover === "우레탄" ? 5.5 : 10;
+  const cap = b.cover === "폴리에스터" || b.grade === "스페어" ? 2 : b.cover === "우레탄" ? 5.5 : 10;
   return clamp(hookParts(b).reduce((s, [, v]) => s + v, 0), 1, cap);
 }
 
@@ -179,7 +192,12 @@ function laneMath(plan, line, ball, shown = line) {
 
 // 위의 계산과 화면의 추천이 다른 까닭: 저장한 라인을 그대로 보여 주거나, 다른 패턴에서 저장한 기본 라인만큼 옮겼다
 function mineMath(calc, shown) {
-  if (shown.saved) return shown.saved.stand === calc.stand && shown.saved.arrow === calc.arrow ? "" : `<h3>내 기록</h3><p class="note">이 패턴과 공으로 저장한 라인(스탠스 ${shown.saved.stand}, 에임스팟 ${shown.saved.arrow})을 보여 드려요. 위의 계산값: 스탠스 ${calc.stand}, 에임스팟 ${calc.arrow}.</p>`;
+  if (shown.saved) {
+    // 저장한 라인에서 더 옮겨 보는 중이면 지금 숫자도 같이 적는다(저장한 자리가 계산과 같아도)
+    const tuned = shown.stand !== shown.saved.stand || shown.arrow !== shown.saved.arrow;
+    if (!tuned && shown.saved.stand === calc.stand && shown.saved.arrow === calc.arrow) return "";
+    return `<h3>내 기록</h3><p class="note">이 패턴과 공으로 저장한 라인(스탠스 ${shown.saved.stand}, 에임스팟 ${shown.saved.arrow})${tuned ? `에서 옮겨 보는 중이에요(지금 스탠스 ${shown.stand}, 에임스팟 ${shown.arrow})` : "을 보여 드려요"}. 위의 계산값: 스탠스 ${calc.stand}, 에임스팟 ${calc.arrow}.</p>`;
+  }
   const moved = shown.moved;
   if (!moved || (!moved.stand && !moved.arrow)) return "";
   return `<h3>내 기록으로 옮김</h3><dl class="sum">
@@ -232,6 +250,8 @@ function prepare(all, cores) {
     b.hasSpec = b.rg !== null && b.diff !== null;
     b.rough = surface(b.finish);
     b.hook = hookIndex(b);
+    // 라인 계산에서 공이 레인을 잡는 정도: HOOK에서 Diff와 RG의 몫을 뺀 것(그 둘은 움직임 식에 따로 들어간다). 외피, 표면, 매스바이어스, 등급이 남는다
+    b.grab = b.hook === null || !isReactive(b) ? null : b.hook - (b.diff - 0.04) * 70 - (2.52 - b.rg) * 5.5;
     // 등급은 근거가 있는 것만 쓴다(제조사·총판의 분류, 같은 시리즈의 분류). HOOK 점수로 짐작하지 않는다
     b.tier = b.grade === "로우" ? "엔트리" : b.grade || (b.cover === "폴리에스터" ? "스페어" : "");
     b.key = [b.name, b.ko, b.brand, b.name, ...(BRAND_KO[b.brand] ?? "").split(" "), b.ko].map(compact).join(" ");
@@ -1645,7 +1665,7 @@ function laneFriction(pattern, length) {
 }
 
 // 외피와 표면이 레인을 잡는 정도. RG와 디퍼렌셜은 움직임 식에 따로 들어간다
-const gripOf = (b) => (b ? clamp(0.55 + 0.075 * ((COVER_BASE[b.cover] ?? 5.5) + (b.rough === null ? 0 : (b.rough - 0.4) * 2.4)), 0.55, 1.3) : 1);
+const gripOf = (b) => (b ? clamp(0.55 + 0.075 * (b.grab ?? ((COVER_BASE[b.cover] ?? 5.5) + (b.rough === null ? 0 : (b.rough - 0.4) * 2.4))), 0.55, 1.3) : 1);
 // 전광판 구속은 레인 중간에서 재므로 놓는 순간은 조금 더 빠르다
 const shotOf = (plan, ball, axis) => ({ speed: plan.speed * 1.05, rpm: plan.rpm, axis, rg: ball?.rg ?? 2.5, diff: ball?.diff ?? 0.045, grip: gripOf(ball), length: plan.length });
 
@@ -2165,7 +2185,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z249", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z250", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
