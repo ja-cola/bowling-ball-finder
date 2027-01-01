@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z250";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z251";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z250";
+const APP_V = "20261231z251";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -120,6 +120,21 @@ function laneLevel(lane) {
   return levels.every(Boolean) ? levels.reduce((a, b) => a + b, 0) / levels.length : null;
 }
 
+// 회사가 밝힌 권장 레인과 등급이 가리키는 세기(우레탄과 플라스틱은 등급을 쓰지 않는다). 있으면 계산한 값을 그 평균 쪽으로 절반 당긴다
+function hookMarks(b) {
+  const want = laneLevel(b.lane), grade = isReactive(b) ? GRADE_HOOK[b.grade] : undefined;
+  return [...(want === null ? [] : [[`회사 권장 레인 ${b.lane}`, 6.43 + 1.67 * (want - 3.26)]]), ...(grade === undefined ? [] : [[`등급 ${b.grade === "로우" ? "엔트리" : b.grade}`, grade]])];
+}
+const pullTo = (marks, now) => clamp((marks.reduce((sum, [, v]) => sum + v, 0) / marks.length - now) / 2, -1.5, 1.5);
+
+// 라인 계산에서 공이 레인을 잡는 정도: 외피, 매스바이어스, 표면, 등급. Diff와 RG는 움직임 식에 따로 들어가므로 여기에 넣지 않는다
+// (HOOK에서 그 몫을 빼는 식으로 만들면, 등급 쪽으로 당기며 절반이 된 몫을 통째로 빼게 되어 Diff가 클수록 덜 잡는 것으로 뒤집힌다)
+function grabOf(b) {
+  if (b.rg === null || b.diff === null || !isReactive(b)) return null;
+  const raw = (HOOK_COVER[b.cover] ?? 5.3) + Math.min(b.mb ?? 0, 0.03) * 60 + (b.rough === null ? 0 : b.rough - 0.4), marks = hookMarks(b);
+  return marks.length ? raw + pullTo(marks, raw) : raw;
+}
+
 function hookParts(b) {
   const parts = isReactive(b) ? [
     [`외피 ${b.cover || "미확인"}`, HOOK_COVER[b.cover] ?? 5.3],
@@ -134,12 +149,9 @@ function hookParts(b) {
     ...((b.mb ?? 0) >= 0.012 ? [[`매스바이어스 ${b.mb.toFixed(3)}`, 0.1]] : []),
     ...(b.rough !== null ? [["표면 마감", (b.rough - 0.4) * 2.4]] : []),
   ];
-  // 회사가 밝힌 권장 레인과 등급이 가리키는 세기가 있으면, 그 평균 쪽으로 절반 당긴다(우레탄과 플라스틱은 등급으로 당기지 않는다)
-  const want = laneLevel(b.lane), grade = isReactive(b) ? GRADE_HOOK[b.grade] : undefined;
-  const marks = [...(want === null ? [] : [[`회사 권장 레인 ${b.lane}`, 6.43 + 1.67 * (want - 3.26)]]), ...(grade === undefined ? [] : [[`등급 ${b.grade === "로우" ? "엔트리" : b.grade}`, grade]])];
+  const marks = hookMarks(b);
   if (!marks.length) return parts;
-  const now = parts.reduce((sum, [, v]) => sum + v, 0);
-  return [...parts, [marks.map(([name]) => name).join(", "), clamp((marks.reduce((sum, [, v]) => sum + v, 0) / marks.length - now) / 2, -1.5, 1.5)]];
+  return [...parts, [marks.map(([name]) => name).join(", "), pullTo(marks, parts.reduce((sum, [, v]) => sum + v, 0))]];
 }
 
 function hookIndex(b) {
@@ -250,8 +262,7 @@ function prepare(all, cores) {
     b.hasSpec = b.rg !== null && b.diff !== null;
     b.rough = surface(b.finish);
     b.hook = hookIndex(b);
-    // 라인 계산에서 공이 레인을 잡는 정도: HOOK에서 Diff와 RG의 몫을 뺀 것(그 둘은 움직임 식에 따로 들어간다). 외피, 표면, 매스바이어스, 등급이 남는다
-    b.grab = b.hook === null || !isReactive(b) ? null : b.hook - (b.diff - 0.04) * 70 - (2.52 - b.rg) * 5.5;
+    b.grab = grabOf(b);
     // 등급은 근거가 있는 것만 쓴다(제조사·총판의 분류, 같은 시리즈의 분류). HOOK 점수로 짐작하지 않는다
     b.tier = b.grade === "로우" ? "엔트리" : b.grade || (b.cover === "폴리에스터" ? "스페어" : "");
     b.key = [b.name, b.ko, b.brand, b.name, ...(BRAND_KO[b.brand] ?? "").split(" "), b.ko].map(compact).join(" ");
@@ -2185,7 +2196,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z250", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z251", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
