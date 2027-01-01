@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z261";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z262";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z261";
+const APP_V = "20261231z262";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -244,7 +244,14 @@ function laneMath(plan, line, ball, shown = line) {
       ${moved ? `<div><dt>오일 경계 ${line.wall}번 쪽으로 옮김</dt><dd>${line.breakBoard}번</dd></div>` : ""}
       <div><dt>에임스팟: 브레이크 스팟 + 5, ${ball ? "공의 세기" : "내 투구"}로 ${signed(aim, 1)}</dt><dd>${line.arrow}번</dd></div>
       <div class="total"><dt>스탠스: 파울 라인의 공 위치 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 드리프트 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
-    <p class="note">로드 표가 없는 패턴이라 31의 법칙과 경험 법칙으로만 잡았어요. 실제와 다를 수 있으니 쳐 보면서 맞추세요.</p>`}${mineMath(line, shown)}</section>`;
+    <p class="note">로드 표가 없는 패턴이라 31의 법칙과 경험 법칙으로만 잡았어요. 실제와 다를 수 있으니 쳐 보면서 맞추세요.</p>`}${line.physics && ball ? weightMath(ball) : ""}${mineMath(line, shown)}</section>`;
+}
+
+// 내 무게가 15파운드가 아닐 때, 길을 어느 무게의 값으로 계산했는지
+function weightMath(ball) {
+  if (myWeight() === 15) return "";
+  const spec = specAt(ball);
+  return `<p class="note" id="weight-math">${spec.lb === 15 ? `이 공은 ${myWeight()}파운드 자료가 없어서 15파운드 값으로 계산했어요.` : `${spec.lb}파운드 값(RG ${spec.rg.toFixed(3)}, Diff ${spec.diff.toFixed(3)})으로 계산했어요. 15파운드는 RG ${ball.rg.toFixed(3)}, Diff ${ball.diff.toFixed(3)}예요.`} HOOK 점수와 추천은 15파운드 기준이에요.</p>`;
 }
 
 // 위의 계산과 화면의 추천이 다른 까닭: 저장한 라인을 그대로 보여 주거나, 다른 패턴에서 저장한 기본 라인만큼 옮겼다
@@ -592,7 +599,7 @@ function myPage() {
   const empty = [["찜한 공", wish.length], ["맞았던 라인", lines], ["직접 만든 패턴", patterns]].filter(([, has]) => !has).map(([name]) => name);
   const wishSpec = wish.filter((b) => b.hasSpec);
   return (wish.length ? myPart("wish-sec", "찜한 공", (wishSpec.length > 1 ? `<a class="head-link wish-vs" href="#vs=${wishSpec.slice(0, 2).map((b) => b.id).join(",")}">찜한 공끼리 비교</a>` : "") + grid(wish, null)) : "")
-    + bagLanes()
+    + `<div id="my-paths">${bagLanes()}</div>`
     + (lines ? myPart("my-lines-sec", "내 라인", `<ul class="my-lines">${lines}</ul>`) : "")
     + scoreTable()
     + (patterns ? myPart("my-patterns-sec", "내 패턴", `<ul class="my-lines">${patterns}</ul>`) : "")
@@ -1451,6 +1458,8 @@ function refreshLaneKeep() {
   const typed = ["my-stand", "my-arrow", "my-breakBoard"].map((id) => [id, $(`#${id}`)?.value]);
   refreshLane();
   for (const [id, value] of typed) if (value !== undefined && $(`#${id}`)) $(`#${id}`).value = value;
+  // 치면서 맞추기 창이 열려 있으면 그 창의 숫자도 같은 표면으로 다시 계산한다
+  if ($("#play")?.open) refreshPlay();
 }
 
 function saveLines(lines) {
@@ -1759,7 +1768,13 @@ function surfaceNow(b) {
   const base = pick === "polish" ? { grit: GRIT_POLISH, polished: true } : pick ? { grit: Number(pick), polished: false } : { grit: b.grit, polished: b.polished };
   return base.polished || base.grit === null ? base : { grit: Math.round(wornGrit(base.grit, note?.sand ?? 0)), polished: false };
 }
-function shotOf(plan, ball, axis) {
+// 라인 계산에 쓰는 공의 스펙: My Bag에 적은 내 무게의 자료가 그 공에 있으면 그 값(RG, Diff, 매스바이어스), 없으면 15파운드 값
+function laneSpec(ball) {
+  const spec = specAt(ball);
+  return spec.lb === 15 ? ball : { ...ball, rg: spec.rg, diff: spec.diff, mb: spec.mb, grab: grabOf({ ...ball, mb: spec.mb }) };
+}
+function shotOf(plan, whole, axis) {
+  const ball = whole && laneSpec(whole);
   const { grit, polished } = ball ? surfaceNow(ball) : { grit: null, polished: false }, grip = gripOf(ball) * (polished ? POLISH_DRY : 1) * (ball ? COVER_DRY[ball.cover] ?? 1 : 1);
   // 표면을 모르면 오일 위에서도 마른 데와 같은 정도로 잡는 것으로 본다
   return { speed: plan.speed * 1.05, rpm: plan.rpm, axis, rg: ball?.rg ?? 2.5, diff: ball?.diff ?? 0.045, grip, gripOil: grit === null ? grip : oilGrip(grit) * (COVER_OIL[ball.cover] ?? 1), length: plan.length };
@@ -2283,7 +2298,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z261", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z262", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2708,6 +2723,11 @@ function bagLanes() {
       ${shots.map(({ color, r }) => `<path class="lane-path" style="stroke:${color}" d="${pathOf(r.path)}"/>`).join("")}</svg></figure>
     <div class="vs-lane-text"><ul class="vs-key paths">${shots.map((s) => `<li><i style="background:${s.color}"></i><a href="#b=${s.b.id}">${esc(s.b.name)}</a><small>${say(s)}</small></li>`).join("")}</ul>
       <p class="note">같은 자리에서 던지면 공마다 얼마나 다르게 가는지 보는 그림이에요. 공 메모의 지금 표면과 게임 수도 반영해요. 계산으로 낸 길이라 실제와 다를 수 있어요.</p></div></div>`);
+}
+
+// 내 투구가 바뀌면 My Bag의 길 그림도 다시 그린다
+function refreshBagPaths() {
+  if ($("#my-paths")) $("#my-paths").innerHTML = bagLanes();
 }
 
 function compareLane(a, b) {
@@ -3329,6 +3349,7 @@ $("#bagbar").addEventListener("input", (e) => {
     localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
   }
   $("#me-note").textContent = profileNote();
+  refreshBagPaths();
   $("#me-balance").innerHTML = balanceNote(state.profile.speed, state.profile.rpm);
   $("#me-sum").textContent = profileLine();
 });
@@ -3657,6 +3678,7 @@ async function onMyPage(e) {
     state.profile[me.dataset.me] = ["axis", "weight"].includes(me.dataset.me) ? Number(me.dataset.value) : me.dataset.value;
     localStorage.setItem(PROFILE_KEY, JSON.stringify(state.profile));
     $("#me-sum").textContent = profileLine();
+    refreshBagPaths();
     // 회전 방향도 균형 계산에 들어간다
     if ($("#me-balance")) $("#me-balance").innerHTML = balanceNote(state.profile.speed, state.profile.rpm);
     for (const btn of me.parentElement.children) btn.setAttribute("aria-pressed", btn === me);
