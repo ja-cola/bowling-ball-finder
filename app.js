@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z314";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z315";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z314";
+const APP_V = "20261231z315";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -379,8 +379,8 @@ function prepare(all, cores) {
 
 // 내 공 무게(13~16, 기본 15)와 그 무게의 스펙. 그 무게 자료가 없는 공은 15파운드 값을 쓰고 lb로 알린다
 const myWeight = () => ([13, 14, 16].includes(Number(state.profile.weight)) ? Number(state.profile.weight) : 15);
-// 그 무게의 매스바이어스 자료가 없으면 15파운드 값을 쓴다(없는 것을 0으로 치면 비대칭 공을 대칭으로 계산하게 된다)
-const specAt = (b) => { const w = myWeight(), r = w === 15 ? null : state.weights?.[b.id]?.[w]; return r ? { rg: r[0], diff: r[1], mb: r[2] ?? b.mb ?? null, lb: w, borrowed: r[2] == null && b.mb != null } : { rg: b.rg, diff: b.diff, mb: b.mb, lb: 15 }; };
+// 그 무게의 매스바이어스 자료가 없으면 라인 계산에는 15파운드 값(mbCalc)을 쓴다(없는 것을 0으로 치면 비대칭 공을 대칭으로 계산하게 된다). 화면에 적는 제원(mb)에는 그 무게의 자료만 쓴다
+const specAt = (b) => { const w = myWeight(), r = w === 15 ? null : state.weights?.[b.id]?.[w]; return r ? { rg: r[0], diff: r[1], mb: r[2] ?? null, mbCalc: r[2] ?? b.mb ?? null, lb: w, borrowed: r[2] == null && b.mb != null } : { rg: b.rg, diff: b.diff, mb: b.mb, lb: 15 }; };
 // 두 공을 견줄 때는 같은 무게끼리만 견준다. 한쪽이라도 그 무게 자료가 없으면 둘 다 15파운드 값을 쓴다
 const pairSpecs = (a, b) => { const both = [specAt(a), specAt(b)]; return both.every((s) => s.lb === myWeight()) ? both : [a, b].map((x) => ({ rg: x.rg, diff: x.diff, mb: x.mb, lb: 15 })); };
 const weightNote = (specs) => (myWeight() === 15 ? "15파운드 기준이에요." : specs.every((s) => s && s.lb === myWeight()) ? `${myWeight()}파운드 기준이에요.` : `${myWeight()}파운드 자료가 한쪽에 없어서 둘 다 15파운드 값으로 견줬어요.`);
@@ -1658,7 +1658,8 @@ function preparePatterns(presets) {
 }
 
 function parseLoads(text) {
-  const row = /(\d+)\s*L\s*[–-]?\s*(\d+)\s*R\s+(\d+)\s([\s\S]*?)(\d+(?:\.\d+)?)\s*(?:→|->|~|–|-)\s*(\d+(?:\.\d+)?)/gi;
+  // 보드 번호는 정수만 읽는다. 1.5L을 5L로 읽지 않게, 숫자나 점 바로 뒤에서는 시작하지 않는다
+  const row = /(?<![\d.])(\d+)\s*L\s*[–-]?\s*(?<![\d.])(\d+)\s*R\s+(\d+)\s([\s\S]*?)(\d+(?:\.\d+)?)\s*(?:→|->|~|–|-)\s*(\d+(?:\.\d+)?)/gi;
   const rows = [...text.matchAll(row)].map((m) => {
     const [mics, speed] = (m[4].match(/\d+(?:\.\d+)?/g) || []).map(Number);
     return [Number(m[1]), Number(m[2]), Number(m[3]), mics || 50, speed || null, Number(m[5]), Number(m[6])];
@@ -1859,7 +1860,7 @@ function surfaceNow(b) {
 function laneSpec(ball) {
   // 두 공을 견줄 때 한쪽에 내 무게 자료가 없으면 둘 다 15파운드 값으로 던진다(비교 표와 같은 규칙)
   const spec = state.only15 ? { lb: 15 } : specAt(ball);
-  return spec.lb === 15 ? ball : { ...ball, rg: spec.rg, diff: spec.diff, mb: spec.mb, grab: grabOf({ ...ball, mb: spec.mb }) };
+  return spec.lb === 15 ? ball : { ...ball, rg: spec.rg, diff: spec.diff, mb: spec.mb, grab: grabOf({ ...ball, mb: spec.mbCalc ?? spec.mb }) };
 }
 function shotOf(plan, whole, axis) {
   const ball = whole && laneSpec(whole);
@@ -2404,7 +2405,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z314", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z315", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
