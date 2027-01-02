@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z309";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z310";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z309";
+const APP_V = "20261231z310";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -2226,10 +2226,12 @@ function prepBox(plan, ball) {
   const head = '<section id="prep-sec"><h2>대회 준비</h2>';
   if (!state.open.prep) return `${head}</section>`;
   const all = bagBalls(), skip = prepSkip();
-  // 가방에 공이 둘 이상이면 가져갈 공만 켜 둘 수 있다
-  const picker = all.length > 1 ? `<div class="prep-pick" role="group" aria-label="가져갈 공"><span class="set-title">가져갈 공</span><div class="bagpick">${all.map((b) => `<button type="button" data-prep-toggle="${b.id}" aria-pressed="${!skip.has(b.id)}">${esc(b.name)}</button>`).join("")}</div></div>` : "";
   // 공이 하나뿐이면 고를 것이 없다. 전에 꺼 둔 것이 남아 있어도 그 공을 보여 준다
-  const mine = (all.length > 1 ? all.filter((b) => !skip.has(b.id)) : all).slice(0, 8);
+  const picked = all.length > 1 ? all.filter((b) => !skip.has(b.id)) : all, mine = picked.slice(0, 8);
+  // 한 장에 8개까지만 계산한다. 넘게 켜면 어떤 공이 빠졌는지 알린다(안 알리면 켠 공이 말없이 사라진다)
+  const over = picked.length > 8 ? `<p class="note" id="prep-over">한 번에 8개까지만 보여 드려요. ${esc(picked.slice(8).map((b) => b.name).join(", "))}는 빠졌어요. 보려면 다른 공을 꺼 주세요.</p>` : "";
+  // 가방에 공이 둘 이상이면 가져갈 공만 켜 둘 수 있다
+  const picker = all.length > 1 ? `<div class="prep-pick" role="group" aria-label="가져갈 공"><span class="set-title">가져갈 공</span><div class="bagpick">${all.map((b) => `<button type="button" data-prep-toggle="${b.id}" aria-pressed="${!skip.has(b.id)}">${esc(b.name)}</button>`).join("")}</div>${over}</div>` : "";
   if (all.length && !mine.length) return `${head}${picker}<p class="note">가져갈 공을 하나 이상 켜 주세요.</p></section>`;
   if (!mine.length) return `${head}<p class="note">My Bag에 공을 담으면 이 패턴에서 어떤 공부터 칠지 순서를 보여 드려요. <a href="#bag">My Bag으로</a></p></section>`;
   const rows = mine.map((b) => {
@@ -2385,7 +2387,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z309", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z310", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
