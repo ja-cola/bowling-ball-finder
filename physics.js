@@ -45,16 +45,22 @@ export function rollBall(mu, { lay, arrow, speed, rpm, axis, rg, diff, grip, gri
   // 가장 느린 구속(15km/h)에 거친 공이면 핀까지 4.8초가 넘게 걸린다. 그 전에 끊으면 레인 안에 있는 공이 거터로 처리된다
   for (let i = 0; i < 2400; i++) {
     const board = x / BOARD, ft = y / FT;
+    if (ft >= 60) {
+      // 한 걸음이 60피트를 조금 지나친다. 그 걸음의 방향을 따라 정확히 60피트인 자리로 되돌린다(지나친 자리를 그대로 쓰면 핀 앞 위치가 평균 0.03보드, 크게는 0.18보드 어긋난다)
+      const at = (x - vx * (y - 60 * FT) / vy) / BOARD;
+      // 거터인지도 되돌린 자리로 본다. 지나친 걸음의 자리로 보면 60피트에서는 레인 안인 공이 거터가 된다
+      // 가장 바깥으로 간 곳도 되돌린 자리로 본다(지나친 자리는 길에도, 이 값에도 쓰지 않는다)
+      if (at < low) { low = at; lowFt = 60; }
+      if (at < 0.5 || at > 39.5) { if (trace) trace.push([60, at]); return { gutter: true, low, lowFt, ft: 60 }; }
+      if (trace) trace.push([60, at]);
+      return { board: at, angle: Math.atan2(vx, vy) * 180 / Math.PI, low, lowFt, exit, rolled: Math.hypot(vx - R * wy, vy + R * wx) < 0.1, end: Math.hypot(vx, vy) };
+    }
     if (trace && i % 8 === 0) trace.push([ft, board]);
     if (ft <= length) exit = board;
     if (board < low) { low = board; lowFt = ft; }
     if (board < 0.5 || board > 39.5) {
       if (trace) trace.push([ft, board]);
       return { gutter: true, low, lowFt, ft };
-    }
-    if (ft >= 60) {
-      if (trace) trace.push([60, board]);
-      return { board, angle: Math.atan2(vx, vy) * 180 / Math.PI, low, lowFt, exit, rolled: Math.hypot(vx - R * wy, vy + R * wx) < 0.1, end: Math.hypot(vx, vy) };
     }
     const row = mu[Math.min(38, Math.max(0, Math.round(board) - 1))];
     const sx = vx - R * wy, sy = vy + R * wx, s = Math.hypot(sx, sy);
