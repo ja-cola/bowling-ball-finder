@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z305";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z306";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z305";
+const APP_V = "20261231z306";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1475,7 +1475,7 @@ function myLineBox(line, ball) {
     ${line.saved ? scoreBox(state.lines.find((x) => isLine(x, lineKey(), ball?.id ?? "")) ?? {}) : ""}
     <p class="error" id="my-error" role="alert"></p>
     <div class="my-actions"><button type="button" class="primary" data-act="line-save">${line.saved ? "고쳐서 저장" : "내 라인으로 저장"}</button>${line.saved ? '<button type="button" class="ghost" data-act="line-delete">지우기</button>' : ""}</div>
-    ${list ? `<h3>저장한 라인 ${state.lines.length}개</h3><ul class="my-lines">${list}</ul>` : ""}</section>`;
+    ${list ? `<h3>저장한 라인 ${state.lines.filter((x) => !goneLine(x)).length}개</h3><ul class="my-lines">${list}</ul>` : ""}</section>`;
 }
 
 // 오일 화면의 구속·회전수가 My Bag에 적어 둔 값과 같은지 알려 주고, 다르면 되돌리는 버튼을 준다
@@ -2372,7 +2372,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z305", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z306", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
