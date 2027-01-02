@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z325";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z326";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z325";
+const APP_V = "20261231z326";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -88,6 +88,8 @@ const signed = (n, digits) => {
 const soundRows = (p) => {
   const ok = (x, need) => Array.isArray(x) && x.length >= need.length && Number.isInteger(x[0]) && Number.isInteger(x[1]) && x[0] >= 1 && x[1] >= 1 && x[0] + x[1] <= 40 && need.every((k) => Number.isFinite(x[k])) && x.every((v) => v === null || Number.isFinite(v));
   // f·r의 줄은 [왼쪽, 오른쪽, 로드 수, 오일량, 속도(없어도 됨), 시작, 끝], 옛 모양 loads의 줄은 [왼쪽, 오른쪽, 로드 수, 시작, 끝]
+  // 로드 표가 있다고 해 놓고 줄이 하나도 없는 패턴도 거른다(오일 0으로 계산된다)
+  if (Array.isArray(p.f) && !p.f.length && !(Array.isArray(p.r) && p.r.length)) return false;
   return [[p.f, [0, 1, 2, 3, 5, 6], 7], [p.r, [0, 1, 2, 3, 5, 6], 7], [p.loads, [0, 1, 2, 3, 4], 5]].every(([list, need, size]) => list === undefined || (Array.isArray(list) && list.every((x) => ok(x, need) && x.length >= size)));
 };
 const stored = (key, empty) => {
@@ -2426,7 +2428,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z325", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z326", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3659,7 +3661,8 @@ async function unpackRecords(code) {
   const data = JSON.parse(new TextDecoder().decode(await pipe(raw, new DecompressionStream("deflate"))));
   const balls = (list) => (list ?? []).filter((id) => state.byId.has(id));
   const mine = (data.patterns?.mine ?? []).map((p) => {
-    const rows = (list) => (list ?? []).map((row) => row.map((v) => (v === null ? null : Number(v)))).filter((row) => row.length >= 5 && row.every((v) => v === null || Number.isFinite(v)));
+    // 모자라거나 깨진 줄을 여기서 지우지 않는다. 지우면 남은 줄만으로 검사를 통과해, 오일이 빠진 패턴이 말없이 들어온다. soundRows가 그런 패턴을 통째로 거른다
+    const rows = (list) => (Array.isArray(list) ? list : []).map((row) => (Array.isArray(row) ? row.map((v) => (v === null ? null : Number(v))) : row));
     const optional = (v, lo, hi) => (v === "" || v === null || v === undefined ? "" : numIn(v, lo, hi) ?? "");
     return { k: /^my-\d{1,16}$/.test(p.k) ? p.k : "", name: textIn(p.name), kind: textIn(p.kind), ...(p.level && { level: textIn(p.level) }), mine: true, length: numIn(p.length, 20, 60), volume: optional(p.volume, 0, 60), ratio: optional(p.ratio, 0, 100), ...(p.f && { f: rows(p.f), r: rows(p.r) }) };
   }).filter((p) => p.k && p.name && p.length && soundRows(p));
