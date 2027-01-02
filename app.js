@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z319";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z320";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z319";
+const APP_V = "20261231z320";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -2405,7 +2405,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z319", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z320", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2760,8 +2760,8 @@ function spareLine(pins) {
   const list = [...pins].sort((a, b) => a - b), boards = list.map(pinBoard);
   const front = list[0], lo = Math.min(...boards), hi = Math.max(...boards);
   let target = (lo + hi) / 2, tip = list.length === 1 ? `${front}번 핀 한가운데를 노려요.` : "공 하나로 남은 핀을 다 맞히는 라인이에요.";
-  // 나란한 두 핀 사이로 넣는 경우: 공이 양쪽을 스친다. 그림은 공과 핀을 실제의 절반쯤으로 그려서 비켜 가는 것처럼 보이므로 글로 알린다
-  if (list.length > 1 && (hi - lo) / 2 >= 4 && (hi - lo) / 2 <= HIT) tip = "남은 핀 사이로 넣어 양쪽을 스치게 맞히는 라인이에요. 그림은 공과 핀이 실제보다 작아서 비켜 가는 것처럼 보여요.";
+  // 공이 가는 자리 가까이에 핀이 하나도 없이 양옆에만 있는 경우(나란한 두 핀): 공이 양쪽을 스친다. 가운데에 핀이 있으면(1-2-3번) 그 핀을 정면으로 맞히는 것이므로 해당하지 않는다. 그림은 공과 핀을 실제의 절반쯤으로 그려서 비켜 가는 것처럼 보이므로 글로 알린다
+  if (list.length > 1 && (hi - lo) / 2 <= HIT && boards.every((b) => Math.abs(b - (lo + hi) / 2) >= 4)) tip = "남은 핀 사이로 넣어 양쪽을 스치게 맞히는 라인이에요. 그림은 공과 핀이 실제보다 작아서 비켜 가는 것처럼 보여요.";
   if ((hi - lo) / 2 > HIT) {
     if (front === 1) {
       const lean = boards.reduce((s, b) => s + b, 0) / boards.length - 20;
