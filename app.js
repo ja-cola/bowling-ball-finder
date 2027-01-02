@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z321";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z322";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z321";
+const APP_V = "20261231z322";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -85,7 +85,7 @@ const signed = (n, digits) => {
 
 // 저장한 기록이 깨져 있으면 그 기록만 비우고 연다
 // 내 패턴의 로드 줄이 계산할 수 있는 모양인지(보드 번호는 1 이상의 정수, 양쪽 합 40 이하. 옛 모양인 loads의 줄도 같다). 저장값과 백업 링크에서 온 것을 거른다
-const soundRows = (p) => [p.f, p.r, p.loads].every((list) => list === undefined || (Array.isArray(list) && list.every((x) => Array.isArray(x) && Number.isInteger(x[0]) && Number.isInteger(x[1]) && x[0] >= 1 && x[1] >= 1 && x[0] + x[1] <= 40)));
+const soundRows = (p) => [p.f, p.r, p.loads].every((list) => list === undefined || (Array.isArray(list) && list.every((x) => Array.isArray(x) && Number.isInteger(x[0]) && Number.isInteger(x[1]) && x[0] >= 1 && x[1] >= 1 && x[0] + x[1] <= 40 && x.every((v) => v === null || Number.isFinite(v)))));
 const stored = (key, empty) => {
   // 읽히더라도 모양(목록인지 묶음인지)이 다르면 비운 것으로 본다. 그대로 쓰면 시작하다 멈추고, 새로 받아도 저장값은 남아 풀리지 않는다
   try { const got = JSON.parse(localStorage.getItem(key)) ?? empty; return typeof got === "object" && Array.isArray(got) === Array.isArray(empty) ? got : empty; } catch { return empty; }
@@ -106,7 +106,7 @@ const state = {
   bag: new Set(stored(BAG_KEY, [])),
   wish: new Set(stored(WISH_KEY, [])),
   simSale: true, simOther: false, spare: new Set([10]), weights: {}, shops: null, leaving: false, leave: new Set(), open: {}, paths: null, carried: null,
-  patterns: (({ hidden, added, mine, detail }) => ({ hidden: [hidden].flat().filter(Boolean), added: [added].flat().filter(Boolean), mine: [mine].flat().filter((p) => p && p.k && soundRows(p)), detail: detail === true }))(stored(PATTERN_KEY, {})),
+  patterns: (({ hidden, added, mine, detail }) => ({ hidden: [hidden].flat().filter(Boolean), added: [added].flat().filter(Boolean), mine: [mine].flat().filter((p) => p && p.k && soundRows(p)).map((p) => (Array.isArray(p.f) && !Array.isArray(p.r) ? { ...p, r: [] } : p)), detail: detail === true }))(stored(PATTERN_KEY, {})),
   circles: {}, presets: [], patternMode: "", patternQuery: "", draft: heldDraft(),
   feed: "",
   seen: stored(SEEN_KEY, []),
@@ -230,8 +230,10 @@ function sumTable(parts, label, result) {
   const capped = Math.abs(raw - result) > 0.05;
   const limited = capped ? `<div><dt>범위를 넘어 조정</dt><dd>${signed(result - raw, 1)}</dd></div>` : "";
   // 항목을 하나씩 반올림하면 보이는 숫자의 합이 합계와 0.1 어긋날 수 있다. 반올림에서 가장 많이 깎이거나 붙은 항목부터 0.1씩 옮겨 보이는 숫자끼리 맞춘다
-  const tenths = parts.map(([, v]) => Math.round(v * 10));
-  let gap = Math.round(result * 10) - (capped ? Math.round((result - raw) * 10) : 0) - tenths.reduce((a, b) => a + b, 0);
+  // 화면은 toFixed(1)로 적는다. 2.55 같은 값에서 Math.round(x * 10)과 어긋나지 않게 같은 방법으로 0.1 단위를 센다
+  const tenth = (v) => Math.round(Number(v.toFixed(1)) * 10);
+  const tenths = parts.map(([, v]) => tenth(v));
+  let gap = tenth(result) - (capped ? tenth(result - raw) : 0) - tenths.reduce((a, b) => a + b, 0);
   const order = parts.map(([, v], i) => [i, v * 10 - tenths[i]]).sort((a, b) => (gap > 0 ? b[1] - a[1] : a[1] - b[1]));
   for (const [i] of order) { if (!gap) break; tenths[i] += Math.sign(gap); gap -= Math.sign(gap); }
   return `<dl class="sum">${parts.map(([k], i) => `<div><dt>${esc(k)}</dt><dd>${i ? signed(tenths[i] / 10, 1) : (tenths[i] / 10).toFixed(1)}</dd></div>`).join("")}${limited}<div class="total"><dt>${label}</dt><dd>${result.toFixed(1)}</dd></div></dl>`;
@@ -280,7 +282,7 @@ function laneMath(plan, line, ball, shown = line) {
 function weightMath(ball) {
   if (myWeight() === 15) return "";
   const spec = specAt(ball);
-  return `<p class="note" id="weight-math">${spec.lb === 15 ? `이 공은 ${myWeight()}파운드 자료가 없어서 15파운드 값으로 계산했어요.` : `${spec.lb}파운드 값(RG ${spec.rg.toFixed(3)}, Diff ${spec.diff.toFixed(3)})으로 계산했어요. 15파운드는 RG ${ball.rg.toFixed(3)}, Diff ${ball.diff.toFixed(3)}예요.${spec.borrowed ? " 매스바이어스는 이 무게 자료가 없어서 15파운드 값을 썼어요." : ""}`} HOOK 점수와 추천은 15파운드 기준이에요.</p>`;
+  return `<p class="note" id="weight-math">${spec.lb === 15 ? `이 공은 ${myWeight()}파운드 자료가 없어서 15파운드 값으로 계산했어요.` : `${spec.lb}파운드 값(RG ${spec.rg.toFixed(3)}, Diff ${spec.diff.toFixed(3)})으로 계산했어요. 15파운드는 RG ${ball.rg.toFixed(3)}, Diff ${ball.diff.toFixed(3)}예요.${spec.borrowed && isReactive(ball) ? " 매스바이어스는 이 무게 자료가 없어서 15파운드 값을 썼어요." : ""}`} HOOK 점수와 추천은 15파운드 기준이에요.</p>`;
 }
 
 // 위의 계산과 화면의 추천이 다른 까닭: 저장한 라인을 그대로 보여 주거나, 다른 패턴에서 저장한 기본 라인만큼 옮겼다
@@ -1658,8 +1660,11 @@ function preparePatterns(presets) {
 }
 
 function parseLoads(text) {
+  // 소수점을 쉼표로 적는 표(0,0–3,9)도 읽는다
+  text = text.replace(/(\d),(\d)/g, "$1.$2");
   // 보드 번호는 0보다 큰 정수만 읽는다. 1.5L을 5L로, -1L을 1L로 읽지 않게, 숫자·점·빼기 부호 바로 뒤에서는 시작하지 않는다
-  const row = /(?<![\d.\-−])(\d+)\s*L\s*[–-]?\s*(?<![\d.])(\d+)\s*R\s+(\d+)\s([\s\S]*?)(\d+(?:\.\d+)?)\s*(?:→|->|~|–|-)\s*(\d+(?:\.\d+)?)/gi;
+  // 한 줄의 가운데 칸들은 다음 줄의 보드 번호(NL)를 넘어가지 않는다. 넘어가면 화살표가 빠진 줄이 다음 줄의 거리를 가져가고 그 줄은 사라진다
+  const row = /(?<![\d.\-−])(\d+)\s*L\s*[–-]?\s*(?<![\d.])(\d+)\s*R\s+(\d+)\s((?:(?!\d\s*L\b)[\s\S])*?)(\d+(?:\.\d+)?)\s*(?:→|->|~|–|-|\bto\b)\s*(\d+(?:\.\d+)?)/gi;
   const rows = [...text.matchAll(row)].map((m) => {
     const [mics, speed] = (m[4].match(/\d+(?:\.\d+)?/g) || []).map(Number);
     return [Number(m[1]), Number(m[2]), Number(m[3]), mics || 50, speed || null, Number(m[5]), Number(m[6])];
@@ -1667,9 +1672,11 @@ function parseLoads(text) {
   }).filter(([l, r, , , , from, to]) => l >= 1 && r >= 1 && l + r <= 40 && from <= 60 && to <= 60);
   if (!rows.some((x) => x[2] > 0)) return null;
   const oiled = rows.filter((x) => x[2] > 0);
-  // 표 위에 패턴 길이가 적혀 있으면 그것을 쓴다(Oil Pattern Distance: 43 Feet). 줄의 가장 먼 거리만 보면 오일이 끝나는 곳보다 짧게 잡힌다
-  const stated = Number(text.match(/(?:distance|length|패턴\s*길이|오일\s*길이)\D{0,14}(\d{2}(?:\.\d+)?)\s*(?:feet|foot|ft|피트|')/i)?.[1]);
-  return { length: stated >= 20 && stated <= 60 ? stated : Math.round(Math.max(...rows.flatMap((x) => [x[5], x[6]]))), f: oiled.filter((x) => x[6] >= x[5]), r: oiled.filter((x) => x[6] < x[5]) };
+  // 보드 두 개(NL NR)로 시작하는데 줄로 읽지 못한 것의 수. 말없이 빼고 저장하지 않게 부르는 쪽에 알린다
+  const skipped = (text.match(/-?\d+(?:\.\d+)?\s*L\s*[–-]?\s*-?\d+(?:\.\d+)?\s*R(?![a-z])/gi) || []).length - rows.length;
+  // 표 위에 패턴 길이가 적혀 있으면 그것을 쓴다(Oil Pattern Distance: 43 Feet, Distance 43, 패턴 길이 43). 줄의 가장 먼 거리만 보면 오일이 끝나는 곳보다 짧게 잡힌다. 브러시가 내려오는 거리(Drop Brush Distance)는 패턴 길이가 아니다
+  const stated = Number(text.match(/(?:oil\s*pattern\s*distance|oil\s*distance|pattern\s*length|(?<!brush\s*)(?<!drop\s*)distance|length|패턴\s*길이|오일\s*길이|길이|거리)(?:\s*\(\s*(?:feet|ft)\s*\))?[^\d\n]{0,14}(\d{2}(?:\.\d+)?)(?![\d.]|\s*(?:µ|u?l\b|ml|rpm|%))/i)?.[1]);
+  return { length: stated >= 20 && stated <= 60 ? stated : Math.round(Math.max(...rows.flatMap((x) => [x[5], x[6]]))), f: oiled.filter((x) => x[6] >= x[5]), r: oiled.filter((x) => x[6] < x[5]), skipped: Math.max(0, skipped) };
 }
 
 // 케겔 정비 기계 파일(.txt). KBA와 KPBA가 이 파일로 패턴을 공개한다. 15칸 배열이 차례로 놓인다.
@@ -1912,9 +1919,13 @@ function physicsLine(plan, ball, axis = rollAxis()) {
   const key = JSON.stringify([isLeft(), pattern.k, pattern.f, pattern.r, shot, footGap(), walkDrift()]);
   if (!lineCache.has(key)) {
     const found = bestLine(mu, shot, (lay, arrow) => standOf(lay, arrow) <= 39);
-    // 고른 라인을 설 수 있는 자리로 맞추지 못하면 함께 찾아 둔 바깥쪽·안쪽 라인으로 다시 해 본다
-    const round = (x) => x && roundLine(plan, ball, x, axis, mu, shot), best = round(found) ?? round(found?.outside) ?? round(found?.inside);
-    lineCache.set(key, best && { ...best, outside: round(found.outside), inside: round(found.inside) });
+    // 고른 라인을 설 수 있는 자리로 맞추지 못하면 함께 찾아 둔 바깥쪽·안쪽 라인으로 다시 해 본다(차례로)
+    const round = (x) => x && roundLine(plan, ball, x, axis, mu, shot);
+    // 추천으로 올린 바깥쪽·안쪽 라인은 그 버튼에서 뺀다(안 빼면 같은 라인이 두 버튼으로 나온다)
+    const tries = found ? [[found, found.outside, found.inside], [found.outside, null, found.inside], [found.inside, found.outside, null]] : [];
+    let best = null;
+    for (const [main, outside, inside] of tries) { const fit = round(main); if (fit) { best = { ...fit, outside: round(outside), inside: round(inside) }; break; } }
+    lineCache.set(key, best);
   }
   const best = lineCache.get(key);
   if (!best) return null;
@@ -2296,7 +2307,7 @@ function laneResults() {
   const unknown = !ball && state.lane.ball.trim() !== "";
   const line = tuneLine(lineToUse(plan, ball), plan, ball);
   // 화면에 보이는 두 숫자(공의 HOOK과 맞는 HOOK, 소수 한 자리)의 차로 적는다. 반올림 전의 값으로 적으면 7.4와 7.4인데 −0.1이 나온다
-  const shownGap = ball ? (Math.round(ball.hook * 10) - Math.round(plan.target * 10)) / 10 : 0;
+  const shownGap = ball ? (Math.round(Number(ball.hook.toFixed(1)) * 10) - Math.round(Number(plan.target.toFixed(1)) * 10)) / 10 : 0;
   const fitOnly = !ball ? "" : line.delta > 0.8 ? `이 레인에서 치기엔 센 공이에요(맞는 점수보다 HOOK ${signed(shownGap, 1)}).`
     : line.delta < -0.8 ? `이 레인에서 치기엔 약한 공이에요(맞는 점수보다 HOOK ${signed(shownGap, 1)}).`
     : `이 레인에 잘 맞는 세기예요(맞는 점수와 차이 ${signed(shownGap, 1)}).`;
@@ -2407,7 +2418,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z321", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z322", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2430,7 +2441,7 @@ function makerBody() {
     photo: () => '<p class="photo-rule"><b>화질이 높은 사진만 돼요.</b> 표의 작은 숫자까지 또렷하게 보여야 해요. 흐리거나 작은 사진은 읽지 못해요.</p><p class="note">사진은 어디에도 보내지 않고 이 기기 안에서만 읽어요.</p><label class="photo-pick">패턴표 사진 고르기<input id="np-photo" type="file" accept="image/*"></label><p id="photo-step" class="note" aria-live="polite"></p>',
     rows: () => `${photoCheck()}<p class="note">패턴표를 보고 그대로 맞추세요. 2L–2R이면 왼쪽 2, 오른쪽 2예요. 거리는 로드와 속도로 자동 계산돼요.</p>${topStep("length")}${topStep("drop")}${draftRows("f", "전진")}${draftRows("r", "후진")}<div class="draft-result" id="draft-result">${draftResult()}</div>`,
     file: () => '<p class="note">대한볼링협회나 프로볼링협회 게시판에서 받은 txt 파일을 그대로 올리면 돼요.</p><input id="np-file" type="file" accept=".txt,text/plain" aria-label="정비 기계 파일">',
-    paste: () => '<p class="note">Kegel, CarryDown, Pinlocity의 전진·후진 표를 복사해 넣으세요.</p><textarea id="np-loads" rows="9" spellcheck="false" aria-label="로드 표" placeholder="2L 2R 4 50 18 0 → 8\n7L 7R 3 50 18 8 → 15"></textarea>',
+    paste: () => '<p class="note">Kegel, CarryDown, Pinlocity의 전진·후진 표를 복사해 넣으세요. 표 위의 패턴 길이(Oil Pattern Distance 43)도 같이 넣으세요. 없으면 오일이 가장 멀리 간 곳을 길이로 봐요.</p><textarea id="np-loads" rows="9" spellcheck="false" aria-label="로드 표" placeholder="2L 2R 4 50 18 0 → 8\n7L 7R 3 50 18 8 → 15"></textarea>',
     simple: () => `<p class="note">로드 표가 없을 때만 쓰세요. 추천은 나오지만 오일 모양은 안 그려져요.</p>${topStep("length")}${topStep("volume")}${topStep("ratio")}`,
   }[d.way]();
   return `<div class="maker-top"><h2>${d.editing ? "내 패턴 고치기" : "내 패턴 만들기"}</h2><button type="button" data-act="maker-close" aria-label="닫기">×</button></div>
@@ -2571,7 +2582,7 @@ function saveMine(p) {
   // 파일 읽기가 끝나며 저절로 불리는 경우처럼 누름을 거치지 않는 저장도, 다른 탭이 기록을 바꾼 뒤라면 하지 않고 먼저 새로 읽는다
   if (staleRecords) { reread(true); return; }
   const name = state.draft.name.trim();
-  const fail = !p ? "읽을 수 있는 로드가 없어요. 파일이나 표를 다시 확인해 주세요." : !name ? "패턴 이름을 적어 주세요." : !(p.length >= 30 && p.length <= 55) ? (["paste", "file"].includes(state.draft.way) ? `표에서 읽은 패턴 길이가 ${p.length}피트예요. 30~55피트여야 해요. 전진과 후진 줄을 모두 넣었는지 봐 주세요.` : "패턴 길이는 30~55피트로 적어 주세요.") : p.f && !p.f.length && !p.r.length ? "로드를 한 줄 이상 넣어 주세요." : p.f && Math.max(p.f.at(-1)?.[6] ?? 0, p.r[0]?.[5] ?? 0) > p.length ? "오일이 패턴 길이보다 멀리 가요. 로드 수나 속도, 후진 시작을 확인해 주세요." : "";
+  const fail = !p ? "읽을 수 있는 로드가 없어요. 파일이나 표를 다시 확인해 주세요." : p.skipped ? `표에서 ${p.skipped}줄을 읽지 못했어요. 보드 번호가 1 이상의 정수인지, 거리가 "0 → 8"처럼 적혀 있는지 보고 그 줄을 고치거나 빼 주세요.` : !name ? "패턴 이름을 적어 주세요." : !(p.length >= 30 && p.length <= 55) ? (["paste", "file"].includes(state.draft.way) ? `표에서 읽은 패턴 길이가 ${p.length}피트예요. 30~55피트여야 해요. 표 위에 "Distance 43"처럼 패턴 길이를 한 줄 적어 주세요.` : "패턴 길이는 30~55피트로 적어 주세요.") : p.f && !p.f.length && !p.r.length ? "로드를 한 줄 이상 넣어 주세요." : p.f && Math.max(p.f.at(-1)?.[6] ?? 0, p.r[0]?.[5] ?? 0) > p.length ? "오일이 패턴 길이보다 멀리 가요. 로드 수나 속도, 후진 시작을 확인해 주세요." : "";
   // 파일로 넣는 칸에는 저장 버튼이 없다. 같은 파일을 다시 고를 수 있게 비워 둔다
   if (fail) { $("#np-error").textContent = $("#np-file") ? `${fail} 그다음 파일을 다시 골라 주세요.` : fail; if ($("#np-file")) $("#np-file").value = ""; return; }
   // 고치던 패턴이면 같은 자리에 덮어쓴다
@@ -3866,10 +3877,14 @@ function pickStyle(key) {
   else if (location.hash.startsWith("#vs=")) render();
   else refreshBallCalc();
 }
+// 처음 온 사람에게 저절로 띄운 안내인지. 이 안내는 앱이 스스로 주소를 바꿀 때(없는 공의 비교 링크 등) 닫히면 안 된다
+let introFirst = false;
 function showIntro() {
   if (/^#(save|bag)=/.test(location.hash) || localStorage.getItem(INTRO_KEY) === dayText(0)) return;
+  introFirst = true;
   openIntro();
 }
+$("#intro").addEventListener("close", () => { introFirst = false; });
 $("#intro").addEventListener("click", (e) => {
   const style = e.target.closest("[data-style]");
   if (style) { pickStyle(style.dataset.style); return; }
@@ -4314,7 +4329,7 @@ function reread(byUser = false) {
 }
 window.addEventListener("hashchange", (e) => {
   // 창이 열려 있을 때는 화면의 링크를 누를 수 없으므로, 이때 화면이 바뀌는 것은 뒤로 가기다. 창을 닫지 않으면 밑의 화면이 사라진 채 버튼만 남는다
-  for (const box of document.querySelectorAll("dialog[open]")) box.close();
+  for (const box of document.querySelectorAll("dialog[open]")) if (!(box.id === "intro" && introFirst)) box.close();
   noteMove(e.oldURL);
   if (!document.startViewTransition) { render(); return; }
   // 화면을 빨리 두 번 옮기면 앞의 움직임은 건너뛴다
