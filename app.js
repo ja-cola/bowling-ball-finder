@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z301";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z302";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z301";
+const APP_V = "20261231z302";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -245,7 +245,7 @@ function laneMath(plan, line, ball, shown = line) {
     <h3>이 레인에 맞는 공의 세기</h3>${sumTable(parts, "맞는 HOOK 점수", plan.target)}<p class="note">${HOOK_SHORT}</p>
     ${line.physics ? physicsMath(line, plan) : `<h3>추천 라인</h3><dl class="sum">
       <div><dt>브레이크 스팟: 길이 ${plan.length} − 31</dt><dd>${plan.board >= 1 ? `${plan.board}번` : "레인 밖"}</dd></div>
-      ${plan.board >= 1 && clamp(plan.board, 3, 18) !== plan.board ? `<div><dt>3~18번 사이로 제한</dt><dd>${clamp(plan.board, 3, 18)}번</dd></div>` : ""}
+      ${clamp(plan.board, 3, 18) !== plan.board ? `<div><dt>3~18번 사이로 제한</dt><dd>${clamp(plan.board, 3, 18)}번</dd></div>` : ""}
       ${moved ? `<div><dt>오일 경계 ${line.wall}번 쪽으로 옮김</dt><dd>${line.breakBoard}번</dd></div>` : ""}
       <div><dt>에임스팟: 브레이크 스팟 + 5, ${ball ? "공의 세기" : "내 투구"}로 ${signed(aim, 1)}</dt><dd>${line.arrow}번</dd></div>
       <div class="total"><dt>스탠스: 파울 라인의 공 위치 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 드리프트 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
@@ -2359,7 +2359,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z301", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z302", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
