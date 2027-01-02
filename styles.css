@@ -1487,3 +1487,5 @@ html { -webkit-tap-highlight-color: transparent; }
 .bag-lines strong { font-size: 16px; }
 .bag-lines small, .bag-lines button[aria-pressed="true"] small { font-size: 15px; color: inherit; }
 [data-theme="light"] .bag-lines button[aria-pressed="true"] small { color: inherit; }
+/* 버튼의 display가 hidden 표시를 덮어 숨긴 버튼이 보였다(회전수 계산기의 '이 회전수로 쓰기') */
+.primary[hidden], .ghost[hidden] { display: none; }

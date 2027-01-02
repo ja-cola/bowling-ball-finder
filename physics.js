@@ -42,7 +42,8 @@ export function rollBall(mu, { lay, arrow, speed, rpm, axis, rg, diff, grip, gri
   const launch = Math.atan2((lay - arrow) * BOARD, 15 * FT), dt = 0.004, flare = 1 + FLARE * (Math.min(diff, FLARE_FULL) - 0.035);
   let x = lay * BOARD, y = 0, vx = -v0 * Math.sin(launch), vy = v0 * Math.cos(launch), wx = -w * Math.cos(a + launch), wy = w * Math.sin(a + launch);
   let low = lay, lowFt = 0, exit = lay;
-  for (let i = 0; i < 1200; i++) {
+  // 가장 느린 구속(15km/h)에 거친 공이면 핀까지 4.8초가 넘게 걸린다. 그 전에 끊으면 레인 안에 있는 공이 거터로 처리된다
+  for (let i = 0; i < 2400; i++) {
     const board = x / BOARD, ft = y / FT;
     if (trace && i % 8 === 0) trace.push([ft, board]);
     if (ft <= length) exit = board;
@@ -82,15 +83,16 @@ export function strikeOdds(mu, shot, miss = 0.9, shift = 0) {
 export function bestLine(mu, shot, fits = () => true, miss = 0.9) {
   // 점수가 비슷한 라인이 많아서, 실전 경험칙인 31의 법칙(오일을 벗어나는 보드 = 길이 - 31)에 가까운 쪽을 고른다
   const near = (exit) => Math.exp(-(((exit - (shot.length - 31)) / 3) ** 2) / 2);
-  const step = 0.25, reach = 12, n = reach / step + 1;
+  const step = 0.25, reach = 12, n = reach / step + 1, pad = 10;
   const weights = Array.from({ length: 21 }, (_, i) => Math.exp(-(((i - 10) * step / miss) ** 2) / 2)), total = weights.reduce((x, y) => x + y, 0);
   const lines = [];
   for (let lay = 6; lay <= 38; lay++) {
-    const hits = Array.from({ length: n }, (_, i) => { const r = rollBall(mu, { ...shot, lay, arrow: lay + 2 - i * step }); return r.gutter ? { p: 0, exit: 0 } : { p: strikeChance(r.board, r.angle), exit: r.exit, pocket: Math.abs(r.board - 17.5) <= 0.8 && r.low >= 2 }; });
+    // 겨냥이 빗나가는 범위(앞뒤로 pad칸)까지 굴려 둔다. 안 그러면 탐색 범위의 가장자리에 있는 라인은 빗나간 공이 모두 0점으로 들어가 점수가 깎인다
+    const hits = Array.from({ length: n + 2 * pad }, (_, k) => { const r = rollBall(mu, { ...shot, lay, arrow: lay + 2 - (k - pad) * step }); return r.gutter ? { p: 0, exit: 0 } : { p: strikeChance(r.board, r.angle), exit: r.exit, pocket: Math.abs(r.board - 17.5) <= 0.8 && r.low >= 2 }; });
     // 겨냥은 1보드 단위로만 고른다
     for (let i = 4; i < n; i += 4) {
-      if (!hits[i].pocket || !fits(lay, lay + 2 - i * step)) continue;
-      const score = weights.reduce((sum, wt, j) => sum + wt * (hits[i + j - 10]?.p ?? 0), 0) / total, worth = score * near(hits[i].exit);
+      if (!hits[i + pad].pocket || !fits(lay, lay + 2 - i * step)) continue;
+      const score = weights.reduce((sum, wt, j) => sum + wt * hits[i + j].p, 0) / total, worth = score * near(hits[i + pad].exit);
       if (worth > 0) lines.push({ lay, arrow: lay + 2 - i * step, score, worth });
     }
   }
