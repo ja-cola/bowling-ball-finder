@@ -45,6 +45,8 @@ async function respond(e, url) {
   const asked = Date.now();
   const fresh = fetch(e.request).then((res) => {
     if (Date.now() - asked < WAIT_MS) slowUntil = 0;
+    // 서버가 오류(5xx, 404)로 답하면 저장해 둔 것이 있는 한 그것을 쓴다
+    if (!res.ok && hit) return hit;
     const copy = res.clone();
     if (res.ok) e.waitUntil((e.request.mode === "navigate" ? savePage(cache, key, copy) : cache.put(key, copy)).catch(() => {}));
     return res;

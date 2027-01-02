@@ -1,13 +1,15 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z302";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z303";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z302";
+const APP_V = "20261231z303";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
   const pageV = document.querySelector('script[src*="app.js?v="]')?.src.match(/v=(\w+)/)?.[1];
   // 새로 받은 주소(?fresh=)에서는 되풀이하지 않는다. 표식을 저장하지 못하는 브라우저에서도 한 번으로 끝난다
   let tried = /[?&]fresh=/.test(location.search);
+  // 표시는 이번 한 번만 쓰고 주소에서 지운다. 남아 있으면 이 탭과 즐겨찾기에서는 다음 판이 나와도 새로 받지 않는다
+  if (tried) history.replaceState(history.state, "", location.pathname + location.hash);
   // 이 파일 아래쪽에 같은 이름의 sessionStorage가 따로 정의돼 있어, 여기서는 브라우저의 것을 직접 쓴다
   try { tried ||= window.sessionStorage.getItem("ballog-heal") === APP_V; } catch { /* 저장을 못 읽어도 주소로 가린다 */ }
   if (pageV && pageV !== APP_V && !tried) {
@@ -83,22 +85,24 @@ const signed = (n, digits) => {
 
 // 저장한 기록이 깨져 있으면 그 기록만 비우고 연다
 const stored = (key, empty) => {
-  try { return JSON.parse(localStorage.getItem(key)) ?? empty; } catch { return empty; }
+  // 읽히더라도 모양(목록인지 묶음인지)이 다르면 비운 것으로 본다. 그대로 쓰면 시작하다 멈추고, 새로 받아도 저장값은 남아 풀리지 않는다
+  try { const got = JSON.parse(localStorage.getItem(key)) ?? empty; return typeof got === "object" && Array.isArray(got) === Array.isArray(empty) ? got : empty; } catch { return empty; }
 };
 const state = {
   balls: [], byId: new Map(), tab: "all", shown: PAGE_SIZE,
   bag: new Set(stored(BAG_KEY, [])),
   wish: new Set(stored(WISH_KEY, [])),
   simSale: true, simOther: false, spare: new Set([10]), weights: {}, shops: null, leaving: false, leave: new Set(), open: {}, paths: null, carried: null,
-  patterns: { hidden: [], added: [], mine: [], detail: false, ...stored(PATTERN_KEY, {}) },
+  patterns: (({ hidden, added, mine, detail }) => ({ hidden: [hidden].flat().filter(Boolean), added: [added].flat().filter(Boolean), mine: [mine].flat().filter((p) => p && p.k), detail: detail === true }))(stored(PATTERN_KEY, {})),
   circles: {}, presets: [], patternMode: "", patternQuery: "", draft: null,
   feed: "",
   seen: stored(SEEN_KEY, []),
   profile: stored(PROFILE_KEY, {}),
-  lines: mergeLines(stored(LINES_KEY, []).map(fixKey)),
+  lines: mergeLines(stored(LINES_KEY, []).filter((x) => x && typeof x.key === "string" && x.calc && x.lane).map(fixKey)),
   notes: stored(NOTE_KEY, {}),
   pick: { step: "same", base: "", use: "main", oil: "mid", move: "any", brand: "", ...stored(PICK_KEY, {}) },
-  lane: { ...LANE_DEFAULT, ...stored(PROFILE_KEY, {}), ...stored(LANE_KEY, {}) },
+  // 라인 구분(초반·후반·붙여치기)은 그 자리에서만 쓴다. 다시 열었을 때까지 남으면 저장해 둔 기본 라인이 말없이 가려진다
+  lane: { ...LANE_DEFAULT, ...stored(PROFILE_KEY, {}), ...stored(LANE_KEY, {}), tag: "" },
 };
 
 // 처음에는 한 줄만 보이고, 흐린 '자세히'를 누르면 나머지가 나온다. 문장이 아니라 제목이면 제목째 흐리게 둔다
@@ -664,7 +668,7 @@ function keepView() {
 function bringView() {
   let old;
   try { old = JSON.parse(sessionStorage.getItem(VIEW_KEY)); } catch { return; }
-  if (!old) return;
+  if (!old || typeof old.feed !== "string" || !Array.isArray(old.set)) return;
   state.feed = old.feed;
   VIEW_IDS.forEach((id, i) => { const el = $(`#${id}`); if (el.type === "checkbox") el.checked = old.set[i]; else if (el.multiple) setPicked(`#${id}`, [old.set[i]].flat().filter(Boolean)); else el.value = old.set[i]; });
 }
@@ -1548,6 +1552,9 @@ function setLine(line) {
   state.unpicked = null;
   // 공은 저장해 둔 번호로 찾는다. 이름이 같은 다른 연식의 공이 있어 이름표는 바뀔 수 있다
   Object.assign(state.lane, line.lane, { ball: state.byId.get(line.ball)?.label ?? line.ballLabel, noBall: !line.ballLabel, tag: line.tag ?? "" });
+  // 패턴의 길이·오일량·비율은 저장할 때의 것이 아니라 그 패턴의 지금 값을 쓴다(패턴을 고친 뒤에도 다시 열었을 때와 같게)
+  const current = allPatterns().find((p) => p.k === state.lane.preset);
+  if (current) Object.assign(state.lane, { length: current.length, ratio: current.ratio, volume: current.volume });
   // 회전수가 스타일로 넣은 어림값이었는지는 이 라인을 저장할 때의 것을 따른다(저장본에 없으면 지운다)
   if (!line.lane.rpmGuess) delete state.lane.rpmGuess;
   const THROW = ["hand", "gap", "walk", "axis"], was = Object.fromEntries(THROW.map((key) => [key, state.profile[key]])), shown = [isLeft(), footGap(), walkDrift(), rollAxis()].join();
@@ -1986,7 +1993,7 @@ function laneDiagram(plan, line, ball) {
   const cells = oilCells(rows);
   const point = (ft, board) => `${xOf(board).toFixed(1)} ${yOf(ft).toFixed(1)}`;
   const path = line.physics ? pathOf(line.path) : `M${point(0, line.lay)} L${point(15, line.arrow)} L${point(plan.length, line.breakBoard)} Q${point(plan.length + 6, line.breakBoard - 0.5)} ${point(60, POCKET + line.off)}`;
-  return `<figure class="lane-fig">${tuneBar(line, plan, ball)}<svg class="lane-svg" data-miss="${line.breakBoard < 1 ? 99 : Math.abs(line.off)}" data-speed="${plan.speed}" data-rpm="${plan.rpm}" data-axis="${rollAxis()}" data-key="${state.lane.preset}|${plan.length}|${plan.ratio}" viewBox="${-GUTTER} ${top - DECK} ${180 + GUTTER * 2} ${LANE_LEN + 62 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 스탠스 ${line.stand}번 보드, 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
+  return `<figure class="lane-fig">${tuneBar(line, plan, ball)}<svg class="lane-svg" data-miss="${line.breakBoard < 1 ? 99 : Math.abs(line.off)}" data-speed="${plan.speed}" data-rpm="${plan.rpm}" data-axis="${rollAxis()}" data-key="${esc(state.lane.preset)}|${plan.length}|${plan.ratio}" viewBox="${-GUTTER} ${top - DECK} ${180 + GUTTER * 2} ${LANE_LEN + 62 + DECK}" role="img" aria-label="레인을 위에서 본 오일 그림. 스탠스 ${line.stand}번 보드, 오일은 ${plan.length}피트까지. 진할수록 오일이 많음">
     ${laneGutters()}
     <rect class="lane-wood" x="0" y="${top - DECK}" width="156" height="${LANE_LEN + DECK}"/>
     ${known ? `<rect class="lane-buff" x="${W}" y="${yOf(plan.length)}" width="${156 - 2 * W}" height="${plan.length * H}"/>` : ""}
@@ -2359,7 +2366,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z302", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z303", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2635,6 +2642,8 @@ function setPattern(key) {
   state.unpicked = null;
   const preset = allPatterns().find((p) => p.k === key);
   state.lane.preset = key;
+  // 다른 패턴을 고르면 기본 라인부터 본다
+  state.lane.tag = "";
   if (preset) Object.assign(state.lane, { length: preset.length, ratio: preset.ratio, volume: preset.volume });
   localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
 }
@@ -2968,6 +2977,8 @@ function render() {
   const hash = location.hash;
   const params = new URLSearchParams(hash.slice(1));
   if (!params.has("b")) state.shownId = "";
+  // 패턴 목록의 삭제·추가 모드는 오일 패턴 화면을 떠나면 푼다. 남아 있으면 나중에 패턴을 고르려고 누른 것이 지우기가 된다
+  if (hash !== "#lane") state.patternMode = "";
   const sharedIds = (params.get("bag") || "").split(",").filter((id) => state.byId.has(id));
   state.shared = sharedIds.length ? new Set(sharedIds) : null;
   state.tab = hash === "#bag" || state.shared ? "bag" : "all";
@@ -3584,13 +3595,13 @@ async function unpackRecords(code) {
   const mine = (data.patterns?.mine ?? []).map((p) => {
     const rows = (list) => (list ?? []).map((row) => row.map((v) => (v === null ? null : Number(v)))).filter((row) => row.length >= 5 && row.every((v) => v === null || Number.isFinite(v)));
     const optional = (v, lo, hi) => (v === "" || v === null || v === undefined ? "" : numIn(v, lo, hi) ?? "");
-    return { k: textIn(p.k), name: textIn(p.name), kind: textIn(p.kind), ...(p.level && { level: textIn(p.level) }), mine: true, length: numIn(p.length, 20, 60), volume: optional(p.volume, 0, 60), ratio: optional(p.ratio, 0, 100), ...(p.f && { f: rows(p.f), r: rows(p.r) }) };
+    return { k: /^my-\d{1,16}$/.test(p.k) ? p.k : "", name: textIn(p.name), kind: textIn(p.kind), ...(p.level && { level: textIn(p.level) }), mine: true, length: numIn(p.length, 20, 60), volume: optional(p.volume, 0, 60), ratio: optional(p.ratio, 0, 100), ...(p.f && { f: rows(p.f), r: rows(p.r) }) };
   }).filter((p) => p.k && p.name && p.length);
   const known = new Set([...state.presets, ...mine].map((p) => p.k));
   const lines = (data.lines ?? []).map((x) => {
     const ball = state.byId.get(x.ball), board = (v) => numIn(v, 1, 39);
     const games = (Array.isArray(x.games) ? x.games : []).filter((g) => typeof g?.s === "number").map((g) => ({ d: textIn(g.d), s: g.s, ...(Number.isFinite(g.c) && g.c > 0 && { c: g.c }), ...(Number.isFinite(g.t) && g.t > 0 && { t: g.t }) })).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.d) && Number.isInteger(g.s) && g.s >= 0 && g.s <= 300).slice(-60);
-    const lane = { preset: textIn(x.lane?.preset), length: numIn(x.lane?.length, 20, 60), volume: (x.lane?.volume || "") && (numIn(x.lane.volume, 0, 60) ?? ""), ratio: (x.lane?.ratio || "") && (numIn(x.lane.ratio, 0, 100) ?? ""), speed: clamp(Number(x.lane?.speed) || LANE_DEFAULT.speed, 15, 36), rpm: clamp(Number(x.lane?.rpm) || LANE_DEFAULT.rpm, 100, 650), sale: x.lane?.sale !== false, ball: ball?.label ?? "", ...(x.lane?.rpmGuess === true && { rpmGuess: true }) };
+    const lane = { preset: /^[\w-]{1,40}$/.test(x.lane?.preset ?? "") ? x.lane.preset : "custom", length: numIn(x.lane?.length, 20, 60), volume: (x.lane?.volume || "") && (numIn(x.lane.volume, 0, 60) ?? ""), ratio: (x.lane?.ratio || "") && (numIn(x.lane.ratio, 0, 100) ?? ""), speed: clamp(Number(x.lane?.speed) || LANE_DEFAULT.speed, 15, 36), rpm: clamp(Number(x.lane?.rpm) || LANE_DEFAULT.rpm, 100, 650), sale: x.lane?.sale !== false, ball: ball?.label ?? "", ...(x.lane?.rpmGuess === true && { rpmGuess: true }) };
     // 저장할 때의 퍼스널 넘버·스텝·회전 방향도 아는 값만 받는다
     const t = x.throw ?? {}, thrown = { ...(numIn(t.gap, 2, 14) && { gap: numIn(t.gap, 2, 14) }), ...((t.walk === "angle" || t.walk === "straight") && { walk: t.walk }), ...(ROLLS.some(([deg]) => deg === Number(t.axis)) && { axis: Number(t.axis) }) };
     const tag = LINE_TAGS.some(([k]) => k && k === x.tag) ? x.tag : "";
@@ -3618,6 +3629,8 @@ async function renderRestore(code) {
   document.title = "기록 불러오기, Ballog";
   const el = $("#detail");
   const got = await unpackRecords(code).catch(() => null);
+  // 푸는 사이 다른 화면으로 옮겼으면 그 화면을 덮지 않는다(그 사이 다른 화면으로 옮겼으면 이 결과는 버린다)
+  if (new URLSearchParams(location.hash.slice(1)).get("save") !== code) return;
   if (!got) {
     el.innerHTML = '<header class="lane-head"><h1>기록 불러오기</h1><p class="lead">링크가 잘렸거나 잘못됐어요. 백업한 링크를 끝까지 복사했는지 확인해 주세요.</p></header><a class="ghost" href="#bag">My Bag으로</a>';
     return;
@@ -3625,7 +3638,7 @@ async function renderRestore(code) {
   const facts = [["My Bag", `${got.bag.length}개`], ["찜", `${got.wish.length}개`], ["내 라인", `${got.lines.length}개`], ["지공 메모", `${Object.keys(got.notes).length}개`], ["직접 만든 패턴", `${got.patterns.mine.length}개`], ["구속, 회전수", got.profile.speed && got.profile.rpm ? `${got.profile.speed}km/h, ${got.profile.rpm} RPM` : "없음"]];
   el.innerHTML = `<header class="lane-head"><h1>기록 불러오기</h1><p class="lead">이 링크에 들어 있는 기록이에요. 이 기기에만 있는 기록은 그대로 둬요.</p></header>
     <dl class="traits">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
-    <p class="note">같은 라인이 양쪽에 있으면 스탠스 숫자는 링크의 것으로 바뀌고, 점수는 합쳐요. 공 관리 게임 수는 더 큰 쪽(손질은 더 나중 쪽)을 남겨요.</p>
+    <p class="note">같은 라인이 양쪽에 있으면 스탠스 숫자는 링크의 것으로 바뀌고, 점수는 합쳐요. 공 관리 게임 수는 더 큰 쪽(손질은 더 나중 쪽)을 남겨요. 공 메모의 글과 내 투구(구속, 회전수, 손, 퍼스널 넘버)는 링크에 적힌 것으로 바뀌어요.</p>
     <div class="actions"><button type="button" class="primary" id="restore">이 기기에 넣기</button></div>`;
   $("#restore").addEventListener("click", () => {
     const join = (a, b) => [...new Set([...a, ...b])];
@@ -4188,11 +4201,14 @@ $("#list").addEventListener("click", (e) => {
   const tile = e.target.closest(".tile");
   if (!tile) return;
   state.lastId = tile.getAttribute("href").slice(3);
-  state.listScroll = window.scrollY;
+  // My Bag에서 내린 만큼이 목록 화면에 옮겨 붙지 않게, 목록에서만 기억한다
+  if (state.tab === "all") state.listScroll = window.scrollY;
   for (const el of document.querySelectorAll("#list .ball")) el.style.viewTransitionName = "";
   tile.querySelector(".ball").style.viewTransitionName = "ball";
 });
 window.addEventListener("hashchange", (e) => {
+  // 창이 열려 있을 때는 화면의 링크를 누를 수 없으므로, 이때 화면이 바뀌는 것은 뒤로 가기다. 창을 닫지 않으면 밑의 화면이 사라진 채 버튼만 남는다
+  for (const box of document.querySelectorAll("dialog[open]:not(#intro)")) box.close();
   noteMove(e.oldURL);
   if (!document.startViewTransition) { render(); return; }
   // 화면을 빨리 두 번 옮기면 앞의 움직임은 건너뛴다

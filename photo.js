@@ -382,7 +382,8 @@ function headerOf(text) {
 }
 
 let ready = null;
-const engine = () => ready ??= import(TESSERACT).then((m) => (m.default ?? m).createWorker("eng"));
+// 한 번 못 받았다고 그 실패를 붙들고 있으면 연결이 돌아와도 새로 고치기 전에는 계속 실패한다
+const engine = () => ready ??= import(TESSERACT).then((m) => (m.default ?? m).createWorker("eng")).catch((err) => { ready = null; throw err; });
 
 export async function readPatternPhoto(file, onStep = () => {}) {
   onStep("사진에서 표를 찾는 중이에요.");
