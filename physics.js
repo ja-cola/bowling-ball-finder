@@ -1,9 +1,12 @@
 // 공이 레인에서 미끄러지고 구르는 움직임을 시간 순서대로 계산한다.
 // 식: Ji 외, AIP Advances 15, 045222 (2025).
-// 마찰 값: USBC 투구 로봇 실험(2015, 평평한 패턴 17가지와 하우스 패턴)의 꺾인 보드와 입사각에 맞춤.
+// 마찰 값(MU_DRY, MU_OIL, FLARE)은 USBC 투구 로봇 실험(2015)에 맞춘 것 그대로다. 오일이 얼마나 깔리면 덜 걸리는지(OIL_HALF)만 2027-01에 다시 맞췄다:
+// 로드 표가 있는 레인에서 잰 투구 21줄(투구 로봇 8줄, 사람 13줄).
+// 견준 결과(2027-01, 핀 앞 자리를 실제로 잰 투구 60줄): 투구 로봇 39줄은 핀 앞에서 평균 2.4보드, 사람이 던진 21줄은 3.1보드 어긋났다. 이 60줄 가운데 20줄은 OIL_HALF를 맞추는 데도 쓴 것이다. 레인 테이프의 1단위는 0.57µL로 봤다.
+// 모르는 것: 릴리스 15mph(엔터 구속 23km/h)보다 느린 공은 잰 자료가 없다. 지공(레이아웃)은 넣지 않았다. RG는 잰 것만큼 차이를 내지 못한다.
 // 스트라이크 확률: USBC 핀 캐리 연구(입사각 2, 4, 6도).
 const G = 9.81, R = 0.1085, FT = 0.3048, BOARD = 0.02703, INCH = 0.0254;
-const MU_OIL = 0.004, MU_DRY = 0.145, FLARE = 2;
+const MU_OIL = 0.004, MU_DRY = 0.145, FLARE = 2, OIL_HALF = 2.3, OIL_POW = 0.5;
 // 플레어가 충분해지면 Diff가 더 커도 더 휘지 않는 것으로 본다. 근거는 USBC 볼러 시험 하나다(볼러 한 명, 하우스 패턴: 0.030과 0.060은 평균 1.3보드·0.4도 차이,
 // 0.060과 0.080은 거의 같음). 모든 공과 투구에서 0.06이 한계라는 것은 확인된 사실이 아니라 이 계산의 가정이다
 const FLARE_FULL = 0.06;
@@ -27,10 +30,11 @@ export function strikeChance(board, angle) {
 }
 
 // film[보드][반 피트]: 보드 하나, 1피트에 깔린 오일(µL). 보드는 던지는 손 쪽부터 1
-// 오일이 두꺼울수록 덜 걸린다. 0이 깔린 보드도 버핑으로 얇게 묻으므로 base만큼은 덮인 것으로 본다
-export function frictionMap(film, length, { half, base } = { half: 5, base: 0.9 }) {
+// 오일이 두꺼울수록 덜 걸린다. 버핑으로 얇게 묻은 오일은 부르는 쪽이 film에 넣어 준다(예전에는 로드가 없는 칸을 여기서 0.9만큼 덮인 것으로 쳤다).
+// 덮인 정도는 1 - exp(-sqrt(오일 / OIL_HALF)): 2µL이면 60%, 10µL이면 87%, 40µL이면 98%가 덮인다
+export function frictionMap(film, length, { half = OIL_HALF, pow = OIL_POW } = {}) {
   return film.map((row) => row.map((oil, s) => {
-    const cover = s / 2 < length ? Math.max(1 - Math.exp(-oil / half), base) : 0;
+    const cover = s / 2 < length ? 1 - Math.exp(-((oil / half) ** pow)) : 0;
     return MU_DRY - (MU_DRY - MU_OIL) * cover;
   }));
 }
@@ -85,11 +89,11 @@ export function strikeOdds(mu, shot, miss = 0.9, shift = 0) {
 }
 
 // 겨냥이 조금씩 빗나가는 것까지 넣어 스트라이크가 가장 잘 나오는 라인을 찾는다
-// fits(놓는 보드, 에임): 그 라인대로 설 수 있는지
-export function bestLine(mu, shot, fits = () => true, miss = 0.9) {
+// fits(놓는 보드, 에임): 그 라인대로 설 수 있는지. reach: 에임을 놓는 곳의 2보드 안쪽부터 몇 보드 폭으로 찾을지(12면 10보드 바깥까지)
+export function bestLine(mu, shot, fits = () => true, miss = 0.9, reach = 12) {
   // 점수가 비슷한 라인이 많아서, 실전 경험칙인 31의 법칙(오일을 벗어나는 보드 = 길이 - 31)에 가까운 쪽을 고른다
   const near = (exit) => Math.exp(-(((exit - (shot.length - 31)) / 3) ** 2) / 2);
-  const step = 0.25, reach = 12, n = reach / step + 1, pad = 10;
+  const step = 0.25, n = reach / step + 1, pad = 10;
   const weights = Array.from({ length: 21 }, (_, i) => Math.exp(-(((i - 10) * step / miss) ** 2) / 2)), total = weights.reduce((x, y) => x + y, 0);
   const found = [];
   for (let lay = 6; lay <= 38; lay++) {

@@ -1523,3 +1523,6 @@ html.v3d-open { overflow: hidden; }
 .my-lines li.with-drop { display: flex; gap: 8px; align-items: center; }
 .my-lines li.with-drop > [data-open-line] { flex: 1; min-width: 0; }
 .my-lines li.with-drop > .ghost { flex: none; display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 0; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); font-size: 16px; }
+
+/* 스탠스 아래에 슬라이드 보드를 적은 줄은 글 셋이 칸에 꽉 차므로 위아래를 띄운다 */
+.tune .tune-step:has(span > small) { padding-block: 5px; }
