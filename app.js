@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z322";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z323";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z322";
+const APP_V = "20261231z323";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1674,8 +1674,8 @@ function parseLoads(text) {
   const oiled = rows.filter((x) => x[2] > 0);
   // 보드 두 개(NL NR)로 시작하는데 줄로 읽지 못한 것의 수. 말없이 빼고 저장하지 않게 부르는 쪽에 알린다
   const skipped = (text.match(/-?\d+(?:\.\d+)?\s*L\s*[–-]?\s*-?\d+(?:\.\d+)?\s*R(?![a-z])/gi) || []).length - rows.length;
-  // 표 위에 패턴 길이가 적혀 있으면 그것을 쓴다(Oil Pattern Distance: 43 Feet, Distance 43, 패턴 길이 43). 줄의 가장 먼 거리만 보면 오일이 끝나는 곳보다 짧게 잡힌다. 브러시가 내려오는 거리(Drop Brush Distance)는 패턴 길이가 아니다
-  const stated = Number(text.match(/(?:oil\s*pattern\s*distance|oil\s*distance|pattern\s*length|(?<!brush\s*)(?<!drop\s*)distance|length|패턴\s*길이|오일\s*길이|길이|거리)(?:\s*\(\s*(?:feet|ft)\s*\))?[^\d\n]{0,14}(\d{2}(?:\.\d+)?)(?![\d.]|\s*(?:µ|u?l\b|ml|rpm|%))/i)?.[1]);
+  // 표 위에 패턴 길이가 적혀 있으면 그것을 쓴다(Oil Pattern Distance: 43 Feet, Distance 43, 패턴 길이 43). 줄의 가장 먼 거리만 보면 오일이 끝나는 곳보다 짧게 잡힌다. 숫자가 다음 줄에 적혀 있어도 읽는다. 브러시가 내려오는 거리(Drop Brush Distance)와 줄의 보드 번호(20L)는 패턴 길이가 아니다
+  const stated = Number(text.match(/(?:oil\s*pattern\s*distance|oil\s*distance|pattern\s*length|(?<!brush\s*)(?<!drop\s*)distance|length|패턴\s*길이|오일\s*길이|길이|거리)(?:\s*\(\s*(?:feet|ft)\s*\))?\D{0,14}(\d{2}(?:\.\d+)?)(?![\d.]|\s*(?:µ|u?l\b|ml|rpm|%|L\b))/i)?.[1]);
   return { length: stated >= 20 && stated <= 60 ? stated : Math.round(Math.max(...rows.flatMap((x) => [x[5], x[6]]))), f: oiled.filter((x) => x[6] >= x[5]), r: oiled.filter((x) => x[6] < x[5]), skipped: Math.max(0, skipped) };
 }
 
@@ -2418,7 +2418,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z322", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z323", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2582,7 +2582,7 @@ function saveMine(p) {
   // 파일 읽기가 끝나며 저절로 불리는 경우처럼 누름을 거치지 않는 저장도, 다른 탭이 기록을 바꾼 뒤라면 하지 않고 먼저 새로 읽는다
   if (staleRecords) { reread(true); return; }
   const name = state.draft.name.trim();
-  const fail = !p ? "읽을 수 있는 로드가 없어요. 파일이나 표를 다시 확인해 주세요." : p.skipped ? `표에서 ${p.skipped}줄을 읽지 못했어요. 보드 번호가 1 이상의 정수인지, 거리가 "0 → 8"처럼 적혀 있는지 보고 그 줄을 고치거나 빼 주세요.` : !name ? "패턴 이름을 적어 주세요." : !(p.length >= 30 && p.length <= 55) ? (["paste", "file"].includes(state.draft.way) ? `표에서 읽은 패턴 길이가 ${p.length}피트예요. 30~55피트여야 해요. 표 위에 "Distance 43"처럼 패턴 길이를 한 줄 적어 주세요.` : "패턴 길이는 30~55피트로 적어 주세요.") : p.f && !p.f.length && !p.r.length ? "로드를 한 줄 이상 넣어 주세요." : p.f && Math.max(p.f.at(-1)?.[6] ?? 0, p.r[0]?.[5] ?? 0) > p.length ? "오일이 패턴 길이보다 멀리 가요. 로드 수나 속도, 후진 시작을 확인해 주세요." : "";
+  const fail = !p ? "읽을 수 있는 로드가 없어요. 파일이나 표를 다시 확인해 주세요." : p.skipped ? `표에서 ${p.skipped}줄을 읽지 못했어요. 보드 번호가 1 이상의 정수인지, 거리가 "0 → 8"처럼 적혀 있는지 보고 그 줄을 고치거나 빼 주세요.` : !name ? "패턴 이름을 적어 주세요." : !(p.length >= 30 && p.length <= 55) ? (["paste", "file"].includes(state.draft.way) ? `표에서 읽은 패턴 길이가 ${p.length}피트예요. 30~55피트여야 해요. 표 위에 "Distance 43"처럼 패턴 길이를 한 줄 적어 주세요.` : "패턴 길이는 30~55피트로 적어 주세요.") : p.f && !p.f.length && !p.r.length ? "로드를 한 줄 이상 넣어 주세요." : p.f && [...p.f, ...p.r].some((x) => Math.max(x[5], x[6]) > p.length) ? "오일이 패턴 길이보다 멀리 가요. 로드 수나 속도, 후진 시작을 확인해 주세요." : "";
   // 파일로 넣는 칸에는 저장 버튼이 없다. 같은 파일을 다시 고를 수 있게 비워 둔다
   if (fail) { $("#np-error").textContent = $("#np-file") ? `${fail} 그다음 파일을 다시 골라 주세요.` : fail; if ($("#np-file")) $("#np-file").value = ""; return; }
   // 고치던 패턴이면 같은 자리에 덮어쓴다
