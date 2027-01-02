@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z315";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z316";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z315";
+const APP_V = "20261231z316";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1658,8 +1658,8 @@ function preparePatterns(presets) {
 }
 
 function parseLoads(text) {
-  // 보드 번호는 정수만 읽는다. 1.5L을 5L로 읽지 않게, 숫자나 점 바로 뒤에서는 시작하지 않는다
-  const row = /(?<![\d.])(\d+)\s*L\s*[–-]?\s*(?<![\d.])(\d+)\s*R\s+(\d+)\s([\s\S]*?)(\d+(?:\.\d+)?)\s*(?:→|->|~|–|-)\s*(\d+(?:\.\d+)?)/gi;
+  // 보드 번호는 0보다 큰 정수만 읽는다. 1.5L을 5L로, -1L을 1L로 읽지 않게, 숫자·점·빼기 부호 바로 뒤에서는 시작하지 않는다
+  const row = /(?<![\d.\-−])(\d+)\s*L\s*[–-]?\s*(?<![\d.])(\d+)\s*R\s+(\d+)\s([\s\S]*?)(\d+(?:\.\d+)?)\s*(?:→|->|~|–|-)\s*(\d+(?:\.\d+)?)/gi;
   const rows = [...text.matchAll(row)].map((m) => {
     const [mics, speed] = (m[4].match(/\d+(?:\.\d+)?/g) || []).map(Number);
     return [Number(m[1]), Number(m[2]), Number(m[3]), mics || 50, speed || null, Number(m[5]), Number(m[6])];
@@ -2405,7 +2405,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z315", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z316", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
