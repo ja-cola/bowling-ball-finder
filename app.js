@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z330";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z331";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z330";
+const APP_V = "20261231z331";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1685,9 +1685,14 @@ function parseLoads(text) {
   // 분명한 표기(패턴 길이, Oil Pattern Distance)를 먼저 찾고, 없을 때만 '거리·길이'를 읽는다. 브러시가 내려오는 거리(Drop Brush Distance, 브러시 거리)와 줄의 보드 번호(20L)는 패턴 길이가 아니다
   const feet = "(?:\\s*\\(\\s*(?:feet|ft)\\s*\\))?\\D{0,14}(\\d{2}(?:\\.\\d+)?)(?![\\d.]|\\s*(?:µ|u?l\\b|ml|rpm|%|L\\b))";
   const sure = new RegExp("(?:oil\\s*pattern\\s*distance|oil\\s*distance|pattern\\s*(?:length|distance)|패턴\\s*(?:길이|거리)|오일\\s*(?:길이|거리))" + feet, "i");
-  // 느슨한 표기는 그 낱말 바로 앞(같은 줄에서 앞의 숫자 뒤부터)에 브러시·드롭·버프라는 말이 없을 때만 읽는다. '브러시(Brush) 거리 35'는 건너뛰고, 같은 줄의 '브러시 거리 35 길이 43'에서는 43을 읽는다
+  // 느슨한 표기는 그 낱말을 꾸미는 말에 브러시·드롭·버프가 없을 때만 읽는다. 꾸미는 말은 같은 줄에서 앞의 길이·거리 표기가 끝난 곳부터다('브러시(1차) 거리 35'는 건너뛰고 '브러시 거리 35 길이 43'에서는 43을 읽는다). 앞줄이 숫자 없는 이름뿐이면(Drop Brush 줄바꿈 Distance 35) 앞줄까지 본다
   const loose = new RegExp("(?:distance|length|길이|거리)" + feet, "gi");
-  const plain = [...text.matchAll(loose)].find((m) => !/brush|drop|buff|브러시|브러쉬|드롭|버프/i.test(text.slice(text.lastIndexOf("\n", m.index) + 1, m.index).match(/\D*$/)[0]));
+  const found = [...text.matchAll(loose)];
+  const plain = found.find((m, i) => {
+    const line = text.lastIndexOf("\n", m.index) + 1, prev = found[i - 1], after = prev ? prev.index + prev[0].length : 0, above = text.lastIndexOf("\n", line - 2) + 1;
+    const from = after > line ? after : /\d/.test(text.slice(above, line)) ? line : above;
+    return !/brush|drop|buff|브러시|브러쉬|드롭|버프/i.test(text.slice(from, m.index));
+  });
   const stated = Number((text.match(sure) ?? plain)?.[1]);
   return { length: stated >= 20 && stated <= 60 ? stated : Math.round(Math.max(...rows.flatMap((x) => [x[5], x[6]]))), f: oiled.filter((x) => x[6] >= x[5]), r: oiled.filter((x) => x[6] < x[5]), skipped: Math.max(0, skipped) };
 }
@@ -2431,7 +2436,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z330", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z331", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
