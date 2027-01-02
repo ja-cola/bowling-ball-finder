@@ -1509,3 +1509,7 @@ html.v3d-open { overflow: hidden; }
 .v3d-wait p { margin: 0; }
 .v3d-wait .roll-btn { width: auto; margin: 0; padding: 0 28px; }
 .v3d-note { margin: 0; padding: 8px 16px calc(10px + env(safe-area-inset-bottom)); color: var(--ink-3); font-size: 13px; line-height: 1.45; text-align: center; }
+
+/* 공 굴려 보기와 3D로 보기를 한 줄에 나란히 둔다 */
+.roll-row { display: flex; gap: 8px; }
+.roll-row .roll-btn { flex: 1 1 0; min-width: 0; }

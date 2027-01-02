@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z338";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z339";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z338";
+const APP_V = "20261231z339";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -2164,7 +2164,7 @@ function laneDiagram(plan, line, ball) {
     ${stanceMark(line.stand)}
     ${ROLL_PARTS}
   </svg>
-  <button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>${line.physics ? '<button type="button" class="roll-btn" data-act="view3d">3D로 보기</button>' : ""}${line.noPocket ? "" : '<button type="button" class="play-open" data-act="play">치면서 맞추기</button>'}${wayBar(line)}${line.noPocket ? "" : '<button type="button" class="card-open" data-act="card">이 라인 그림으로 보내기</button>'}
+  ${line.physics ? '<div class="roll-row"><button type="button" class="roll-btn" data-act="roll">공 굴려 보기</button><button type="button" class="roll-btn" data-act="view3d">3D로 보기</button></div>' : '<button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>'}${line.noPocket ? "" : '<button type="button" class="play-open" data-act="play">치면서 맞추기</button>'}${wayBar(line)}${line.noPocket ? "" : '<button type="button" class="card-open" data-act="card">이 라인 그림으로 보내기</button>'}
   <figcaption>${known ? "" : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b>"}${tip("fig", "그림이랑 확률 보는 법", `${known ? `진할수록 오일이 많아요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""} ` : ""}아래는 보드 번호, 오른쪽은 거리(피트), 점은 브레이크 스팟이에요. 확률은 USBC 핀 실험으로 낸 어림값이고 에임이 반 보드쯤 빗나간다고 봤어요. 실제 기록은 200점 볼러가 50%, PBA 선수가 58%쯤이에요.`)}</figcaption></figure>`;
 }
 
@@ -2527,7 +2527,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z338", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z339", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
