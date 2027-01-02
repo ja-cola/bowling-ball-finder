@@ -1498,3 +1498,14 @@ html { -webkit-tap-highlight-color: transparent; }
 .my-lines li.gone .ghost { flex: none; display: inline-flex; width: auto; min-width: 0; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); font-size: 16px; text-align: center; }
 /* 대회 준비: 8개를 넘게 켰을 때의 안내가 공 이름 버튼에 붙지 않게 */
 #prep-over { margin-top: 10px; }
+/* 3D 보기: 화면 전체를 쓰는 창. 그림이 위를 다 쓰고, 아래에 한 줄 설명 */
+#view3d { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); }
+#view3d[open] { display: flex; flex-direction: column; }
+#view3d::backdrop { background: var(--bg); }
+#view3d { overscroll-behavior: contain; touch-action: none; }
+html.v3d-open { overflow: hidden; }
+.v3d-stage { position: relative; flex: 1; min-height: 0; }
+.v3d-wait { display: grid; gap: 16px; align-content: center; justify-items: center; height: 100%; padding: 24px; text-align: center; font-size: 16px; }
+.v3d-wait p { margin: 0; }
+.v3d-wait .roll-btn { width: auto; margin: 0; padding: 0 28px; }
+.v3d-note { margin: 0; padding: 8px 16px calc(10px + env(safe-area-inset-bottom)); color: var(--ink-3); font-size: 13px; line-height: 1.45; text-align: center; }

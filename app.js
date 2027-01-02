@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z336";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z337";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z336";
+const APP_V = "20261231z337";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1186,6 +1186,68 @@ function openPlay() {
   stayAwake();
 }
 
+// 3D 보기: 위에서 본 그림과 같은 길을 공 뒤에서 본다. 3D 파일은 커서(3MB쯤) 이 버튼을 누를 때만 받는다
+let view3d = null;
+// 여는 차례. 파일을 받는 사이에 창을 닫았다 다시 열면 앞 차례의 요청이 뒤늦게 돌아오는데, 차례가 지난 것은 버린다(안 버리면 3D가 둘 만들어지고 하나는 치워지지 않는다)
+let view3dTurn = 0;
+async function openView3d() {
+  const box = $("#view3d");
+  if (box.open) return;
+  const plan = lanePlan(state.lane), ball = findBall(state.lane.ball), line = tuneLine(lineToUse(plan, ball), plan, ball);
+  if (!line.physics) return;
+  const lay = line.lay ?? layOf(line.stand, line.arrow);
+  const roll = simulate(plan, ball, lay, line.arrow, rollAxis(), line.feel ?? 1, line.shift ?? 0);
+  const wait = (text) => '<div class="v3d-wait"><p>' + text + '</p><button type="button" class="roll-btn" data-v3d-close>닫기</button></div>';
+  const turn = ++view3dTurn, mine = () => turn === view3dTurn && box.open;
+  // 받는 중의 닫기 버튼에 있던 키보드 초점이 사라지지 않게, 안내를 바꿀 때 새 닫기 버튼으로 옮긴다
+  const tell = (text) => { const stage = box.querySelector(".v3d-stage"); stage.innerHTML = wait(text); stage.querySelector("button")?.focus({ preventScroll: true }); };
+  // 공을 놓는 자리가 레인 밖이면 굴릴 길이 없다. 3D는 길이 없으면 에임 보드로 곧게 굴리므로, 멀쩡한 공처럼 보이지 않게 열지 않는다
+  const offLane = lay < 0.5 || lay > 39.5;
+  box.innerHTML = '<div class="v3d-stage">' + wait(offLane ? "이 스탠스와 에임으로는 공을 놓는 자리가 레인 밖이에요. 공이 바로 거터로 떨어져서 3D로 보여 줄 길이 없어요." : "3D 화면을 받는 중이에요. 처음 한 번만 3MB쯤 받아요.") + '</div><p class="v3d-note">공 길은 위 그림과 같은 계산이에요. 핀은 따로 돌린 물리 계산이라 적힌 확률과 다를 수 있어요.</p>';
+  box.showModal();
+  // 폰의 뒤로 가기가 3D만 닫게 방문 기록을 한 칸 만들고, 3D를 쓸어 넘길 때 뒤의 화면이 따라 스크롤되지 않게 잠근다
+  history.pushState({ ...history.state, view3d: turn }, "");
+  document.documentElement.classList.add("v3d-open");
+  if (offLane) return;
+  const stage = box.querySelector(".v3d-stage");
+  let open3d;
+  try { ({ open3d } = await import("./view3d.js?v=" + APP_V)); } catch { if (mine()) tell("3D 파일을 받지 못했어요. 인터넷을 확인하고 다시 눌러 주세요."); return; }
+  if (!mine()) return;
+  stage.textContent = "";
+  try {
+    const view = await open3d(stage, {
+      trace: roll.path, hand: isLeft() ? "left" : "right", speedKmh: plan.speed, endSpeed: roll.end, endAngle: roll.angle, rpm: plan.rpm, axis: rollAxis(),
+      stance: line.stand, aim: line.arrow, oilFt: plan.length, theme: document.documentElement.dataset.theme === "light" ? "light" : "dark", reducedMotion: calmMotion(),
+      labels: { replay: "다시 보기", behind: "뒤에서", follow: "따라가기", pins: "핀 쪽", close: "닫기" }, onClose: () => box.close(),
+      // 넘어간 핀의 수를 창에 적어 둔다(화면에는 안 보인다. 검사에서 읽는다)
+      onResult: (r) => { box.dataset.fallen = r.fallen.length; },
+    });
+    // 여는 사이에 창을 닫았거나 다시 열었으면 바로 치운다
+    if (!mine()) { view.destroy(); return; }
+    view3d = view;
+    view.play();
+    // 받는 중의 닫기 버튼이 사라졌으므로 키보드 초점을 3D의 버튼으로 옮긴다
+    (stage.querySelector(".v3d-top button") ?? stage.querySelector("button") ?? box).focus({ preventScroll: true });
+  } catch (e) { if (mine()) tell(esc(/3D/.test(e?.message) ? e.message : "3D 화면을 열지 못했어요.")); }
+}
+$("#view3d").addEventListener("click", (e) => { if (e.target.closest("[data-v3d-close]")) $("#view3d").close(); });
+$("#view3d").addEventListener("close", () => {
+  const turn = view3dTurn++;
+  view3d?.destroy(); view3d = null; $("#view3d").textContent = "";
+  document.documentElement.classList.remove("v3d-open");
+  // 닫기 버튼이나 Esc로 닫았으면, 이번에 만들어 둔 방문 기록 한 칸을 되돌린다
+  if (history.state?.view3d === turn) history.back();
+});
+window.addEventListener("popstate", () => {
+  const box = $("#view3d");
+  // 지금 차례의 칸을 벗어났으면 닫는다. 창 없이 남은 표시(닫은 뒤 '앞으로'로 온 칸)는 지운다. 남겨 두면 다시 열었을 때 뒤로 가기가 그 칸에서 멈춰 한 번에 닫히지 않는다
+  if (box.open) { if (history.state?.view3d !== view3dTurn) box.close(); }
+  // 창 없이 표시만 남은 칸(닫은 뒤 '앞으로'로 온 칸)에는 머물지 않고 물러난다. 표시만 지우면 그 칸이 방문 기록에 남아, 뒤로 가기가 같은 화면에서 한 번씩 헛돈다
+  else if (history.state?.view3d) history.back();
+});
+// 3D를 연 채 새로 고친 경우(다른 창에서 기록이 바뀌어 새로 읽은 경우 포함): 3D의 칸에서 물러난다
+if (history.state?.view3d) history.back();
+
 function onHit(kind) {
   if (kind === "leave") { state.leaving = !state.leaving; state.leave.clear(); refreshPlay('[data-hit="leave"]'); return; }
   const plan = lanePlan(state.lane), ball = findBall(state.lane.ball), base = lineToUse(plan, ball), line = tuneLine(base, plan, ball), now = tuneNow();
@@ -1906,7 +1968,7 @@ function simulate(plan, ball, lay, arrow, axis = rollAxis(), feel = 1, shift = 0
   const { pattern } = oilRows(), path = [];
   const shot = shotOf(plan, ball, axis);
   const r = rollOnLane(laneFriction(pattern, plan.length), { ...felt(shot, feel), lay, arrow }, path);
-  return { physics: true, path: shift ? path.map(([ft, board]) => [ft, board + shift * (ft / 60) ** 2]) : path, gutter: Boolean(r.gutter), hit: r.board + shift, angle: r.angle, exit: r.exit, breakBoard: r.gutter ? 0 : Math.round(r.low), breakFt: r.lowFt, hook: r.gutter ? null : r.board + shift - (lay - (lay - arrow) * 4) };
+  return { physics: true, path: shift ? path.map(([ft, board]) => [ft, board + shift * (ft / 60) ** 2]) : path, gutter: Boolean(r.gutter), hit: r.board + shift, angle: r.angle, end: r.end, exit: r.exit, breakBoard: r.gutter ? 0 : Math.round(r.low), breakFt: r.lowFt, hook: r.gutter ? null : r.board + shift - (lay - (lay - arrow) * 4) };
 }
 
 // 에임이 0.55보드쯤 빗나간다고 보면 추천 라인 240가지의 가운데가 50%로, 평균 200점 볼러의 실제 스트라이크 비율(49.7%)과 맞는다
@@ -2076,7 +2138,7 @@ function laneDiagram(plan, line, ball) {
     ${stanceMark(line.stand)}
     ${ROLL_PARTS}
   </svg>
-  <button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>${line.noPocket ? "" : '<button type="button" class="play-open" data-act="play">치면서 맞추기</button>'}${wayBar(line)}${line.noPocket ? "" : '<button type="button" class="card-open" data-act="card">이 라인 그림으로 보내기</button>'}
+  <button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>${line.physics ? '<button type="button" class="roll-btn" data-act="view3d">3D로 보기</button>' : ""}${line.noPocket ? "" : '<button type="button" class="play-open" data-act="play">치면서 맞추기</button>'}${wayBar(line)}${line.noPocket ? "" : '<button type="button" class="card-open" data-act="card">이 라인 그림으로 보내기</button>'}
   <figcaption>${known ? "" : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b>"}${tip("fig", "그림이랑 확률 보는 법", `${known ? `진할수록 오일이 많아요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""} ` : ""}아래는 보드 번호, 오른쪽은 거리(피트), 점은 브레이크 스팟이에요. 확률은 USBC 핀 실험으로 낸 어림값이고 에임이 반 보드쯤 빗나간다고 봤어요. 실제 기록은 200점 볼러가 50%, PBA 선수가 58%쯤이에요.`)}</figcaption></figure>`;
 }
 
@@ -2439,7 +2501,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z336", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z337", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3365,6 +3427,7 @@ $("#detail").addEventListener("click", (e) => {
   if (e.target.closest('[data-act="patterns-open"]')) { const list = $(".pattern-more"); list.open = !list.open; return; }
   if (e.target.closest('[data-act="card"]')) { openCard(); return; }
   if (e.target.closest('[data-act="play"]')) { openPlay(); return; }
+  if (e.target.closest('[data-act="view3d"]')) { openView3d(); return; }
   const mates = e.target.closest("[data-mates]");
   if (mates) {
     state.profile.mates = Number(mates.dataset.mates);
