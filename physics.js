@@ -40,7 +40,7 @@ export function frictionMap(film, length, { half, base } = { half: 5, base: 0.9 
 export function rollBall(mu, { lay, arrow, speed, rpm, axis, rg, diff, grip, gripOil = grip, length = 0 }, trace) {
   const v0 = speed / 3.6, w = rpm * Math.PI / 30, a = axis * Math.PI / 180, k2 = (rg * INCH) ** 2;
   const launch = Math.atan2((lay - arrow) * BOARD, 15 * FT), dt = 0.004, flare = 1 + FLARE * (Math.min(diff, FLARE_FULL) - 0.035);
-  let x = lay * BOARD, y = 0, vx = -v0 * Math.sin(launch), vy = v0 * Math.cos(launch), wx = -w * Math.cos(a + launch), wy = w * Math.sin(a + launch);
+  let x = lay * BOARD, y = 0, vx = -v0 * Math.sin(launch), vy = v0 * Math.cos(launch), wx = -w * Math.cos(a - launch), wy = w * Math.sin(a - launch);
   let low = lay, lowFt = 0, exit = lay;
   // 가장 느린 구속(15km/h)에 거친 공이면 핀까지 4.8초가 넘게 걸린다. 그 전에 끊으면 레인 안에 있는 공이 거터로 처리된다
   for (let i = 0; i < 2400; i++) {
