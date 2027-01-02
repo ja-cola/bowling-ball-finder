@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z335";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z336";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z335";
+const APP_V = "20261231z336";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1691,10 +1691,9 @@ function parseLoads(text) {
   const found = [...text.matchAll(loose)], words = [...text.matchAll(/distance|length|길이|거리/gi)];
   const plain = found.find((m) => {
     const line = text.lastIndexOf("\n", m.index) + 1, prev = words.findLast((w) => w.index < m.index), after = prev ? prev.index + prev[0].length : 0;
-    // 이름 줄은 빈 줄을 건너 찾고, 전각 괄호（1차）도 괄호로 본다
-    let above = line;
-    do above = text.lastIndexOf("\n", above - 2) + 1; while (above > 0 && !text.slice(above, text.indexOf("\n", above)).trim());
-    const label = !/\d/.test(text.slice(above, line).replace(/[(（][^)）]*[)）]/g, ""));
+    // 이름 줄은 빈 줄을 건너 찾고, 전각 괄호（1차）도 괄호로 본다. 앞쪽 글의 끝 공백을 잘라 마지막 줄을 잡는다(반복문으로 거슬러 올라가면 빈 줄로 시작하는 글에서 끝나지 않는다)
+    const head = text.slice(0, line).trimEnd(), above = head.lastIndexOf("\n") + 1;
+    const label = !/\d/.test(head.slice(above).replace(/[(（][^)）]*[)）]/g, ""));
     return !/brush|drop|buff|브러시|브러쉬|드롭|버프/i.test(text.slice(Math.max(after, label ? above : line), m.index));
   });
   const stated = Number((text.match(sure) ?? plain)?.[1]);
@@ -2440,7 +2439,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z335", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z336", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
