@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z313";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z314";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z313";
+const APP_V = "20261231z314";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -280,7 +280,7 @@ function laneMath(plan, line, ball, shown = line) {
 function weightMath(ball) {
   if (myWeight() === 15) return "";
   const spec = specAt(ball);
-  return `<p class="note" id="weight-math">${spec.lb === 15 ? `이 공은 ${myWeight()}파운드 자료가 없어서 15파운드 값으로 계산했어요.` : `${spec.lb}파운드 값(RG ${spec.rg.toFixed(3)}, Diff ${spec.diff.toFixed(3)})으로 계산했어요. 15파운드는 RG ${ball.rg.toFixed(3)}, Diff ${ball.diff.toFixed(3)}예요.`} HOOK 점수와 추천은 15파운드 기준이에요.</p>`;
+  return `<p class="note" id="weight-math">${spec.lb === 15 ? `이 공은 ${myWeight()}파운드 자료가 없어서 15파운드 값으로 계산했어요.` : `${spec.lb}파운드 값(RG ${spec.rg.toFixed(3)}, Diff ${spec.diff.toFixed(3)})으로 계산했어요. 15파운드는 RG ${ball.rg.toFixed(3)}, Diff ${ball.diff.toFixed(3)}예요.${spec.borrowed ? " 매스바이어스는 이 무게 자료가 없어서 15파운드 값을 썼어요." : ""}`} HOOK 점수와 추천은 15파운드 기준이에요.</p>`;
 }
 
 // 위의 계산과 화면의 추천이 다른 까닭: 저장한 라인을 그대로 보여 주거나, 다른 패턴에서 저장한 기본 라인만큼 옮겼다
@@ -379,7 +379,8 @@ function prepare(all, cores) {
 
 // 내 공 무게(13~16, 기본 15)와 그 무게의 스펙. 그 무게 자료가 없는 공은 15파운드 값을 쓰고 lb로 알린다
 const myWeight = () => ([13, 14, 16].includes(Number(state.profile.weight)) ? Number(state.profile.weight) : 15);
-const specAt = (b) => { const w = myWeight(), r = w === 15 ? null : state.weights?.[b.id]?.[w]; return r ? { rg: r[0], diff: r[1], mb: r[2] ?? null, lb: w } : { rg: b.rg, diff: b.diff, mb: b.mb, lb: 15 }; };
+// 그 무게의 매스바이어스 자료가 없으면 15파운드 값을 쓴다(없는 것을 0으로 치면 비대칭 공을 대칭으로 계산하게 된다)
+const specAt = (b) => { const w = myWeight(), r = w === 15 ? null : state.weights?.[b.id]?.[w]; return r ? { rg: r[0], diff: r[1], mb: r[2] ?? b.mb ?? null, lb: w, borrowed: r[2] == null && b.mb != null } : { rg: b.rg, diff: b.diff, mb: b.mb, lb: 15 }; };
 // 두 공을 견줄 때는 같은 무게끼리만 견준다. 한쪽이라도 그 무게 자료가 없으면 둘 다 15파운드 값을 쓴다
 const pairSpecs = (a, b) => { const both = [specAt(a), specAt(b)]; return both.every((s) => s.lb === myWeight()) ? both : [a, b].map((x) => ({ rg: x.rg, diff: x.diff, mb: x.mb, lb: 15 })); };
 const weightNote = (specs) => (myWeight() === 15 ? "15파운드 기준이에요." : specs.every((s) => s && s.lb === myWeight()) ? `${myWeight()}파운드 기준이에요.` : `${myWeight()}파운드 자료가 한쪽에 없어서 둘 다 15파운드 값으로 견줬어요.`);
@@ -1196,7 +1197,8 @@ function hitText(line) {
   const inner = isLeft() ? "오른쪽" : "왼쪽", { off } = line;
   return line.saved && !line.tuned ? "내가 저장한 라인이에요." : line.noPocket ? "이 구속과 회전수로는 포켓 라인을 못 찾았어요."
     : line.breakBoard < 1 ? "거터로 빠져요."
-    : Math.abs(off) <= 1 ? "포켓에 맞아요."
+    // 얇은 쪽 가장자리(17번보다 바깥)는 우리 확률표로 스트라이크가 40~80%라 따로 알린다
+    : Math.abs(off) <= 1 ? (off < -0.5 ? "포켓 가장자리에 얇게 맞아요." : "포켓에 맞아요.")
     : `포켓보다 ${Math.abs(off).toFixed(1)}보드 ${off > 0 ? `${inner}, 두꺼워요.` : `${handSide()}, 얇아요.`}`;
 }
 
@@ -1427,7 +1429,8 @@ function lineToUse(plan, ball) {
   const mine = state.lines.filter((x) => x.key[0] === (isLeft() ? "L" : "R") && !x.tag), count = mine.length;
   if (!count) return { ...calc, calc };
   // 저장한 라인이 적을 때는 조금만 옮긴다
-  const shift = (field) => clamp(Math.round(mine.reduce((sum, x) => sum + x[field] - x.calc[field], 0) / (count + 1)), -6, 6);
+  // 반올림은 0에서 멀어지는 쪽으로 양쪽 같게 한다(Math.round는 −1.5를 −1로, 1.5를 2로 만들어 안쪽으로만 쏠린다)
+  const shift = (field) => { const mean = mine.reduce((sum, x) => sum + x[field] - x.calc[field], 0) / (count + 1); return clamp(Math.sign(mean) * Math.round(Math.abs(mean)), -6, 6); };
   const stand = clamp(calc.stand + shift("stand"), 5, 39), arrow = clamp(calc.arrow + shift("arrow"), 2, 35);
   const lay = layOf(stand, arrow), moved = { stand: stand - calc.stand, arrow: arrow - calc.arrow };
   if (!calc.physics) return { ...calc, calc, count, stand, arrow, lay, moved };
@@ -2401,7 +2404,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z313", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z314", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2766,7 +2769,7 @@ function spareLine(pins) {
       tip = `핀 사이가 넓어서 공 하나로 다 닿지 않아요. ${front}번 핀을 확실히 잡는 라인이에요.`;
     }
   }
-  const usual = target <= 14.5 ? 20 : 15, k = 15 / pinFt(front), room = clamp(HIT - (hi - lo) / 2, 0.8, 1.6);
+  const usual = target <= 14.5 ? 20 : 15, k = 15 / pinFt(front), room = clamp(HIT - (hi - lo) / 2, 0.2, 1.6);
   // 그 에임으로 target에 닿으려면 설 자리. 설 수 있는 1보드 단위로 맞추고 실제로 닿는 곳을 다시 잰다
   const from = (arrow) => {
     const stand = clamp(Math.round(standOf((arrow - target * k) / (1 - k), arrow)), 1, 39), lay = layOf(stand, arrow);
