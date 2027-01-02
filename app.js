@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z307";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z308";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z307";
+const APP_V = "20261231z308";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -88,13 +88,24 @@ const stored = (key, empty) => {
   // 읽히더라도 모양(목록인지 묶음인지)이 다르면 비운 것으로 본다. 그대로 쓰면 시작하다 멈추고, 새로 받아도 저장값은 남아 풀리지 않는다
   try { const got = JSON.parse(localStorage.getItem(key)) ?? empty; return typeof got === "object" && Array.isArray(got) === Array.isArray(empty) ? got : empty; } catch { return empty; }
 };
+// 다른 탭의 저장 때문에 새로 읽기 직전에 넘겨 둔 패턴 초안. 한 번 쓰고 지운다
+function heldDraft() {
+  try {
+    const kept = JSON.parse(window.sessionStorage.getItem("ballog-draft"));
+    window.sessionStorage.removeItem("ballog-draft");
+    if (!kept || typeof kept !== "object" || !Array.isArray(kept.f) || !Array.isArray(kept.r)) return null;
+    // 사진 미리 보기의 주소는 새로 읽으면 못 쓴다. 주소만 비우고, 못 읽어 어림으로 넣은 값의 목록 같은 확인용 정보는 남긴다
+    if (kept.photo) kept.photo = { ...kept.photo, url: "" };
+    return kept;
+  } catch { return null; }
+}
 const state = {
   balls: [], byId: new Map(), tab: "all", shown: PAGE_SIZE,
   bag: new Set(stored(BAG_KEY, [])),
   wish: new Set(stored(WISH_KEY, [])),
   simSale: true, simOther: false, spare: new Set([10]), weights: {}, shops: null, leaving: false, leave: new Set(), open: {}, paths: null, carried: null,
   patterns: (({ hidden, added, mine, detail }) => ({ hidden: [hidden].flat().filter(Boolean), added: [added].flat().filter(Boolean), mine: [mine].flat().filter((p) => p && p.k), detail: detail === true }))(stored(PATTERN_KEY, {})),
-  circles: {}, presets: [], patternMode: "", patternQuery: "", draft: null,
+  circles: {}, presets: [], patternMode: "", patternQuery: "", draft: heldDraft(),
   feed: "",
   seen: stored(SEEN_KEY, []),
   profile: stored(PROFILE_KEY, {}),
@@ -2130,7 +2141,7 @@ function pickResults() {
       ${spare ? "" : `<dl class="fit">${fits.get(top.id).parts.map(([name, , v]) => `<div><dt>${name}</dt><dd><i style="width:${Math.round(v * 100)}%"></i></dd></div>`).join("")}</dl>`}
       ${top.hasSpec ? `<button type="button" class="ghost" data-pick-lane="${esc(top.label)}">이 공으로 라인 보기</button>` : '<p class="note">스펙 자료가 없는 공이라 라인 계산은 못 해요.</p>'}</section>
     ${section("이 공들도 맞아요", grid(rest, spare ? null : { fits }), spare ? "최근에 나온 순서예요." : "조건에 맞는 정도를 100점으로 매긴 순서예요.")}
-    ${tip("pick-why", "사기 전에 프로샵에 한 번 물어보세요.", `지금 파는 공만 골랐어요.${budget ? ` 가격을 아는 공 가운데 ${budget / 10000}만 원 이하만 봤어요.` : ""}${owned.length ? " My Bag에 있는 공은 뺐어요." : ""}${skipped ? ` 내 볼링공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_SHORT}`} ${spare ? "" : `추천 점수 비율(${want.use === "control" ? "세기 35, 모양 40" : "세기 50, 모양 25"}, 나머지 25)도 임의로 정했어요. 자료가 없는 항목은 빼고 다시 나눠요. `}`)}`;
+    ${tip("pick-why", "사기 전에 프로샵에 한 번 물어보세요.", `지금 파는 공만 골랐어요.${budget ? ` 가격을 아는 공 가운데 ${budget / 10000}만 원 이하만 봤어요.` : ""}${owned.length ? " My Bag에 있는 공은 뺐어요." : ""}${skipped ? ` 내 볼링공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_SHORT}`} ${spare ? "" : `추천 점수 비율(${want.use === "control" ? "세기 35, 모양 40" : "세기 50, 모양 25"}, 나머지 25)도 임의로 정했어요. 회사 권장 레인을 모르는 공과 My Bag이 비어 있을 때는 그 항목을 빼고 다시 나눠요. `}`)}`;
 }
 
 // 받침이 있으면 앞의 조사. 숫자는 읽는 소리(영일이삼…)로 본다
@@ -2353,7 +2364,7 @@ function photoCheck() {
   const left = [...state.draft.f, ...state.draft.r].filter((x) => x.check).length;
   const same = photo.volume && Math.abs(photo.volume - volume) < 0.06;
   const total = !photo.volume ? `계산한 총 오일량은 <b>${volume}mL</b>예요. 표에 적힌 값과 같은지 봐 주세요.` : same && photo.swapped ? "<b>총 오일량이 안 맞아서 한 줄을 바꿔 읽었어요.</b> 모든 줄을 사진과 비교해 주세요." : same ? `총 오일량이 표와 같아요(<b>${volume}mL</b>).` : `<b>표는 ${photo.volume}mL인데 계산은 ${volume}mL예요.</b> 잘못 읽은 줄이 있어요.`;
-  return `<div class="photo-check${same && !photo.swapped ? " good" : ""}" id="photo-check"><p>${total} ${left && !photo.swapped ? `<b>"확인"이 붙은 ${left}줄</b>을 사진과 비교해 주세요.` : ""}</p><details><summary>사진 보기</summary><img src="${photo.url}" alt="올린 패턴표"></details></div>`;
+  return `<div class="photo-check${same && !photo.swapped ? " good" : ""}" id="photo-check"><p>${total} ${left && !photo.swapped ? `<b>"확인"이 붙은 ${left}줄</b>을 사진과 비교해 주세요.` : ""}</p>${photo.url ? `<details><summary>사진 보기</summary><img src="${photo.url}" alt="올린 패턴표"></details>` : ""}</div>`;
 }
 
 // 필요할 때만 받는 프로그램 파일. 광고 차단 앱이 주소로 불러오는 것을 막으면, 내용을 읽어 와 화면에 넣어 실행한다
@@ -2374,7 +2385,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z307", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z308", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2535,6 +2546,8 @@ function patternBox() {
 }
 
 function saveMine(p) {
+  // 파일 읽기가 끝나며 저절로 불리는 경우처럼 누름을 거치지 않는 저장도, 다른 탭이 기록을 바꾼 뒤라면 하지 않고 먼저 새로 읽는다
+  if (staleRecords) { reread(true); return; }
   const name = state.draft.name.trim();
   const fail = !p ? "읽을 수 있는 로드가 없어요. 파일이나 표를 다시 확인해 주세요." : !name ? "패턴 이름을 적어 주세요." : !(p.length >= 30 && p.length <= 55) ? "패턴 길이는 30~55피트로 적어 주세요." : p.f && !p.f.length && !p.r.length ? "로드를 한 줄 이상 넣어 주세요." : p.f && Math.max(p.f.at(-1)?.[6] ?? 0, p.r[0]?.[5] ?? 0) > p.length ? "오일이 패턴 길이보다 멀리 가요. 로드 수나 속도, 후진 시작을 확인해 주세요." : "";
   // 파일로 넣는 칸에는 저장 버튼이 없다. 같은 파일을 다시 고를 수 있게 비워 둔다
@@ -4237,16 +4250,33 @@ window.addEventListener("storage", (e) => {
   staleRecords = true;
   rereadWhenFree();
 });
-// 창이 열려 있거나 저장하기 전인 패턴 초안이 있으면 미룬다. 새로 읽으면 적던 것이 사라진다
-const rereadWhenFree = () => { if (staleRecords && !document.hidden && !document.querySelector("dialog[open]") && !state.draft) reread(); };
+// 창이 열려 있으면 닫힐 때까지 미룬다. 저장하기 전인 패턴 초안은 새로 읽기 너머로 넘긴다(reread)
+const rereadWhenFree = () => { if (staleRecords && !document.hidden && !document.querySelector("dialog[open]")) reread(); };
 document.addEventListener("visibilitychange", rereadWhenFree);
+// 새로 읽기를 미루는 동안(창이 열려 있음, 유예 중) 누르거나 적으면, 그 동작은 버리고 바로 새로 읽는다. 옛 화면의 버튼으로 저장하면 다른 탭의 기록을 덮거나 엉뚱한 줄을 건드린다
+function rereadFirst(e) {
+  if (!staleRecords) return;
+  e.stopImmediatePropagation();
+  e.preventDefault();
+  reread(true);
+}
+for (const type of ["click", "input", "change"]) document.addEventListener(type, rereadFirst, true);
 // close는 위로 올라오지 않는 사건이라 내려가는 길에서 듣는다
 document.addEventListener("close", () => setTimeout(rereadWhenFree, 0), true);
 // 새로 읽은 직후에는 다시 새로 읽지 않는다. 두 창이 시작하면서 쓴 값으로 서로를 끝없이 새로 읽게 되는 일을 막는다
-function reread() {
+// 적던 패턴 초안은 새로 읽은 뒤 이어 쓰게 넘긴다. 못 넘기면(너무 크거나 저장이 막힘) 초안을 지키려고 새로 읽지 않는다
+function holdDraft() {
+  if (!state.draft) return true;
+  try { window.sessionStorage.setItem("ballog-draft", JSON.stringify(state.draft)); return true; } catch { return false; }
+}
+function reread(byUser = false) {
   let last = 0;
   try { last = Number(window.sessionStorage.getItem("ballog-reread")) || 0; } catch { /* 못 읽으면 처음으로 본다 */ }
-  if (Date.now() - last < 4000) return;
+  // 유예에 걸리면 남은 시간 뒤에 다시 본다. 안 그러면 다른 사건이 없는 한 옛 기록을 든 채로 남는다
+  if (!byUser && Date.now() - last < 4000) { setTimeout(rereadWhenFree, 4100 - (Date.now() - last)); return; }
+  // 저절로 새로 읽을 때는 초안을 못 넘기면 미룬다. 누르거나 적어서 읽을 때는 저장된 기록을 지키는 것이 먼저라 초안을 못 넘겨도 읽는다
+  if (!holdDraft() && !byUser) return;
+  if (byUser) { try { window.sessionStorage.setItem("ballog-reread-note", "1"); } catch { /* 알림은 없어도 된다 */ } }
   try { window.sessionStorage.setItem("ballog-reread", String(Date.now())); } catch { /* 저장을 못 해도 한 번은 새로 읽는다 */ }
   location.reload();
 }
@@ -4262,6 +4292,12 @@ window.addEventListener("hashchange", (e) => {
 
 window.ballogStep = "화면 준비 끝";
 load();
+try {
+  if (window.sessionStorage.getItem("ballog-reread-note")) {
+    window.sessionStorage.removeItem("ballog-reread-note");
+    setTimeout(() => toast("다른 창에서 기록이 바뀌어 새로 읽었어요. 다시 눌러 주세요"), 1500);
+  }
+} catch { /* 알림은 없어도 된다 */ }
 
 // 저장 담당은 있으면 좋은 것이다. 등록이 막히거나 실패해도(광고 차단 앱, 개인정보 보호 탭) 화면은 그대로 쓴다
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
