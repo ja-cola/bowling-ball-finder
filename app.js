@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z311";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z312";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z311";
+const APP_V = "20261231z312";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -24,7 +24,7 @@ window.ballogStep = "프로그램 시작";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
-const HOOK_MORE = "공이 휘는 세기를 1~10점으로 매긴 거예요. 회사가 발표한 값이 아니라 Diff, 매스바이어스, RG, 외피, 표면으로 계산하고, 등급이나 회사 권장 레인이 확인된 공은 그쪽으로 절반(많아야 1.5점) 당겼어요. 비중은 bowlingball.com의 훅 점수(Perfect Scale) 44개와 등급이 확인된 공 2,041개에 맞췄어요. 같은 솔리드라도 커버스톡 제품마다 다른 차이는 못 나눠요. 구속이나 회전수, 지공에 따라서도 달라져요.";
+const HOOK_MORE = "공이 휘는 세기를 1~10점으로 매긴 거예요. 회사가 발표한 값이 아니라 Diff, 매스바이어스, RG, 외피, 표면으로 계산하고, 등급이나 회사 권장 레인이 확인된 공은 그쪽으로 절반(많아야 1.5점) 당겼어요. 비중은 bowlingball.com의 훅 점수(Perfect Scale) 44개와 등급이 확인된 공 2,000여 개에 맞췄어요. 같은 솔리드라도 커버스톡 제품마다 다른 차이는 못 나눠요. 구속이나 회전수, 지공에 따라서도 달라져요.";
 const HOOK_SHORT = "HOOK은 임의로 만든 점수라 정확하지 않아요.";
 const BAG_KEY = "bowling-bag";
 const LANE_KEY = "bowling-lane";
@@ -917,7 +917,7 @@ function renderDetail() {
     ${fold("facts", `<section><h2>스펙</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       <p class="note" id="facts-note">${factsNote(b)}</p></section>`)}
     <section class="method"><h2>어떻게 계산했나요</h2>
-      ${b.hook === null ? "" : `<h3>이 공의 HOOK 점수</h3>${tip("hook-fit", "얼마나 정확한가요", `회사가 권장 레인을 밝힌 공 ${LANE_CHECKED}개와 견주면 센 공과 약한 공의 순서가 꽤 비슷했어요(상관계수 0.76, 1이면 똑같아요). 맞힌 비율은 아니에요. 다르게 나오는 공도 있어서, 그 공들은 회사 말을 절반 반영했어요.`)}${sumTable(hookParts(b), "HOOK 점수", b.hook)}<h3>비슷한 공</h3>`}
+      ${b.hook === null ? "" : `<h3>이 공의 HOOK 점수</h3>${tip("hook-fit", "얼마나 정확한가요", `회사가 권장 레인을 밝힌 공 ${LANE_CHECKED}개와 견주면 센 공과 약한 공의 순서가 꽤 비슷했어요(상관계수 0.73, 1이면 똑같아요). 맞힌 비율은 아니에요. 다르게 나오는 공도 있어서, 그 공들은 회사 말을 절반 반영했어요.`)}${sumTable(hookParts(b), "HOOK 점수", b.hook)}<h3>비슷한 공</h3>`}
       ${tip("sim-how", "어떻게 비교하나요", `두 공의 RG 차이(0.03을 한 단위로), Diff 차이(0.008), 매스바이어스 차이(0.008), 외피 종류, 코어의 대칭 여부, 표면 마감의 거칠기를 모두 합쳐서 얼마나 다른지 계산해요. 다른 점이 없으면 100%이고, 많이 다를수록 낮아져요. 사람이 고른 게 아니라 모든 공을 같은 공식으로 계산했어요. 자료는 볼링공 도감(${esc(state.exported)} 기준, ${state.balls.length.toLocaleString("ko-KR")}개)에서 가져왔어요. 스펙이 없는 공은 계산에서 빠져요.`)}</section>`;
   addJumps(el);
   if (state.shownId !== b.id) window.scrollTo(0, 0);
@@ -2401,7 +2401,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z311", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z312", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
