@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z334";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z335";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z334";
+const APP_V = "20261231z335";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1686,11 +1686,15 @@ function parseLoads(text) {
   const feet = "(?:\\s*\\(\\s*(?:feet|ft)\\s*\\))?\\D{0,14}(\\d{2}(?:\\.\\d+)?)(?![\\d.]|\\s*(?:µ|u?l\\b|ml|rpm|%|L\\b))";
   const sure = new RegExp("(?:oil\\s*pattern\\s*distance|oil\\s*distance|pattern\\s*(?:length|distance)|패턴\\s*(?:길이|거리)|오일\\s*(?:길이|거리))" + feet, "i");
   // 느슨한 표기는 그 낱말을 꾸미는 말에 브러시·드롭·버프가 없을 때만 읽는다. 꾸미는 말은 같은 줄에서 앞의 길이·거리 낱말이 끝난 곳부터다(그 낱말에 읽을 숫자가 붙었는지와 상관없다: '브러시 거리 9 길이 43'에서 43을 읽는다). 앞줄이 괄호 밖에 숫자가 없는 이름 줄이면('브러시(1차)' 줄바꿈 '거리 35') 앞줄까지 본다
-  const loose = new RegExp("(?:distance|length|길이|거리)" + feet, "gi");
+  // 낱말과 숫자 사이에 다른 길이·거리 낱말이 끼면 그 숫자는 뒤 낱말의 것이다('브러시 거리' 줄바꿈 '길이 43')
+  const loose = new RegExp("(?:distance|length|길이|거리)" + feet.replace("\\D{0,14}", "(?:(?!distance|length|길이|거리)\\D){0,14}"), "gi");
   const found = [...text.matchAll(loose)], words = [...text.matchAll(/distance|length|길이|거리/gi)];
   const plain = found.find((m) => {
-    const line = text.lastIndexOf("\n", m.index) + 1, above = text.lastIndexOf("\n", line - 2) + 1, prev = words.findLast((w) => w.index < m.index), after = prev ? prev.index + prev[0].length : 0;
-    const label = !/\d/.test(text.slice(above, line).replace(/\([^)]*\)/g, ""));
+    const line = text.lastIndexOf("\n", m.index) + 1, prev = words.findLast((w) => w.index < m.index), after = prev ? prev.index + prev[0].length : 0;
+    // 이름 줄은 빈 줄을 건너 찾고, 전각 괄호（1차）도 괄호로 본다
+    let above = line;
+    do above = text.lastIndexOf("\n", above - 2) + 1; while (above > 0 && !text.slice(above, text.indexOf("\n", above)).trim());
+    const label = !/\d/.test(text.slice(above, line).replace(/[(（][^)）]*[)）]/g, ""));
     return !/brush|drop|buff|브러시|브러쉬|드롭|버프/i.test(text.slice(Math.max(after, label ? above : line), m.index));
   });
   const stated = Number((text.match(sure) ?? plain)?.[1]);
@@ -2436,7 +2440,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z334", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z335", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
