@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z339";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z340";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z339";
+const APP_V = "20261231z340";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1222,8 +1222,8 @@ async function openView3d() {
   try {
     const view = await open3d(stage, {
       trace: roll.path, hand: isLeft() ? "left" : "right", speedKmh: plan.speed, endSpeed: roll.end, endAngle: roll.angle, rpm: plan.rpm, axis: rollAxis(),
-      stance: line.stand, aim: line.arrow, oilFt: plan.length, theme: document.documentElement.dataset.theme === "light" ? "light" : "dark", reducedMotion: calmMotion(),
-      labels: { replay: "다시 보기", behind: "뒤에서", follow: "따라가기", pins: "핀 쪽", close: "닫기" }, onClose: () => box.close(),
+      stance: line.stand, aim: line.arrow, approach: { footGap: footGap(), drift: walkDrift() * (line.arrow - lay) }, oilFt: plan.length, theme: document.documentElement.dataset.theme === "light" ? "light" : "dark", reducedMotion: calmMotion(),
+      labels: { replay: "다시 보기", behind: "뒤에서", follow: "따라가기", pins: "핀 쪽", close: "닫기", slow: "천천히 보기" }, onClose: () => box.close(),
       // 넘어간 핀의 수를 창에 적어 둔다(화면에는 안 보인다. 검사에서 읽는다)
       onResult: (r) => { box.dataset.fallen = r.fallen.length; },
     });
@@ -2527,7 +2527,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z339", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z340", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
