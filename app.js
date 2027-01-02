@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z300";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z301";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z300";
+const APP_V = "20261231z301";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -245,6 +245,7 @@ function laneMath(plan, line, ball, shown = line) {
     <h3>이 레인에 맞는 공의 세기</h3>${sumTable(parts, "맞는 HOOK 점수", plan.target)}<p class="note">${HOOK_SHORT}</p>
     ${line.physics ? physicsMath(line, plan) : `<h3>추천 라인</h3><dl class="sum">
       <div><dt>브레이크 스팟: 길이 ${plan.length} − 31</dt><dd>${plan.board >= 1 ? `${plan.board}번` : "레인 밖"}</dd></div>
+      ${plan.board >= 1 && clamp(plan.board, 3, 18) !== plan.board ? `<div><dt>3~18번 사이로 제한</dt><dd>${clamp(plan.board, 3, 18)}번</dd></div>` : ""}
       ${moved ? `<div><dt>오일 경계 ${line.wall}번 쪽으로 옮김</dt><dd>${line.breakBoard}번</dd></div>` : ""}
       <div><dt>에임스팟: 브레이크 스팟 + 5, ${ball ? "공의 세기" : "내 투구"}로 ${signed(aim, 1)}</dt><dd>${line.arrow}번</dd></div>
       <div class="total"><dt>스탠스: 파울 라인의 공 위치 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 드리프트 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
@@ -910,7 +911,8 @@ const walkDrift = () => (state.profile.walk === "straight" ? 0 : 1);
 const standOf = (lay, arrow) => lay + footGap() + walkDrift() * (lay - arrow);
 // 축 회전: 공이 굴러가는 방향과 도는 방향의 각도. 작으면 전진 롤, 크면 사이드 롤
 const ROLLS = [[20, "전진 롤"], [45, "중간"], [70, "사이드 롤"]];
-const rollAxis = () => Number(state.profile.axis) || 45;
+// 화면에서 고를 수 있는 값만 쓴다. 저장된 값이 그 밖이면(손으로 만든 백업 링크) 중간으로 본다
+const rollAxis = () => (ROLLS.some(([deg]) => deg === Number(state.profile.axis)) ? Number(state.profile.axis) : 45);
 const layOf = (stand, arrow) => (stand - footGap() + walkDrift() * arrow) / (1 + walkDrift());
 
 const tuneKey = () => [lineKey(), lineTag(), state.lane.ball, state.lane.length, state.lane.speed, state.lane.rpm, footGap(), walkDrift(), rollAxis()].join("|");
@@ -2256,7 +2258,7 @@ function laneResults() {
     ${bagLines(plan, ball)}
     <div class="lane-view">${laneDiagram(plan, line, ball)}<div class="lane-side">
     <h2>${ball ? esc(ball.name) + "로 칠 때" : "이 패턴의 기본 라인"}</h2>
-    ${ball ? "" : `<p class="note">공을 안 골라서, 이 레인에 맞는 세기의 공으로 계산했어요.</p>`}
+    ${ball ? "" : `<p class="note">공을 안 골라서, 보통 세기의 공(RG 2.50, Diff 0.045)으로 계산했어요.</p>`}
     ${fit ? `<p class="verdict">${fit}</p>` : `<p class="note">${unknown ? `"${esc(state.lane.ball)}"라는 공을 못 찾았어요. 이름을 다시 확인해 주세요. 지금은 기본 라인이에요.` : "위에서 공을 고르면 그 공에 맞는 라인으로 바뀌어요."}</p>`}
     <details class="tip why" data-keep="why"${state.open.why ?? matchMedia("(min-width: 901px)").matches ? " open" : ""}><summary><span>이 레인</span> <i></i></summary>
     <p class="note">${isLeft() ? "왼손" : "오른손"} 기준이에요. 보드는 ${handSide()} 거터부터 세요. ${line.saved ? "직접 저장한 라인이에요." : "계산한 값이니 쳐 보고 조금씩 옮기세요."}</p>
@@ -2357,7 +2359,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z300", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z301", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2775,7 +2777,10 @@ function bagLanes() {
   if (balls.length < 2 || !known) return "";
   // 이 그림에 넣지 않는 공이 가방에 있으면 알린다. 안 그러면 '모두 던진 그림'이라는 말과 어긋난다
   const skipped = bagBalls().filter((b) => !isReactive(b)), tooMany = bagBalls().filter(isReactive).length > balls.length;
-  const left = (skipped.length ? ` 우레탄·스페어 공(${esc(skipped.map((b) => b.name).join(", "))})은 그리지 않아요.` : "") + (tooMany ? ` 센 순서로 ${balls.length}개까지만 그려요.` : "");
+  // bagBalls는 스펙이 없는 공을 이미 뺀 목록이라, 그런 공은 가방에서 따로 찾는다
+  const noSpec = [...state.bag].map((id) => state.byId.get(id)).filter((b) => b && !b.hasSpec);
+  const names = (list) => esc(list.map((b) => b.name).join(", "));
+  const left = (skipped.length ? ` 우레탄·스페어 공(${names(skipped)})은 그리지 않아요.` : "") + (noSpec.length ? ` 스펙 자료가 없는 공(${names(noSpec)})도 그리지 않아요.` : "") + (tooMany ? ` 센 순서로 ${balls.length}개까지만 그려요.` : "");
   // 길이 겹쳐 보이지 않게 고른 공만 그린다. 처음에는 가장 센 공 하나만 켜고, 켜 둔 공이 가방에서 빠지면 처음으로 돌아간다
   if (!state.paths || ![...state.paths].every((id) => balls.some((b) => b.id === id))) state.paths = new Set([balls[0].id]);
   const plan = lanePlan(state.lane);
