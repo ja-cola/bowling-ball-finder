@@ -839,9 +839,12 @@ section:has(> .fold), .fold > summary h2 { scroll-margin-top: 150px; }
 .rv-marks { grid-template-columns: 1fr 1fr; margin-top: 8px; }
 .rv-steps button, .rv-marks button { min-height: 46px; padding: 0 4px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .rv-marks button { min-height: 52px; background: var(--action); color: #fff; font-size: 16px; }
-.shoe-body { fill: #f5f5f7; stroke: #f5f5f7; stroke-width: 0.7; }
-.shoe-toe { fill: #c7c7cc; }
-.shoe-lace { stroke: #1d1d1f; stroke-width: 0.8; stroke-linecap: round; }
+.shoe-sole { fill: #8e8e93; }
+.shoe-body { fill: #f5f5f7; }
+.shoe-stripe { fill: none; stroke: var(--blue, #0a84ff); stroke-width: 0.7; stroke-linecap: round; }
+.shoe-tongue { fill: #e5e5ea; }
+.shoe-toe { fill: #d1d1d6; }
+.shoe-lace { stroke: #1d1d1f; stroke-width: 0.6; stroke-linecap: round; }
 .shoe-in { fill: #1d1d1f; }
 .stance-stick { stroke: var(--action); stroke-width: 1.8; stroke-linecap: round; }
 .stance-tip { fill: var(--action); }
@@ -1289,10 +1292,12 @@ details[open]::details-content { block-size: auto; opacity: 1; }
 .roll-trail { fill: none; stroke: #101014; stroke-opacity: 0.3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .roll-streak { fill: none; stroke: #d70015; stroke-opacity: 0.75; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* 신발: 블랙 모드에선 흰색, 화이트 모드에선 검은색 */
-[data-theme="light"] .shoe-body { fill: #1d1d1f; stroke: #1d1d1f; }
-[data-theme="light"] .shoe-toe { fill: #48484a; }
+[data-theme="light"] .shoe-sole { fill: #aeaeb2; }
+[data-theme="light"] .shoe-body { fill: #1d1d1f; }
+[data-theme="light"] .shoe-tongue { fill: #48484a; }
+[data-theme="light"] .shoe-toe { fill: #3a3a3c; }
 [data-theme="light"] .shoe-lace { stroke: #f5f5f7; }
-[data-theme="light"] .shoe-in { fill: #8e8e93; }
+[data-theme="light"] .shoe-in { fill: #636366; }
 /* 디테일 */
 .specs dd, .tile .spec, .weights, .tune-step b, .traits dd, .vs td { font-variant-numeric: tabular-nums; }
 .sale::before, .status[data-status="판매 중"]::before, .status[data-status="출시 예정"]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: middle; translate: 0 -1px; }
@@ -1513,3 +1518,8 @@ html.v3d-open { overflow: hidden; }
 /* 공 굴려 보기와 3D로 보기를 한 줄에 나란히 둔다 */
 .roll-row { display: flex; gap: 8px; }
 .roll-row .roll-btn { flex: 1 1 0; min-width: 0; }
+
+/* 내 라인: 줄마다 열기 버튼 옆에 지우기 */
+.my-lines li.with-drop { display: flex; gap: 8px; align-items: center; }
+.my-lines li.with-drop > [data-open-line] { flex: 1; min-width: 0; }
+.my-lines li.with-drop > .ghost { flex: none; display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 0; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); font-size: 16px; }

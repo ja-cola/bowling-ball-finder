@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z341";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z342";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z341";
+const APP_V = "20261231z342";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -635,7 +635,7 @@ function scoreChart() {
 const goneLine = (x) => Boolean(x.ball) && !state.byId.has(x.ball);
 
 function myPage() {
-  const lines = state.lines.map((x, i) => goneLine(x) ? `<li class="gone"><p><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "이름 없는 공", `스탠스 ${x.stand}`, `에임스팟 ${x.arrow}`, scoreSum(x.games)].filter(Boolean).join(", "))}</span><small>이 공이 도감에서 빠져서 열 수 없어요.</small></p><button type="button" class="ghost" data-drop-line="${i}">지우기</button></li>` : `<li><button type="button" data-open-line="${i}"><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "공 안 고름", x.tag && tagName(x), `스탠스 ${x.stand}`, `에임스팟 ${x.arrow}`, scoreSum(x.games)].filter(Boolean).join(", "))}</span></button></li>`).join("");
+  const lines = state.lines.map((x, i) => goneLine(x) ? `<li class="gone"><p><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "이름 없는 공", `스탠스 ${x.stand}`, `에임스팟 ${x.arrow}`, scoreSum(x.games)].filter(Boolean).join(", "))}</span><small>이 공이 도감에서 빠져서 열 수 없어요.</small></p><button type="button" class="ghost" data-drop-line="${i}">지우기</button></li>` : `<li class="with-drop"><button type="button" data-open-line="${i}"><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "공 안 고름", x.tag && tagName(x), `스탠스 ${x.stand}`, `에임스팟 ${x.arrow}`, scoreSum(x.games)].filter(Boolean).join(", "))}</span></button><button type="button" class="ghost" data-drop-line="${i}" aria-label="${esc(x.pattern)} 라인 지우기">지우기</button></li>`).join("");
   const patterns = state.patterns.mine.map((p) => `<li><button type="button" data-open-pattern="${esc(p.k)}"><strong>${esc(p.name)}</strong><span>${esc([`${p.length}피트`, p.volume && `${p.volume}mL`, p.ratio && `${p.ratio}:1`].filter(Boolean).join(", "))}</span></button></li>`).join("");
   const wish = ballsOf(LISTS.wish()), seen = ballsOf(state.seen).slice(0, 4);
   const empty = [["찜한 공", wish.length], ["맞았던 라인", lines], ["직접 만든 패턴", patterns]].filter(([, has]) => !has).map(([name]) => name);
@@ -2139,12 +2139,13 @@ const FOUL_Y = top + LANE_LEN;
 // 파울 라인 아래 보드 눈금. 5보드마다 길게 긋는다
 const boardRule = () => Array.from({ length: 39 }, (_, i) => i + 1).map((n) => `<line class="lane-rule" x1="${xOf(n)}" x2="${xOf(n)}" y1="${FOUL_Y}" y2="${FOUL_Y + (n % 5 === 0 ? 6 : 3)}"/>`).join("");
 // 위에서 본 볼링화 한 짝(오른발). 왼발은 좌우로 뒤집는다
-const SHOE = `<path class="shoe-body" d="M-.3-7.5C2.4-7.5 3.6-5.7 3.5-3.3 3.4-1.5 3-.3 3 1.4 3 3 3.3 4 3 5.4 2.7 7 1.5 7.5 0 7.5S-2.7 7-3 5.4C-3.3 4-2.9 3-3 1.4-3.1-.3-3.5-1.5-3.5-3.5-3.5-5.9-2.5-7.5-.3-7.5z"/><path class="shoe-toe" d="M-3.4-4.2C-3.2-6.4-2.2-7.5-.3-7.5 2-7.5 3.3-6.2 3.5-4Q0-2.7-3.4-4.2z"/><path class="shoe-lace" d="M-1.5-1.8H1.5M-1.4-.2H1.4"/><ellipse class="shoe-in" cy="4" rx="1.8" ry="2.3"/>`;
+// 위에서 본 오른쪽 볼링화(왼발은 좌우를 뒤집어 쓴다). 발끝이 위, 엄지 쪽이 왼쪽
+const SHOE = `<path class="shoe-sole" d="M-.5-8.6C2.3-8.7 3.9-6.6 3.9-3.7C3.9-1.8 3.2-.6 3.2 1.1C3.2 2.6 3.6 3.6 3.5 5.1C3.4 7 2 7.9 0 7.9C-2 7.9-3.3 7-3.4 5.2C-3.5 3.7-2.9 2.7-2.9 1.2C-2.9-.6-3.3-1.9-3.3-4.1C-3.3-6.7-2.4-8.5-.5-8.6z"/><path class="shoe-body" d="M-.5-7.9C1.9-8 3.2-6.2 3.2-3.7C3.2-1.9 2.6-.7 2.6 1.1C2.6 2.6 2.9 3.6 2.8 5C2.7 6.5 1.6 7.2 0 7.2C-1.6 7.2-2.6 6.5-2.7 5.1C-2.8 3.7-2.3 2.7-2.3 1.2C-2.3-.6-2.6-1.9-2.6-4C-2.6-6.3-2-7.8-.5-7.9z"/><path class="shoe-toe" d="M-2.55-4.9C-1.6-5.7 2-5.7 3.1-4.7C2.9-6.7 1.8-8 -.5-7.9C-2-7.8-2.5-6.5-2.55-4.9z"/><path class="shoe-stripe" d="M2.45-3.6C2.5-2.3 2.1-1.2 2-.1"/><path class="shoe-tongue" d="M-1.1-4.3H1.5V.5C1.5 1.1 1 1.4.2 1.4C-.6 1.4-1.1 1.1-1.1.5z"/><path class="shoe-lace" d="M-1.3-3.4H1.7M-1.3-1.9H1.7M-1.25-.4H1.65"/><path class="shoe-in" d="M.1 2.1C1.3 2.1 1.9 3 1.9 4.1C1.9 5.4 1.2 6.2.1 6.2C-1 6.2-1.7 5.4-1.7 4.1C-1.7 3-1.1 2.1.1 2.1z"/>`;
 // 나란히 붙인 두 발 사이에서 막대를 내밀어 서는 보드를 가리킨다
 function stanceMark(stand) {
   const x = xOf(stand), y = FOUL_Y + 37.8;
   return `<g class="stance-mark"><path class="stance-stick" d="M${x} ${y - 8}V${FOUL_Y + 20}"/><path class="stance-tip" d="M${x - 2.4} ${FOUL_Y + 21.5}L${x} ${FOUL_Y + 17}L${x + 2.4} ${FOUL_Y + 21.5}z"/>
-    <g class="shoe-left" transform="translate(${x - 4.6} ${y}) scale(-1.245 1.245)">${SHOE}</g><g class="shoe-right" transform="translate(${x + 4.6} ${y}) scale(1.245)">${SHOE}</g>
+    <g class="shoe-left" transform="translate(${x - 4.55} ${y}) scale(-1.18 1.18)">${SHOE}</g><g class="shoe-right" transform="translate(${x + 4.55} ${y}) scale(1.18)">${SHOE}</g>
     <text x="${clamp(x, 14, 166)}" y="${y + 19.5}" text-anchor="middle">스탠스 ${stand}</text></g>`;
 }
 const laneBoards = () => Array.from({ length: 38 }, (_, i) => i + 1).map((n) => `<line class="lane-board${n % 5 === 0 ? " five" : ""}" x1="${156 - n * W}" x2="${156 - n * W}" y1="${top - DECK}" y2="${top + LANE_LEN}"/>`).join("") + [5, 10, 15, 20, 25, 30, 35].map((n) => `<text class="board-no" x="${xOf(n)}" y="${top + LANE_LEN + 14}" text-anchor="middle">${n}</text>`).join("") + boardRule();
@@ -2536,7 +2537,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z341", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z342", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
