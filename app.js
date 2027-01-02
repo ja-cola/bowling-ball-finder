@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z340";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z341";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z340";
+const APP_V = "20261231z341";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1194,16 +1194,25 @@ async function openView3d() {
   const box = $("#view3d");
   if (box.open) return;
   const plan = lanePlan(state.lane), ball = findBall(state.lane.ball), line = tuneLine(lineToUse(plan, ball), plan, ball);
-  if (!line.physics) return;
   const lay = line.lay ?? layOf(line.stand, line.arrow);
   const roll = simulate(plan, ball, lay, line.arrow, rollAxis(), line.feel ?? 1, line.shift ?? 0);
+  // 계산한 길이 없는 라인(저장한 라인, 포켓 라인을 못 찾았을 때의 기본 라인)은 레인 그림에 그린 바로 그 길을 보여 준다: 에임스팟까지 곧게, 브레이크 스팟까지 곧게, 거기서 핀 앞까지 휘어서
+  if (!line.physics) {
+    const drawn = [], end = POCKET + line.off, turn = plan.length, bend = (t, a, b, c) => (1 - t) ** 2 * a + 2 * (1 - t) * t * b + t * t * c;
+    for (let ft = 0; ft < 15; ft++) drawn.push([ft, lay + (line.arrow - lay) * ft / 15]);
+    for (let ft = 15; ft < turn; ft++) drawn.push([ft, line.arrow + (line.breakBoard - line.arrow) * (ft - 15) / (turn - 15)]);
+    for (let k = 0; k <= 20; k++) drawn.push([bend(k / 20, turn, turn + 6, 60), bend(k / 20, line.breakBoard, line.breakBoard - 0.5, end)]);
+    const [[ft1, b1], [ft2, b2]] = drawn.slice(-2);
+    roll.path = drawn;
+    roll.angle = Math.atan2((b2 - b1) * 1.0641 / 12, ft2 - ft1) * 180 / Math.PI;
+  }
   const wait = (text) => '<div class="v3d-wait"><p>' + text + '</p><button type="button" class="roll-btn" data-v3d-close>닫기</button></div>';
   const turn = ++view3dTurn, mine = () => turn === view3dTurn && box.open;
   // 받는 중의 닫기 버튼에 있던 키보드 초점이 사라지지 않게, 안내를 바꿀 때 새 닫기 버튼으로 옮긴다
   const tell = (text) => { const stage = box.querySelector(".v3d-stage"); stage.innerHTML = wait(text); stage.querySelector("button")?.focus({ preventScroll: true }); };
   // 공을 놓는 자리가 레인 밖이면 굴릴 길이 없다. 3D는 길이 없으면 에임 보드로 곧게 굴리므로, 멀쩡한 공처럼 보이지 않게 열지 않는다
   const offLane = lay < 0.5 || lay > 39.5;
-  box.innerHTML = '<div class="v3d-stage">' + wait(offLane ? "이 스탠스와 에임으로는 공을 놓는 자리가 레인 밖이에요. 공이 바로 거터로 떨어져서 3D로 보여 줄 길이 없어요." : "3D 화면을 받는 중이에요. 처음 한 번만 3MB쯤 받아요.") + '</div><p class="v3d-note">공 길은 위 그림과 같은 계산이에요. 핀은 따로 돌린 물리 계산이라 적힌 확률과 다를 수 있어요.</p>';
+  box.innerHTML = '<div class="v3d-stage">' + wait(offLane ? "이 스탠스와 에임으로는 공을 놓는 자리가 레인 밖이에요. 공이 바로 거터로 떨어져서 3D로 보여 줄 길이 없어요." : "3D 화면을 받는 중이에요. 처음 한 번만 3MB쯤 받아요.") + '</div><p class="v3d-note">' + (line.physics ? "공 길은 위 그림과 같은 계산이에요. 핀은 따로 돌린 물리 계산이라 적힌 확률과 다를 수 있어요." : "공 길은 위 그림에 그린 길 그대로예요(계산한 길이 아니에요). 핀은 따로 돌린 물리 계산이에요.") + '</p>';
   box.showModal();
   // 폰의 뒤로 가기가 3D만 닫게 방문 기록을 한 칸 만들고, 3D를 쓸어 넘길 때 뒤의 화면이 따라 스크롤되지 않게 잠근다
   history.pushState({ ...history.state, view3d: turn }, "");
@@ -2164,7 +2173,7 @@ function laneDiagram(plan, line, ball) {
     ${stanceMark(line.stand)}
     ${ROLL_PARTS}
   </svg>
-  ${line.physics ? '<div class="roll-row"><button type="button" class="roll-btn" data-act="roll">공 굴려 보기</button><button type="button" class="roll-btn" data-act="view3d">3D로 보기</button></div>' : '<button type="button" class="roll-btn" data-act="roll">레인을 누르면 공이 굴러가요</button>'}${line.noPocket ? "" : '<button type="button" class="play-open" data-act="play">치면서 맞추기</button>'}${wayBar(line)}${line.noPocket ? "" : '<button type="button" class="card-open" data-act="card">이 라인 그림으로 보내기</button>'}
+  <div class="roll-row"><button type="button" class="roll-btn" data-act="roll">공 굴려 보기</button><button type="button" class="roll-btn" data-act="view3d">3D로 보기</button></div>${line.noPocket ? "" : '<button type="button" class="play-open" data-act="play">치면서 맞추기</button>'}${wayBar(line)}${line.noPocket ? "" : '<button type="button" class="card-open" data-act="card">이 라인 그림으로 보내기</button>'}
   <figcaption>${known ? "" : "<b>로드 표가 없어서 오일 모양은 안 그렸어요.</b>"}${tip("fig", "그림이랑 확률 보는 법", `${known ? `진할수록 오일이 많아요.${pattern.src ? ` 자료: <a href="${esc(pattern.src)}" target="_blank" rel="noopener">${esc(pattern.by)}</a>.` : ""} ` : ""}아래는 보드 번호, 오른쪽은 거리(피트), 점은 브레이크 스팟이에요. 확률은 USBC 핀 실험으로 낸 어림값이고 에임이 반 보드쯤 빗나간다고 봤어요. 실제 기록은 200점 볼러가 50%, PBA 선수가 58%쯤이에요.`)}</figcaption></figure>`;
 }
 
@@ -2527,7 +2536,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z340", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z341", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
