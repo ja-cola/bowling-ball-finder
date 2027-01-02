@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z306";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z307";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z306";
+const APP_V = "20261231z307";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -24,7 +24,7 @@ window.ballogStep = "프로그램 시작";
 
 const PAGE_SIZE = 60;
 const LANE_CHECKED = 92;
-const HOOK_MORE = "공이 휘는 세기를 1~10점으로 매긴 거예요. 회사가 발표한 값이 아니라 Diff, 매스바이어스, RG, 외피, 표면으로 계산하고, 등급이나 회사 권장 레인이 확인된 공은 그쪽으로 절반 당겼어요. 비중은 bowlingball.com의 훅 점수(Perfect Scale) 44개와 등급이 확인된 공 2,041개에 맞췄어요. 같은 솔리드라도 커버스톡 제품마다 다른 차이는 못 나눠요. 구속이나 회전수, 지공에 따라서도 달라져요.";
+const HOOK_MORE = "공이 휘는 세기를 1~10점으로 매긴 거예요. 회사가 발표한 값이 아니라 Diff, 매스바이어스, RG, 외피, 표면으로 계산하고, 등급이나 회사 권장 레인이 확인된 공은 그쪽으로 절반(많아야 1.5점) 당겼어요. 비중은 bowlingball.com의 훅 점수(Perfect Scale) 44개와 등급이 확인된 공 2,041개에 맞췄어요. 같은 솔리드라도 커버스톡 제품마다 다른 차이는 못 나눠요. 구속이나 회전수, 지공에 따라서도 달라져요.";
 const HOOK_SHORT = "HOOK은 임의로 만든 점수라 정확하지 않아요.";
 const BAG_KEY = "bowling-bag";
 const LANE_KEY = "bowling-lane";
@@ -1939,7 +1939,9 @@ function oilGrid(rows) {
   for (const [startL, stopR, loads, from, to] of rows) {
     // 레인 끝(60피트)을 넘거나 길이가 없는 줄은 그리지 않는다
     const lo = Math.round(Math.min(from, to) * 2), hi = Math.min(FT_STEPS, Math.max(lo + 1, Math.round(Math.max(from, to) * 2)));
-    for (let board = startL; board <= 40 - stopR; board++) for (let s = lo; s < hi; s++) grid[board - 1][s] += loads;
+    // 라인 계산과 같게, 그 구간에 뿌린 양을 구간의 길이로 나눈 피트당 양을 칠한다. 안 나누면 길게 뿌린 구간이 실제보다 진하게 보인다
+    const each = loads / ((hi - lo) / 2);
+    for (let board = startL; board <= 40 - stopR; board++) for (let s = lo; s < hi; s++) grid[board - 1][s] += each;
   }
   return grid;
 }
@@ -2128,7 +2130,7 @@ function pickResults() {
       ${spare ? "" : `<dl class="fit">${fits.get(top.id).parts.map(([name, , v]) => `<div><dt>${name}</dt><dd><i style="width:${Math.round(v * 100)}%"></i></dd></div>`).join("")}</dl>`}
       ${top.hasSpec ? `<button type="button" class="ghost" data-pick-lane="${esc(top.label)}">이 공으로 라인 보기</button>` : '<p class="note">스펙 자료가 없는 공이라 라인 계산은 못 해요.</p>'}</section>
     ${section("이 공들도 맞아요", grid(rest, spare ? null : { fits }), spare ? "최근에 나온 순서예요." : "조건에 맞는 정도를 100점으로 매긴 순서예요.")}
-    ${tip("pick-why", "사기 전에 프로샵에 한 번 물어보세요.", `지금 파는 공만 골랐어요.${budget ? ` 가격을 아는 공 가운데 ${budget / 10000}만 원 이하만 봤어요.` : ""}${owned.length ? " My Bag에 있는 공은 뺐어요." : ""}${skipped ? ` 내 볼링공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_SHORT}`} ${spare ? "" : `추천 점수 비율(${want.use === "control" ? "세기 35, 모양 40" : "세기 50, 모양 25"}, 나머지 25)도 임의로 정했어요. `}`)}`;
+    ${tip("pick-why", "사기 전에 프로샵에 한 번 물어보세요.", `지금 파는 공만 골랐어요.${budget ? ` 가격을 아는 공 가운데 ${budget / 10000}만 원 이하만 봤어요.` : ""}${owned.length ? " My Bag에 있는 공은 뺐어요." : ""}${skipped ? ` 내 볼링공과 스펙이 거의 같은 ${skipped}개도 뺐어요.` : ""}${spare ? "" : ` ${HOOK_SHORT}`} ${spare ? "" : `추천 점수 비율(${want.use === "control" ? "세기 35, 모양 40" : "세기 50, 모양 25"}, 나머지 25)도 임의로 정했어요. 자료가 없는 항목은 빼고 다시 나눠요. `}`)}`;
 }
 
 // 받침이 있으면 앞의 조사. 숫자는 읽는 소리(영일이삼…)로 본다
@@ -2278,7 +2280,7 @@ function laneResults() {
     <div class="meter" role="img" aria-label="맞는 HOOK 점수 10 중 ${plan.target.toFixed(1)}"><span>약한 공</span><div class="track" style="--at:${((plan.target - 1) / 9 * 100).toFixed(1)}%"><i style="inset-inline-start:${((plan.target - 1) / 9 * 100).toFixed(1)}%"></i></div><span>강한 공</span></div>
     <dl class="traits">
       <div><dt>레인</dt><dd>${lane}${flat}${plan.board >= 1 ? ` 길이로만 보면 ${plan.board}번 보드 근처에서 오일을 벗어나요(31의 법칙).` : ""}</dd></div>
-      ${line.physics && !line.gutter ? `<div><dt>입사각</dt><dd>${line.angle.toFixed(1)}도로 들어가요. ${line.angle < 3 ? "작은 편이라 정확히 맞아야 스트라이크가 나요." : line.angle < 4.5 ? "무난한 각이에요." : "큰 편이라 조금 빗나가도 스트라이크가 잘 나요."} 6도에 가까울수록 좋아요.</dd></div>` : ""}${line.noPocket ? '<div><dt>주의</dt><dd>지금 구속과 회전수로는 포켓에 잘 들어가는 라인을 못 찾았어요. 더 약한 공을 쓰거나 구속을 올려 보세요. 아래 라인은 길이로만 잡은 어림값이에요.</dd></div>' : ""}
+      ${line.physics && !line.gutter ? `<div><dt>입사각</dt><dd>${line.angle.toFixed(1)}도로 들어가요. ${line.angle < 3 ? "작은 편이라 정확히 맞아야 스트라이크가 나요." : line.angle < 4.5 ? "무난한 각이에요." : "큰 편이라 조금 빗나가도 스트라이크가 잘 나요."} 포켓에 제대로 맞을 때는 6도에 가까울수록 좋아요.</dd></div>` : ""}${line.noPocket ? '<div><dt>주의</dt><dd>지금 구속과 회전수로는 포켓에 잘 들어가는 라인을 못 찾았어요. 더 약한 공을 쓰거나 구속을 올려 보세요. 아래 라인은 길이로만 잡은 어림값이에요.</dd></div>' : ""}
       ${line.wall === null ? "" : `<div><dt>오일 경계</dt><dd>${line.wall > 3 ? `${handSide()} ${line.wall}번 보드예요. 그 바깥은 오일이 적어요.` : "뚜렷한 경계가 없어요. 바깥까지 오일이 고르게 깔려 있어요."}</dd></div>`}
       <div><dt>투구</dt><dd>${style}</dd></div>
     </dl></details></div></div>
@@ -2289,7 +2291,7 @@ function laneResults() {
     ${fold("prep", prepBox(plan, ball))}
     ${fold("lines", myLineBox(line, ball))}
     ${fold("oil", oilProfile())}
-    <section id="fit-sec"><h2>이 레인에 맞는 공</h2><p class="note">맞는 세기(HOOK ${plan.target.toFixed(1)})에 가까운 순서예요.</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>
+    <section id="fit-sec"><h2>이 레인에 맞는 공</h2><p class="note">맞는 세기(HOOK ${plan.target.toFixed(1)})에 가까운 공부터예요. 비슷하면 최근에 나온 공이 먼저예요.</p>${grid(main, { hook: plan.target }, true) || '<p class="note">조건에 맞는 공이 없어요.</p>'}</section>
     ${section("레인이 마르면 바꿀 공", grid(lighter, { hook: plan.target }, true), "한 단계 약한 공이에요.")}
     ${laneMath(plan, line.calc, ball, line)}
     <button type="button" class="line-bar" data-act="to-line" aria-label="추천 라인 그림으로 가기"><span>스탠스<b>${line.stand}</b></span><span>에임스팟<b>${line.arrow}</b></span><span>브레이크 스팟<b>${line.breakBoard}</b></span>${line.physics && !line.gutter ? `<span>입사각<b>${line.angle.toFixed(1)}°</b></span>` : `<span>공 세기<b>${plan.target.toFixed(1)}</b></span>`}</button>`;
@@ -2372,7 +2374,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z306", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z307", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -4228,6 +4230,26 @@ $("#list").addEventListener("click", (e) => {
   for (const el of document.querySelectorAll("#list .ball")) el.style.viewTransitionName = "";
   tile.querySelector(".ball").style.viewTransitionName = "ball";
 });
+// 다른 탭이나 창에서 기록을 바꾸면, 이 탭은 기억하고 있는 옛 기록을 통째로 다시 써서 그쪽 것을 지운다. 바뀐 것을 알면 새로 읽는다(안 보이는 탭은 다시 보일 때)
+let staleRecords = false;
+window.addEventListener("storage", (e) => {
+  if (e.storageArea !== window.localStorage || (e.key !== null && ![BAG_KEY, WISH_KEY, LINES_KEY, NOTE_KEY, PROFILE_KEY, LANE_KEY, PATTERN_KEY].includes(e.key))) return;
+  staleRecords = true;
+  rereadWhenFree();
+});
+// 창이 열려 있거나 저장하기 전인 패턴 초안이 있으면 미룬다. 새로 읽으면 적던 것이 사라진다
+const rereadWhenFree = () => { if (staleRecords && !document.hidden && !document.querySelector("dialog[open]") && !state.draft) reread(); };
+document.addEventListener("visibilitychange", rereadWhenFree);
+// close는 위로 올라오지 않는 사건이라 내려가는 길에서 듣는다
+document.addEventListener("close", () => setTimeout(rereadWhenFree, 0), true);
+// 새로 읽은 직후에는 다시 새로 읽지 않는다. 두 창이 시작하면서 쓴 값으로 서로를 끝없이 새로 읽게 되는 일을 막는다
+function reread() {
+  let last = 0;
+  try { last = Number(window.sessionStorage.getItem("ballog-reread")) || 0; } catch { /* 못 읽으면 처음으로 본다 */ }
+  if (Date.now() - last < 4000) return;
+  try { window.sessionStorage.setItem("ballog-reread", String(Date.now())); } catch { /* 저장을 못 해도 한 번은 새로 읽는다 */ }
+  location.reload();
+}
 window.addEventListener("hashchange", (e) => {
   // 창이 열려 있을 때는 화면의 링크를 누를 수 없으므로, 이때 화면이 바뀌는 것은 뒤로 가기다. 창을 닫지 않으면 밑의 화면이 사라진 채 버튼만 남는다
   for (const box of document.querySelectorAll("dialog[open]:not(#intro)")) box.close();
