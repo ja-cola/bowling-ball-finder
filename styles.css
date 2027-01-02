@@ -1341,7 +1341,7 @@ button.quick-line { border: 0; font: inherit; text-align: left; cursor: pointer;
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .active-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
 .active-chips:empty { display: none; }
-.active-chips button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 15px; font-weight: 600; cursor: pointer; }
+.active-chips button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 15px; font-weight: 600; cursor: pointer; }
 .active-chips button b { font-size: 17px; font-weight: 500; color: var(--ink-2); }
 .active-chips .all { border-color: transparent; background: none; color: var(--link); padding: 0 6px; }
 .tile .price { order: 3; display: block; margin-top: 2px; font-size: 16px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1496,3 +1496,5 @@ html { -webkit-tap-highlight-color: transparent; }
 .my-lines li.gone small { font-size: 14px; color: var(--ink-3); }
 /* 목록 안의 버튼은 폭이 100%로 정해져 있다(.my-lines button). 지우기 버튼은 글자만큼만 차지해야 설명이 밀리지 않는다 */
 .my-lines li.gone .ghost { flex: none; display: inline-flex; width: auto; min-width: 0; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); font-size: 16px; text-align: center; }
+/* 대회 준비: 8개를 넘게 켰을 때의 안내가 공 이름 버튼에 붙지 않게 */
+#prep-over { margin-top: 10px; }

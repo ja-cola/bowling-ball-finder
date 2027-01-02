@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z310";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z311";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z310";
+const APP_V = "20261231z311";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -84,6 +84,8 @@ const signed = (n, digits) => {
 };
 
 // 저장한 기록이 깨져 있으면 그 기록만 비우고 연다
+// 내 패턴의 로드 줄이 계산할 수 있는 모양인지(보드 번호는 1 이상의 정수, 양쪽 합 40 이하. 옛 모양인 loads의 줄도 같다). 저장값과 백업 링크에서 온 것을 거른다
+const soundRows = (p) => [p.f, p.r, p.loads].every((list) => list === undefined || (Array.isArray(list) && list.every((x) => Array.isArray(x) && Number.isInteger(x[0]) && Number.isInteger(x[1]) && x[0] >= 1 && x[1] >= 1 && x[0] + x[1] <= 40)));
 const stored = (key, empty) => {
   // 읽히더라도 모양(목록인지 묶음인지)이 다르면 비운 것으로 본다. 그대로 쓰면 시작하다 멈추고, 새로 받아도 저장값은 남아 풀리지 않는다
   try { const got = JSON.parse(localStorage.getItem(key)) ?? empty; return typeof got === "object" && Array.isArray(got) === Array.isArray(empty) ? got : empty; } catch { return empty; }
@@ -93,7 +95,7 @@ function heldDraft() {
   try {
     const kept = JSON.parse(window.sessionStorage.getItem("ballog-draft"));
     window.sessionStorage.removeItem("ballog-draft");
-    if (!kept || typeof kept !== "object" || !Array.isArray(kept.f) || !Array.isArray(kept.r)) return null;
+    if (!kept || typeof kept !== "object" || !Array.isArray(kept.f) || !Array.isArray(kept.r) || typeof kept.name !== "string" || !["photo", "rows", "file", "paste", "simple"].includes(kept.way)) return null;
     // 사진 미리 보기의 주소는 새로 읽으면 못 쓴다. 주소만 비우고, 못 읽어 어림으로 넣은 값의 목록 같은 확인용 정보는 남긴다
     if (kept.photo) kept.photo = { ...kept.photo, url: "" };
     return kept;
@@ -104,7 +106,7 @@ const state = {
   bag: new Set(stored(BAG_KEY, [])),
   wish: new Set(stored(WISH_KEY, [])),
   simSale: true, simOther: false, spare: new Set([10]), weights: {}, shops: null, leaving: false, leave: new Set(), open: {}, paths: null, carried: null,
-  patterns: (({ hidden, added, mine, detail }) => ({ hidden: [hidden].flat().filter(Boolean), added: [added].flat().filter(Boolean), mine: [mine].flat().filter((p) => p && p.k), detail: detail === true }))(stored(PATTERN_KEY, {})),
+  patterns: (({ hidden, added, mine, detail }) => ({ hidden: [hidden].flat().filter(Boolean), added: [added].flat().filter(Boolean), mine: [mine].flat().filter((p) => p && p.k && soundRows(p)), detail: detail === true }))(stored(PATTERN_KEY, {})),
   circles: {}, presets: [], patternMode: "", patternQuery: "", draft: heldDraft(),
   feed: "",
   seen: stored(SEEN_KEY, []),
@@ -114,7 +116,7 @@ const state = {
   notes: stored(NOTE_KEY, {}),
   pick: { step: "same", base: "", use: "main", oil: "mid", move: "any", brand: "", ...stored(PICK_KEY, {}) },
   // 라인 구분(초반·후반·붙여치기)은 그 자리에서만 쓴다. 다시 열었을 때까지 남으면 저장해 둔 기본 라인이 말없이 가려진다
-  lane: { ...LANE_DEFAULT, ...stored(PROFILE_KEY, {}), ...stored(LANE_KEY, {}), tag: "" },
+  lane: (({ ball, ...rest }) => ({ ...rest, ball: typeof ball === "string" ? ball : "" }))({ ...LANE_DEFAULT, ...stored(PROFILE_KEY, {}), ...stored(LANE_KEY, {}), tag: "" }),
 };
 
 // 처음에는 한 줄만 보이고, 흐린 '자세히'를 누르면 나머지가 나온다. 문장이 아니라 제목이면 제목째 흐리게 둔다
@@ -225,8 +227,14 @@ function hookIndex(b) {
 // 더하기 과정을 한 줄씩 보여 준다. 첫 줄은 출발값이라 부호를 붙이지 않는다.
 function sumTable(parts, label, result) {
   const raw = parts.reduce((s, [, v]) => s + v, 0);
-  const limited = Math.abs(raw - result) > 0.05 ? `<div><dt>범위를 넘어 조정</dt><dd>${signed(result - raw, 1)}</dd></div>` : "";
-  return `<dl class="sum">${parts.map(([k, v], i) => `<div><dt>${esc(k)}</dt><dd>${i ? signed(v, 1) : v.toFixed(1)}</dd></div>`).join("")}${limited}<div class="total"><dt>${label}</dt><dd>${result.toFixed(1)}</dd></div></dl>`;
+  const capped = Math.abs(raw - result) > 0.05;
+  const limited = capped ? `<div><dt>범위를 넘어 조정</dt><dd>${signed(result - raw, 1)}</dd></div>` : "";
+  // 항목을 하나씩 반올림하면 보이는 숫자의 합이 합계와 0.1 어긋날 수 있다. 반올림에서 가장 많이 깎이거나 붙은 항목부터 0.1씩 옮겨 보이는 숫자끼리 맞춘다
+  const tenths = parts.map(([, v]) => Math.round(v * 10));
+  let gap = Math.round(result * 10) - (capped ? Math.round((result - raw) * 10) : 0) - tenths.reduce((a, b) => a + b, 0);
+  const order = parts.map(([, v], i) => [i, v * 10 - tenths[i]]).sort((a, b) => (gap > 0 ? b[1] - a[1] : a[1] - b[1]));
+  for (const [i] of order) { if (!gap) break; tenths[i] += Math.sign(gap); gap -= Math.sign(gap); }
+  return `<dl class="sum">${parts.map(([k], i) => `<div><dt>${esc(k)}</dt><dd>${i ? signed(tenths[i] / 10, 1) : (tenths[i] / 10).toFixed(1)}</dd></div>`).join("")}${limited}<div class="total"><dt>${label}</dt><dd>${result.toFixed(1)}</dd></div></dl>`;
 }
 
 const PAPERS = [
@@ -683,7 +691,7 @@ function keepView() {
 function bringView() {
   let old;
   try { old = JSON.parse(sessionStorage.getItem(VIEW_KEY)); } catch { return; }
-  if (!old || typeof old.feed !== "string" || !Array.isArray(old.set)) return;
+  if (!old || typeof old.feed !== "string" || !Array.isArray(old.set) || old.set.length !== VIEW_IDS.length) return;
   state.feed = old.feed;
   VIEW_IDS.forEach((id, i) => { const el = $(`#${id}`); if (el.type === "checkbox") el.checked = old.set[i]; else if (el.multiple) setPicked(`#${id}`, [old.set[i]].flat().filter(Boolean)); else el.value = old.set[i]; });
 }
@@ -1326,7 +1334,8 @@ function toast(text, undo) {
   clearTimeout(toastTimer);
   el.innerHTML = `<span>${esc(text)}</span>${undo ? '<button type="button">되돌리기</button>' : ""}`;
   el.hidden = false;
-  const close = () => { el.hidden = true; };
+  // 알림이 닫히면, 되돌리기가 떠 있어 미뤄 둔 새로 읽기(다른 창이 기록을 바꿈)를 다시 본다
+  const close = () => { el.hidden = true; setTimeout(rereadWhenFree, 0); };
   el.querySelector("button")?.addEventListener("click", () => { undo(); close(); });
   toastTimer = setTimeout(close, undo ? 7000 : 2600);
 }
@@ -1650,10 +1659,13 @@ function parseLoads(text) {
   const rows = [...text.matchAll(row)].map((m) => {
     const [mics, speed] = (m[4].match(/\d+(?:\.\d+)?/g) || []).map(Number);
     return [Number(m[1]), Number(m[2]), Number(m[3]), mics || 50, speed || null, Number(m[5]), Number(m[6])];
-  }).filter(([l, r, , , , from, to]) => l + r <= 40 && from <= 60 && to <= 60);
+  // 보드 번호는 1부터다. 0이 들어가면 오일 그림과 라인 계산이 없는 보드를 읽다 멈추고, 저장돼 버리면 오일 패턴 화면이 다시 열리지 않는다
+  }).filter(([l, r, , , , from, to]) => l >= 1 && r >= 1 && l + r <= 40 && from <= 60 && to <= 60);
   if (!rows.some((x) => x[2] > 0)) return null;
   const oiled = rows.filter((x) => x[2] > 0);
-  return { length: Math.round(Math.max(...rows.flatMap((x) => [x[5], x[6]]))), f: oiled.filter((x) => x[6] >= x[5]), r: oiled.filter((x) => x[6] < x[5]) };
+  // 표 위에 패턴 길이가 적혀 있으면 그것을 쓴다(Oil Pattern Distance: 43 Feet). 줄의 가장 먼 거리만 보면 오일이 끝나는 곳보다 짧게 잡힌다
+  const stated = Number(text.match(/(?:distance|length|패턴\s*길이|오일\s*길이)\D{0,14}(\d{2}(?:\.\d+)?)\s*(?:feet|foot|ft|피트|')/i)?.[1]);
+  return { length: stated >= 20 && stated <= 60 ? stated : Math.round(Math.max(...rows.flatMap((x) => [x[5], x[6]]))), f: oiled.filter((x) => x[6] >= x[5]), r: oiled.filter((x) => x[6] < x[5]) };
 }
 
 // 케겔 정비 기계 파일(.txt). KBA와 KPBA가 이 파일로 패턴을 공개한다. 15칸 배열이 차례로 놓인다.
@@ -2056,7 +2068,7 @@ const PICK_COVER = { smooth: ["솔리드", "우레탄"], sharp: ["펄", "하이�
 // '부드럽게'와 '핀 앞에서 확'을 가르는 곳: 일찍 도는 공(4.5 미만)과 뒤에서 도는 공(7 초과)의 가운데
 const LATE_MID = 5.75;
 // 고른 모양에 드는 공인지. 어디서 도는지를 아는 공은 그것으로(문지른 펄은 부드럽게, 폴리시한 솔리드는 확), 모르는 공은 외피 종류로 가른다
-const fitsMove = (b, move) => move === "any" || (b.late === null ? PICK_COVER[move].includes(b.cover) : move === "smooth" ? b.late < LATE_MID : b.late >= LATE_MID);
+const fitsMove = (b, move) => !(move in PICK_COVER) || (b.late === null ? PICK_COVER[move].includes(b.cover) : move === "smooth" ? b.late < LATE_MID : b.late >= LATE_MID);
 const PICK_SHIFT = { main: 0, first: -1, dry: -1.7, control: -1.5 };
 // 컨트롤용: 미드볼 가운데 우레탄이거나, 펄이 아니면서 Diff가 낮고 대칭인 공. Diff가 거의 없는 스페어용 우레탄은 뺀다
 const isControl = (b) => b.hasSpec && b.tier === "미드" && (b.cover === "우레탄" ? b.diff >= 0.012 && b.diff <= 0.05 : ["솔리드", "하이브리드"].includes(b.cover) && b.diff <= 0.04 && !(b.mb >= 0.008) && b.coreType !== "비대칭");
@@ -2277,9 +2289,11 @@ function laneResults() {
   const ball = findBall(state.lane.ball);
   const unknown = !ball && state.lane.ball.trim() !== "";
   const line = tuneLine(lineToUse(plan, ball), plan, ball);
-  const fitOnly = !ball ? "" : line.delta > 0.8 ? `이 레인에서 치기엔 센 공이에요(맞는 점수보다 HOOK ${signed(line.delta, 1)}).`
-    : line.delta < -0.8 ? `이 레인에서 치기엔 약한 공이에요(맞는 점수보다 HOOK ${signed(line.delta, 1)}).`
-    : `이 레인에 잘 맞는 세기예요(맞는 점수와 차이 ${signed(line.delta, 1)}).`;
+  // 화면에 보이는 두 숫자(공의 HOOK과 맞는 HOOK, 소수 한 자리)의 차로 적는다. 반올림 전의 값으로 적으면 7.4와 7.4인데 −0.1이 나온다
+  const shownGap = ball ? (Math.round(ball.hook * 10) - Math.round(plan.target * 10)) / 10 : 0;
+  const fitOnly = !ball ? "" : line.delta > 0.8 ? `이 레인에서 치기엔 센 공이에요(맞는 점수보다 HOOK ${signed(shownGap, 1)}).`
+    : line.delta < -0.8 ? `이 레인에서 치기엔 약한 공이에요(맞는 점수보다 HOOK ${signed(shownGap, 1)}).`
+    : `이 레인에 잘 맞는 세기예요(맞는 점수와 차이 ${signed(shownGap, 1)}).`;
   // 어디서 도는 공인지도 한마디(공장 표면 기준의 어림)
   const fit = !ball || ball.late === null ? fitOnly : `${fitOnly} ${ball.late < 4.5 ? "일찍 도는 공이에요. 오일에서 먼저 잡혀서 완만하게 들어가요" : ball.late <= 7 ? "가운데쯤에서 도는 공이에요" : "뒤에서 도는 공이에요. 길게 미끄러졌다가 핀 앞에서 꺾여요"}(공장 표면 기준).`;
   return `
@@ -2387,7 +2401,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z310", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z311", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -2551,7 +2565,7 @@ function saveMine(p) {
   // 파일 읽기가 끝나며 저절로 불리는 경우처럼 누름을 거치지 않는 저장도, 다른 탭이 기록을 바꾼 뒤라면 하지 않고 먼저 새로 읽는다
   if (staleRecords) { reread(true); return; }
   const name = state.draft.name.trim();
-  const fail = !p ? "읽을 수 있는 로드가 없어요. 파일이나 표를 다시 확인해 주세요." : !name ? "패턴 이름을 적어 주세요." : !(p.length >= 30 && p.length <= 55) ? "패턴 길이는 30~55피트로 적어 주세요." : p.f && !p.f.length && !p.r.length ? "로드를 한 줄 이상 넣어 주세요." : p.f && Math.max(p.f.at(-1)?.[6] ?? 0, p.r[0]?.[5] ?? 0) > p.length ? "오일이 패턴 길이보다 멀리 가요. 로드 수나 속도, 후진 시작을 확인해 주세요." : "";
+  const fail = !p ? "읽을 수 있는 로드가 없어요. 파일이나 표를 다시 확인해 주세요." : !name ? "패턴 이름을 적어 주세요." : !(p.length >= 30 && p.length <= 55) ? (["paste", "file"].includes(state.draft.way) ? `표에서 읽은 패턴 길이가 ${p.length}피트예요. 30~55피트여야 해요. 전진과 후진 줄을 모두 넣었는지 봐 주세요.` : "패턴 길이는 30~55피트로 적어 주세요.") : p.f && !p.f.length && !p.r.length ? "로드를 한 줄 이상 넣어 주세요." : p.f && Math.max(p.f.at(-1)?.[6] ?? 0, p.r[0]?.[5] ?? 0) > p.length ? "오일이 패턴 길이보다 멀리 가요. 로드 수나 속도, 후진 시작을 확인해 주세요." : "";
   // 파일로 넣는 칸에는 저장 버튼이 없다. 같은 파일을 다시 고를 수 있게 비워 둔다
   if (fail) { $("#np-error").textContent = $("#np-file") ? `${fail} 그다음 파일을 다시 골라 주세요.` : fail; if ($("#np-file")) $("#np-file").value = ""; return; }
   // 고치던 패턴이면 같은 자리에 덮어쓴다
@@ -2593,6 +2607,8 @@ function onPatternClick(t) {
       savePatterns();
       localStorage.setItem(LANE_KEY, JSON.stringify(state.lane));
       if ($("#pattern-box")) { $("#pattern-box").innerHTML = patternBox(); refreshLane(); }
+      // 다른 화면(My Bag의 내 패턴)에서 되돌렸으면 그 화면을 다시 그린다
+      else render();
     });
     if (p.mine.some((m) => m.k === patternRemove)) p.mine = p.mine.filter((m) => m.k !== patternRemove);
     else p.hidden.push(patternRemove);
@@ -3619,7 +3635,7 @@ async function unpackRecords(code) {
     const rows = (list) => (list ?? []).map((row) => row.map((v) => (v === null ? null : Number(v)))).filter((row) => row.length >= 5 && row.every((v) => v === null || Number.isFinite(v)));
     const optional = (v, lo, hi) => (v === "" || v === null || v === undefined ? "" : numIn(v, lo, hi) ?? "");
     return { k: /^my-\d{1,16}$/.test(p.k) ? p.k : "", name: textIn(p.name), kind: textIn(p.kind), ...(p.level && { level: textIn(p.level) }), mine: true, length: numIn(p.length, 20, 60), volume: optional(p.volume, 0, 60), ratio: optional(p.ratio, 0, 100), ...(p.f && { f: rows(p.f), r: rows(p.r) }) };
-  }).filter((p) => p.k && p.name && p.length);
+  }).filter((p) => p.k && p.name && p.length && soundRows(p));
   const known = new Set([...state.presets, ...mine].map((p) => p.k));
   // 도감에 없는 공의 라인은 받지 않는다. 공 번호를 비워 받으면 같은 패턴의 그런 라인들이 '공 안 고름' 한 줄로 합쳐져 숫자가 사라진다
   const gone = (id) => typeof id === "string" && id !== "" && !state.byId.has(id);
@@ -3666,7 +3682,7 @@ async function renderRestore(code) {
   el.innerHTML = `<header class="lane-head"><h1>기록 불러오기</h1><p class="lead">이 링크에 들어 있는 기록이에요. 이 기기에만 있는 기록은 그대로 둬요.</p></header>
     <dl class="traits">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
     ${got.lost.balls + got.lost.lines + got.lost.notes ? `<p class="note" id="restore-lost">지금 도감에 없는 공이라 가져오지 못하는 것이 있어요: ${[got.lost.balls && `공 ${got.lost.balls}개`, got.lost.lines && `라인 ${got.lost.lines}개`, got.lost.notes && `공 메모 ${got.lost.notes}개`].filter(Boolean).join(", ")}.</p>` : ""}
-    <p class="note">같은 라인이 양쪽에 있으면 스탠스 숫자는 링크의 것으로 바뀌고, 점수는 합쳐요. 공 관리 게임 수는 더 큰 쪽(손질은 더 나중 쪽)을 남겨요. 공 메모의 글과 내 투구(구속, 회전수, 손, 퍼스널 넘버)는 링크에 적힌 것으로 바뀌어요.</p>
+    <p class="note">같은 라인이 양쪽에 있으면 스탠스 숫자는 링크의 것으로 바뀌고, 점수는 합쳐요. 공 관리 게임 수는 더 큰 쪽(손질은 더 나중 쪽)을 남겨요. 공 메모의 글과 내 투구(구속, 회전수, 손, 퍼스널 넘버), 그리고 양쪽에 다 있는 내 패턴은 링크에 적힌 것으로 바뀌어요.</p>
     <div class="actions"><button type="button" class="primary" id="restore">이 기기에 넣기</button></div>`;
   $("#restore").addEventListener("click", () => {
     const join = (a, b) => [...new Set([...a, ...b])];
@@ -3695,6 +3711,9 @@ async function renderRestore(code) {
     p.mine = [...got.patterns.mine, ...p.mine.filter((m) => !got.patterns.mine.some((n) => n.k === m.k))];
     p.added = join(p.added, got.patterns.added);
     p.hidden = join(p.hidden, got.patterns.hidden);
+    // 지금 고른 패턴이 링크의 것으로 바뀌었으면 레인의 길이·오일량·비율도 그 값으로 맞춘다(안 맞추면 새로 고치기 전까지 옛 숫자로 계산한다)
+    const current = allPatterns().find((x) => x.k === state.lane.preset);
+    if (current) Object.assign(state.lane, { length: current.length, volume: current.volume, ratio: current.ratio });
     for (const [key, value] of [[BAG_KEY, [...state.bag]], [WISH_KEY, [...state.wish]], [LINES_KEY, state.lines], [NOTE_KEY, state.notes], [PROFILE_KEY, state.profile], [LANE_KEY, state.lane]]) localStorage.setItem(key, JSON.stringify(value));
     savePatterns();
     location.hash = "bag";
@@ -3924,7 +3943,8 @@ async function onMyPage(e) {
   const make = e.target.closest("[data-make]")?.dataset.make;
   if (make) {
     location.hash = make === "#wish-sec" ? "" : "lane";
-    if (make === "#my-patterns-sec") openMaker();
+    // 화면이 바뀌면서 열려 있던 창을 닫으므로, 바뀐 뒤에 연다
+    if (make === "#my-patterns-sec") window.addEventListener("hashchange", () => setTimeout(openMaker, 0), { once: true });
     return;
   }
   const go = e.target.closest("[data-go]"), me = e.target.closest("[data-me]");
@@ -4253,11 +4273,13 @@ window.addEventListener("storage", (e) => {
   rereadWhenFree();
 });
 // 창이 열려 있으면 닫힐 때까지 미룬다. 저장하기 전인 패턴 초안은 새로 읽기 너머로 넘긴다(reread)
-const rereadWhenFree = () => { if (staleRecords && !document.hidden && !document.querySelector("dialog[open]")) reread(); };
+// 되돌리기가 떠 있는 동안에도 미룬다. 새로 읽으면 되돌릴 기회가 사라진다
+const rereadWhenFree = () => { if (staleRecords && !document.hidden && !document.querySelector("dialog[open]") && (toastEl.hidden || !toastEl.querySelector("button"))) reread(); };
 document.addEventListener("visibilitychange", rereadWhenFree);
 // 새로 읽기를 미루는 동안(창이 열려 있음, 유예 중) 누르거나 적으면, 그 동작은 버리고 바로 새로 읽는다. 옛 화면의 버튼으로 저장하면 다른 탭의 기록을 덮거나 엉뚱한 줄을 건드린다
 function rereadFirst(e) {
-  if (!staleRecords) return;
+  // 되돌리기는 막지 않는다. 방금 지운 것을 되살릴 기회는 그 알림이 떠 있는 동안뿐이다(되돌린 뒤 알림이 닫히면 새로 읽는다)
+  if (!staleRecords || e.target.closest?.("#toast")) return;
   e.stopImmediatePropagation();
   e.preventDefault();
   reread(true);
@@ -4284,7 +4306,7 @@ function reread(byUser = false) {
 }
 window.addEventListener("hashchange", (e) => {
   // 창이 열려 있을 때는 화면의 링크를 누를 수 없으므로, 이때 화면이 바뀌는 것은 뒤로 가기다. 창을 닫지 않으면 밑의 화면이 사라진 채 버튼만 남는다
-  for (const box of document.querySelectorAll("dialog[open]:not(#intro)")) box.close();
+  for (const box of document.querySelectorAll("dialog[open]")) box.close();
   noteMove(e.oldURL);
   if (!document.startViewTransition) { render(); return; }
   // 화면을 빨리 두 번 옮기면 앞의 움직임은 건너뛴다
@@ -4297,7 +4319,7 @@ load();
 try {
   if (window.sessionStorage.getItem("ballog-reread-note")) {
     window.sessionStorage.removeItem("ballog-reread-note");
-    setTimeout(() => toast("다른 창에서 기록이 바뀌어 새로 읽었어요. 다시 눌러 주세요"), 1500);
+    setTimeout(() => toast("다른 창에서 기록이 바뀌어 새로 읽었어요. 하던 것을 다시 해 주세요"), 1500);
   }
 } catch { /* 알림은 없어도 된다 */ }
 
