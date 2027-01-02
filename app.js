@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z304";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z305";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z304";
+const APP_V = "20261231z305";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -99,7 +99,7 @@ const state = {
   seen: stored(SEEN_KEY, []),
   profile: stored(PROFILE_KEY, {}),
   // 라인에 딸린 점수도 모양이 맞는 것만 남긴다(점수 하나가 깨져 있으면 첫 화면의 최근 점수 계산에서 멈춘다)
-  lines: mergeLines(stored(LINES_KEY, []).filter((x) => x && typeof x.key === "string" && x.calc && x.lane).map((x) => (x.games ? { ...x, games: [x.games].flat().filter((g) => g && typeof g.d === "string" && typeof g.s === "number") } : x)).map(fixKey)),
+  lines: mergeLines(stored(LINES_KEY, []).filter((x) => x && typeof x.key === "string" && x.calc && x.lane).map(({ games, ...x }) => { const kept = Array.isArray(games) ? games.filter((g) => g && typeof g.d === "string" && typeof g.s === "number") : []; return kept.length ? { ...x, games: kept } : x; }).map(fixKey)),
   notes: stored(NOTE_KEY, {}),
   pick: { step: "same", base: "", use: "main", oil: "mid", move: "any", brand: "", ...stored(PICK_KEY, {}) },
   // 라인 구분(초반·후반·붙여치기)은 그 자리에서만 쓴다. 다시 열었을 때까지 남으면 저장해 둔 기본 라인이 말없이 가려진다
@@ -1464,7 +1464,8 @@ function onScore(act) {
 
 function myLineBox(line, ball) {
   const field = (id, label, value) => `<label>${label}<input id="my-${id}" type="number" inputmode="decimal" min="1" max="39" step="0.5" value="${value}"></label>`;
-  const list = state.lines.map((x, i) => `<li><button type="button" data-line="${i}"><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "공 안 고름", x.key[0] === "L" ? "왼손" : "오른손", ...(x.tag ? [tagName(x)] : []), `스탠스 ${x.stand}, 에임스팟 ${x.arrow}`].join(", "))}</span></button></li>`).join("");
+  // 공이 도감에서 빠진 라인은 여기서 열 수 없으므로 목록에 넣지 않는다(My Bag의 내 라인에서 지운다)
+  const list = state.lines.map((x, i) => goneLine(x) ? "" : `<li><button type="button" data-line="${i}"><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "공 안 고름", x.key[0] === "L" ? "왼손" : "오른손", ...(x.tag ? [tagName(x)] : []), `스탠스 ${x.stand}, 에임스팟 ${x.arrow}`].join(", "))}</span></button></li>`).join("");
   const moved = line.count && (line.moved.stand || line.moved.arrow) ? `저장한 라인 ${line.count}개에 맞춰 계산보다 스탠스를 ${signed(line.moved.stand, 1)}, 에임스팟을 ${signed(line.moved.arrow, 1)}보드 옮겼어요. ` : "";
   return `<section class="my-line"><h2>내 라인</h2>
     <div class="hand line-tags" role="group" aria-label="라인 구분" style="grid-template-columns:repeat(${LINE_TAGS.length},1fr)">${LINE_TAGS.map(([k, t]) => `<button type="button" data-line-tag="${k}" aria-pressed="${lineTag() === k}">${t}</button>`).join("")}</div>
@@ -1580,6 +1581,7 @@ function setLine(line) {
 }
 
 function openLine(line) {
+  if (!line || goneLine(line)) return;
   setLine(line);
   renderLane();
   $(".lane-view").scrollIntoView({ block: "start" });
@@ -2370,7 +2372,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z304", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z305", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
