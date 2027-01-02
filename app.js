@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z320";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z321";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z320";
+const APP_V = "20261231z321";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1892,12 +1892,13 @@ const lineCache = new Map();
 // 찾은 라인을 1보드 단위 스탠스와 에임스팟으로 바꾼다. 반올림한 자리에서 다시 던져 보고 제일 잘 맞는 것을 고르므로, 화면의 숫자와 확률이 같은 공을 말한다
 function roundLine(plan, ball, line, axis, mu, shot) {
   let best = null;
-  for (const da of [0, -1, 1]) for (const ds of [0, -1, 1, -0.5, 0.5]) {
+  // 겨냥을 1보드 단위로 맞추면 핀 앞에서는 2보드까지 어긋날 수 있어, 스탠스를 2보드까지 옮겨 보며 포켓 가운데로 들어가는 자리를 찾는다
+  for (const da of [0, -1, 1]) for (const ds of [0, -1, 1, -2, 2, -0.5, 0.5, -1.5, 1.5]) {
     const arrow = line.arrow + da, stand = Math.round(standOf(line.lay, arrow)) + ds, lay = layOf(stand, arrow);
     if (stand < 1 || stand > 39 || arrow < 1) continue;
     const r = simulate(plan, ball, lay, arrow, axis), off = Math.abs(r.hit - POCKET);
     if (r.gutter || r.breakBoard < 2 || off > 1) continue;
-    const score = strikeOdds(mu, { ...shot, lay, arrow }, AIM_MISS) - off * 0.1 - Math.abs(da) * 0.02 - (ds % 1 ? 0.15 : 0);
+    const score = strikeOdds(mu, { ...shot, lay, arrow }, AIM_MISS) - off * 0.2 - Math.abs(da) * 0.02 - Math.abs(ds) * 0.01 - (ds % 1 ? 0.15 : 0);
     if (!best || score > best.score) best = { score, stand, arrow, lay };
   }
   return best;
@@ -1911,7 +1912,8 @@ function physicsLine(plan, ball, axis = rollAxis()) {
   const key = JSON.stringify([isLeft(), pattern.k, pattern.f, pattern.r, shot, footGap(), walkDrift()]);
   if (!lineCache.has(key)) {
     const found = bestLine(mu, shot, (lay, arrow) => standOf(lay, arrow) <= 39);
-    const round = (x) => x && roundLine(plan, ball, x, axis, mu, shot), best = round(found);
+    // 고른 라인을 설 수 있는 자리로 맞추지 못하면 함께 찾아 둔 바깥쪽·안쪽 라인으로 다시 해 본다
+    const round = (x) => x && roundLine(plan, ball, x, axis, mu, shot), best = round(found) ?? round(found?.outside) ?? round(found?.inside);
     lineCache.set(key, best && { ...best, outside: round(found.outside), inside: round(found.inside) });
   }
   const best = lineCache.get(key);
@@ -2405,7 +2407,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z320", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z321", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");

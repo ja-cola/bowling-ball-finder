@@ -86,37 +86,30 @@ export function strikeOdds(mu, shot, miss = 0.9, shift = 0) {
 
 // 겨냥이 조금씩 빗나가는 것까지 넣어 스트라이크가 가장 잘 나오는 라인을 찾는다
 // fits(놓는 보드, 에임): 그 라인대로 설 수 있는지
-// 한 가지 구속에서 설 수 있는 라인마다의 점수. step은 겨냥을 굴려 보는 간격(보드)
-function linesAt(mu, shot, fits, miss, step) {
+export function bestLine(mu, shot, fits = () => true, miss = 0.9) {
   // 점수가 비슷한 라인이 많아서, 실전 경험칙인 31의 법칙(오일을 벗어나는 보드 = 길이 - 31)에 가까운 쪽을 고른다
   const near = (exit) => Math.exp(-(((exit - (shot.length - 31)) / 3) ** 2) / 2);
-  const reach = 12, n = reach / step + 1, pad = 2.5 / step, each = 1 / step;
-  const weights = Array.from({ length: 2 * pad + 1 }, (_, i) => Math.exp(-(((i - pad) * step / miss) ** 2) / 2)), total = weights.reduce((x, y) => x + y, 0);
-  const lines = [];
+  const step = 0.25, reach = 12, n = reach / step + 1, pad = 10;
+  const weights = Array.from({ length: 21 }, (_, i) => Math.exp(-(((i - 10) * step / miss) ** 2) / 2)), total = weights.reduce((x, y) => x + y, 0);
+  const found = [];
   for (let lay = 6; lay <= 38; lay++) {
-    // 겨냥이 빗나가는 범위(앞뒤로 pad칸)까지 굴려 둔다. 안 그러면 탐색 범위의 가장자리에 있는 라인은 빗나간 공이 모두 0점으로 들어가 점수가 깎인다
-    const hits = Array.from({ length: n + 2 * pad }, (_, k) => { const r = rollBall(mu, { ...shot, lay, arrow: lay + 2 - (k - pad) * step }); return r.gutter ? { p: 0, exit: 0 } : { p: strikeChance(r.board, r.angle), exit: r.exit, pocket: r.low >= 2 ? Math.exp(-(((r.board - 17.5) / 0.8) ** 2) / 2) : 0 }; });
-    // 겨냥은 1보드 단위로만 고른다
-    for (let i = each; i < n; i += each) {
-      // 포켓에서 멀어질수록 점수를 서서히 깎는다. 0.8보드에서 딱 자르면 구속이 조금만 달라도 후보가 통째로 빠져 추천이 몇 보드씩 튄다
-      if (!(hits[i + pad].pocket > 0.05) || !fits(lay, lay + 2 - i * step)) continue;
-      const score = weights.reduce((sum, wt, j) => sum + wt * hits[i + j].p, 0) / total, worth = score * near(hits[i + pad].exit) * hits[i + pad].pocket;
-      if (worth > 0) lines.push({ lay, arrow: lay + 2 - i * step, score, worth });
+    // 겨냥이 빗나가는 범위(앞뒤로 pad칸)까지 굴려 둔다
+    const hits = Array.from({ length: n + 2 * pad }, (_, k) => { const r = rollBall(mu, { ...shot, lay, arrow: lay + 2 - (k - pad) * step }); return r.gutter || r.low < 2 ? { p: 0, exit: 0, board: null } : { p: strikeChance(r.board, r.angle), exit: r.exit, board: r.board }; });
+    const scoreAt = (i) => weights.reduce((sum, wt, j) => sum + wt * hits[i + j].p, 0) / total;
+    // 이 자리에서 포켓 한가운데(17.5번)로 들어가는 겨냥을 굴려 둔 값 사이에서 찾는다. 1보드 단위의 겨냥 가운데 포켓에 드는 것만 고르면, 구속이 조금만 달라도 드는 겨냥이 통째로 바뀌어 추천이 몇 보드씩 튄다
+    for (let i = 0; i < n - 1; i++) {
+      const a = hits[i + pad], b = hits[i + pad + 1];
+      if (a.board === null || b.board === null || (a.board - 17.5) * (b.board - 17.5) > 0) continue;
+      const t = a.board === b.board ? 0 : (17.5 - a.board) / (b.board - a.board), aim = lay + 2 - (i + t) * step;
+      if (!fits(lay, aim)) continue;
+      const score = scoreAt(i) * (1 - t) + scoreAt(i + 1) * t, worth = score * near(a.exit * (1 - t) + b.exit * t);
+      if (worth > 0) found.push({ lay, aim, score, worth });
     }
   }
-  return lines;
-}
-
-export function bestLine(mu, shot, fits = () => true, miss = 0.9) {
-  // 자기 구속을 0.5km/h까지 아는 사람은 없다. 적은 구속과 그 앞뒤 1km/h로도 굴려 라인마다 세 점수를 평균한다(어느 구속에서 후보에 못 든 라인은 그 몫이 0점이라 밀린다. 세 구속 모두에서 통하는 라인만 남기는 것은 아니다)
-  // 앞뒤 구속은 겨냥을 0.5보드 간격으로 성기게 굴려 계산을 줄인다
-  const acc = new Map();
-  for (const [kmh, step] of [[-1, 0.5], [0, 0.25], [1, 0.5]]) for (const x of linesAt(mu, { ...shot, speed: shot.speed + kmh * 1.05 }, fits, miss, step)) {
-    const key = `${x.lay}/${x.arrow}`, o = acc.get(key) ?? { lay: x.lay, arrow: x.arrow, score: 0, worth: 0 };
-    o.score += x.score / 3; o.worth += x.worth / 3;
-    acc.set(key, o);
-  }
-  const lines = [...acc.values()];
+  // 놓는 자리마다 가장 좋은 겨냥 하나만 남기고, 겨냥은 1보드 단위로 맞춘다(스탠스는 부르는 쪽이 다시 맞춘다)
+  const per = new Map();
+  for (const x of found) if (!per.has(x.lay) || x.worth > per.get(x.lay).worth) per.set(x.lay, x);
+  const lines = [...per.values()].map((x) => ({ lay: x.lay, arrow: Math.round(x.aim), score: x.score, worth: x.worth }));
   if (!lines.length) return null;
   // 비슷하게 좋은 라인이 여럿이면 하나를 우연히 고르지 않고 그 가운데를 고른다. 구속이 조금 달라도 추천이 튀지 않는다
   const top = Math.max(...lines.map((x) => x.worth));
