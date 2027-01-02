@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z329";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z330";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z329";
+const APP_V = "20261231z330";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -2431,7 +2431,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z329", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z330", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3665,10 +3665,11 @@ async function unpackRecords(code) {
   const balls = (list) => (list ?? []).filter((id) => state.byId.has(id));
   const mine = (data.patterns?.mine ?? []).map((p) => {
     // 모자라거나 깨진 줄을 여기서 지우지 않는다. 지우면 남은 줄만으로 검사를 통과해, 오일이 빠진 패턴이 말없이 들어온다. soundRows가 그런 패턴을 통째로 거른다
+    // 전진이나 후진 가운데 하나라도 적혀 있으면 로드 표가 있는 패턴이다(f가 false·0이라고 표를 통째로 빼면 길이만 넣은 패턴으로 둔갑한다)
     // 목록이 아예 없으면 빈 목록, 목록이 아닌 모양이면 그대로 넘겨 soundRows가 거르게 한다(빈 목록으로 바꾸면 그쪽 오일이 사라진 채 들어온다)
     const rows = (list) => (list === undefined || list === null ? [] : !Array.isArray(list) ? list : list.map((row) => (Array.isArray(row) ? row.map((v) => (v === null ? null : Number(v))) : row)));
     const optional = (v, lo, hi) => (v === "" || v === null || v === undefined ? "" : numIn(v, lo, hi) ?? "");
-    return { k: /^my-\d{1,16}$/.test(p.k) ? p.k : "", name: textIn(p.name), kind: textIn(p.kind), ...(p.level && { level: textIn(p.level) }), mine: true, length: numIn(p.length, 20, 60), volume: optional(p.volume, 0, 60), ratio: optional(p.ratio, 0, 100), ...(p.f && { f: rows(p.f), r: rows(p.r) }) };
+    return { k: /^my-\d{1,16}$/.test(p.k) ? p.k : "", name: textIn(p.name), kind: textIn(p.kind), ...(p.level && { level: textIn(p.level) }), mine: true, length: numIn(p.length, 20, 60), volume: optional(p.volume, 0, 60), ratio: optional(p.ratio, 0, 100), ...((p.f != null || p.r != null) && { f: rows(p.f), r: rows(p.r) }) };
   }).filter((p) => p.k && p.name && p.length && soundRows(p));
   const known = new Set([...state.presets, ...mine].map((p) => p.k));
   // 도감에 없는 공의 라인은 받지 않는다. 공 번호를 비워 받으면 같은 패턴의 그런 라인들이 '공 안 고름' 한 줄로 합쳐져 숫자가 사라진다
