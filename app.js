@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z337";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z338";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z337";
+const APP_V = "20261231z338";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -1211,7 +1211,12 @@ async function openView3d() {
   if (offLane) return;
   const stage = box.querySelector(".v3d-stage");
   let open3d;
-  try { ({ open3d } = await import("./view3d.js?v=" + APP_V)); } catch { if (mine()) tell("3D 파일을 받지 못했어요. 인터넷을 확인하고 다시 눌러 주세요."); return; }
+  try { ({ open3d } = await import("./view3d.js?v=" + APP_V)); }
+  catch {
+    // 광고 차단 앱(유니콘 등)은 주소로 불러오는 스크립트를 막는다. 앱 본체처럼 파일을 글로 읽어 와 화면에 넣어 실행한다
+    try { ({ open3d } = await inline3d()); }
+    catch { if (mine()) tell(navigator.onLine ? "3D 파일을 받지 못했어요. 잠시 뒤에 다시 눌러 주세요." : "인터넷 연결이 끊겨 있어요. 연결한 뒤 다시 눌러 주세요."); return; }
+  }
   if (!mine()) return;
   stage.textContent = "";
   try {
@@ -1229,6 +1234,27 @@ async function openView3d() {
     // 받는 중의 닫기 버튼이 사라졌으므로 키보드 초점을 3D의 버튼으로 옮긴다
     (stage.querySelector(".v3d-top button") ?? stage.querySelector("button") ?? box).focus({ preventScroll: true });
   } catch (e) { if (mine()) tell(esc(/3D/.test(e?.message) ? e.message : "3D 화면을 열지 못했어요.")); }
+}
+// 3D 파일 셋(우리 모듈과 라이브러리 둘)을 글로 읽어 하나의 스크립트로 묶는다. 라이브러리는 맨 끝의 export{a as B,…} 한 줄만 내보내므로 그 줄을 돌려주는 값으로 바꾼다
+let inline3dJob = null;
+function inline3d() {
+  const lib = (text) => {
+    const at = text.lastIndexOf("export{"), end = text.indexOf("}", at);
+    if (at < 0 || end < 0) throw new Error("3D 라이브러리의 모양이 달라요");
+    const give = text.slice(at + 7, end).split(",").map((pair) => { const [inner, outer = inner] = pair.trim().split(/\s+as\s+/); return JSON.stringify(outer) + ":" + inner; });
+    return "(() => {\n" + text.slice(0, at) + "\nreturn {" + give.join(",") + "};\n})()";
+  };
+  const read = async (path) => { const res = await fetch(path); if (!res.ok) throw new Error(path + " " + res.status); return res.text(); };
+  return inline3dJob ??= (async () => {
+    const [view, three, rapier] = await Promise.all([read("./view3d.js?v=" + APP_V), read("./vendor/three-0.170.0/three.module.min.js"), read("./vendor/rapier3d-compat-0.19.3/rapier.js")]);
+    const body = view.replace(/^import [^\n]*\n/gm, "").replace(/^export\s+/gm, "");
+    const s = document.createElement("script");
+    s.textContent = "window.ballog3d = (() => {\nconst THREE = " + lib(three) + ";\nconst RAPIER = " + lib(rapier) + ".default;\n" + body + "\nreturn { open3d, simulate };\n})();";
+    document.head.appendChild(s);
+    s.remove();
+    if (!window.ballog3d?.open3d) throw new Error("3D를 화면에 넣어 실행하지 못했어요");
+    return window.ballog3d;
+  })().catch((e) => { inline3dJob = null; throw e; });
 }
 $("#view3d").addEventListener("click", (e) => { if (e.target.closest("[data-v3d-close]")) $("#view3d").close(); });
 $("#view3d").addEventListener("close", () => {
@@ -2501,7 +2527,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z337", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z338", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
