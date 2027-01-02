@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z323";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z324";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z323";
+const APP_V = "20261231z324";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -84,8 +84,12 @@ const signed = (n, digits) => {
 };
 
 // 저장한 기록이 깨져 있으면 그 기록만 비우고 연다
-// 내 패턴의 로드 줄이 계산할 수 있는 모양인지(보드 번호는 1 이상의 정수, 양쪽 합 40 이하. 옛 모양인 loads의 줄도 같다). 저장값과 백업 링크에서 온 것을 거른다
-const soundRows = (p) => [p.f, p.r, p.loads].every((list) => list === undefined || (Array.isArray(list) && list.every((x) => Array.isArray(x) && Number.isInteger(x[0]) && Number.isInteger(x[1]) && x[0] >= 1 && x[1] >= 1 && x[0] + x[1] <= 40 && x.every((v) => v === null || Number.isFinite(v)))));
+// 내 패턴의 로드 줄이 계산할 수 있는 모양인지(보드 번호는 1 이상의 정수, 양쪽 합 40 이하, 로드 수·오일량·시작과 끝 거리가 모두 숫자). 저장값과 백업 링크에서 온 것을 거른다
+const soundRows = (p) => {
+  const ok = (x, need) => Array.isArray(x) && x.length >= need.length && Number.isInteger(x[0]) && Number.isInteger(x[1]) && x[0] >= 1 && x[1] >= 1 && x[0] + x[1] <= 40 && need.every((k) => Number.isFinite(x[k])) && x.every((v) => v === null || Number.isFinite(v));
+  // f·r의 줄은 [왼쪽, 오른쪽, 로드 수, 오일량, 속도(없어도 됨), 시작, 끝], 옛 모양 loads의 줄은 [왼쪽, 오른쪽, 로드 수, 시작, 끝]
+  return [[p.f, [0, 1, 2, 3, 5, 6], 7], [p.r, [0, 1, 2, 3, 5, 6], 7], [p.loads, [0, 1, 2, 3, 4], 5]].every(([list, need, size]) => list === undefined || (Array.isArray(list) && list.every((x) => ok(x, need) && x.length >= size)));
+};
 const stored = (key, empty) => {
   // 읽히더라도 모양(목록인지 묶음인지)이 다르면 비운 것으로 본다. 그대로 쓰면 시작하다 멈추고, 새로 받아도 저장값은 남아 풀리지 않는다
   try { const got = JSON.parse(localStorage.getItem(key)) ?? empty; return typeof got === "object" && Array.isArray(got) === Array.isArray(empty) ? got : empty; } catch { return empty; }
@@ -2418,7 +2422,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z323", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z324", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
