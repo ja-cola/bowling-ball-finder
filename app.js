@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z317";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z318";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z317";
+const APP_V = "20261231z318";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -256,7 +256,7 @@ function physicsMath(line, plan) {
   return `<h3>추천 라인</h3>${tip("how-line", "어떻게 고르나요", "오일 양으로 보드마다 마찰을 정하고, 공이 미끄러지다 구르는 움직임을 계산해요. 공의 표면이 거칠수록 오일 위에서 일찍 잡히고, 폴리시한 공은 오일을 벗어난 뒤 더 세게 꺾이는 것으로 봐요. 에임스팟이 1보드쯤 빗나가도 스트라이크가 잘 나오는 라인을 골라요. 스트라이크 확률은 공이 핀에 닿는 자리와 각도로 USBC 핀 실험에서 찾은 값이에요.")}
     <dl class="sum">${row("파울 라인에서 공 놓는 곳", `${line.lay}번`)}${row(`15피트에서 에임스팟(출발각 ${launch.toFixed(1)}도)`, `${line.arrow}번`)}${row(`오일을 벗어나는 곳${plan.board >= 1 ? `(31의 법칙으로는 ${plan.board}번)` : ""}`, `${line.exit.toFixed(1)}번`)}${row(`가장 바깥으로 가는 곳, ${Math.round(line.breakFt)}피트`, `${line.breakBoard}번`)}${row("곧게 갔을 때보다 꺾인 양", `${line.hook.toFixed(1)}보드`)}${row(`핀에 맞는 곳(입사각 ${line.angle.toFixed(1)}도)`, `${line.hit.toFixed(1)}번`)}
       <div class="total"><dt>스탠스: 공 놓는 곳 ${line.lay} + 퍼스널 넘버 ${footGap()}${walkDrift() ? ` + 드리프트 ${line.lay - line.arrow}` : ""}</dt><dd>${line.stand}번</dd></div></dl>
-    ${tip("how-check", "얼마나 정확한가요", "로봇 실험과 비교하면 꺾인 양은 11.5보드(실제 12.2), 입사각은 4.11도(실제 4.26)예요. 평평한 패턴에서는 2.6보드쯤 차이 났어요. 레인 재질과 지공은 넣지 못했으니 쳐 보면서 맞추세요.")}
+    ${tip("how-check", "얼마나 정확한가요", "로봇 실험과 비교했을 때 꺾인 양은 11.5보드(실제 12.2), 입사각은 4.11도(실제 4.26)였어요. 평평한 패턴에서는 2.6보드쯤 차이 났어요. 2026년 12월에 잰 값이고, 그 뒤 계산을 고친 다음에는 다시 재지 못했어요. 레인 재질과 지공은 넣지 못했으니 쳐 보면서 맞추세요.")}
     <ul class="papers">${PAPERS.map(([name, url]) => `<li><a href="${url}" target="_blank" rel="noopener">${name}</a></li>`).join("")}</ul>`;
 }
 
@@ -2405,7 +2405,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z317", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z318", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
