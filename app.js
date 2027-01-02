@@ -1,7 +1,7 @@
-import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z303";
+import { bestLine, frictionMap, rollBall as rollOnLane, strikeChance, strikeOdds } from "./physics.js?v=20261231z304";
 
 // 화면 파일(index.html)과 이 파일의 버전이 다르면 서로 안 맞는 짝이다. 옛 화면에 새 프로그램이 붙으면 시작하다 멈춘다. 저장해 둔 것을 지우고 한 번만 새로 받는다
-const APP_V = "20261231z303";
+const APP_V = "20261231z304";
 // 시작이 어디까지 갔는지 적어 둔다. 시작에 실패하면 index.html의 안내가 이 단계를 보여 준다
 window.ballogStep = "프로그램 시작";
 {
@@ -98,7 +98,8 @@ const state = {
   feed: "",
   seen: stored(SEEN_KEY, []),
   profile: stored(PROFILE_KEY, {}),
-  lines: mergeLines(stored(LINES_KEY, []).filter((x) => x && typeof x.key === "string" && x.calc && x.lane).map(fixKey)),
+  // 라인에 딸린 점수도 모양이 맞는 것만 남긴다(점수 하나가 깨져 있으면 첫 화면의 최근 점수 계산에서 멈춘다)
+  lines: mergeLines(stored(LINES_KEY, []).filter((x) => x && typeof x.key === "string" && x.calc && x.lane).map((x) => (x.games ? { ...x, games: [x.games].flat().filter((g) => g && typeof g.d === "string" && typeof g.s === "number") } : x)).map(fixKey)),
   notes: stored(NOTE_KEY, {}),
   pick: { step: "same", base: "", use: "main", oil: "mid", move: "any", brand: "", ...stored(PICK_KEY, {}) },
   // 라인 구분(초반·후반·붙여치기)은 그 자리에서만 쓴다. 다시 열었을 때까지 남으면 저장해 둔 기본 라인이 말없이 가려진다
@@ -601,8 +602,11 @@ function scoreChart() {
     <p><span>${day(games[0])}</span><span>${day(games.at(-1))} <b>${scores.at(-1)}</b></span></p></figure>`;
 }
 
+// 공이 도감에서 빠진 라인은 열 수 없다(그 공으로 계산할 수 없다). 목록에 남겨 두되 알아보게 하고 지울 수 있게 한다
+const goneLine = (x) => Boolean(x.ball) && !state.byId.has(x.ball);
+
 function myPage() {
-  const lines = state.lines.map((x, i) => `<li><button type="button" data-open-line="${i}"><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "공 안 고름", x.tag && tagName(x), `스탠스 ${x.stand}`, `에임스팟 ${x.arrow}`, scoreSum(x.games)].filter(Boolean).join(", "))}</span></button></li>`).join("");
+  const lines = state.lines.map((x, i) => goneLine(x) ? `<li class="gone"><p><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "이름 없는 공", `스탠스 ${x.stand}`, `에임스팟 ${x.arrow}`, scoreSum(x.games)].filter(Boolean).join(", "))}</span><small>이 공이 도감에서 빠져서 열 수 없어요.</small></p><button type="button" class="ghost" data-drop-line="${i}">지우기</button></li>` : `<li><button type="button" data-open-line="${i}"><strong>${esc(x.pattern)}</strong><span>${esc([x.ballName || "공 안 고름", x.tag && tagName(x), `스탠스 ${x.stand}`, `에임스팟 ${x.arrow}`, scoreSum(x.games)].filter(Boolean).join(", "))}</span></button></li>`).join("");
   const patterns = state.patterns.mine.map((p) => `<li><button type="button" data-open-pattern="${esc(p.k)}"><strong>${esc(p.name)}</strong><span>${esc([`${p.length}피트`, p.volume && `${p.volume}mL`, p.ratio && `${p.ratio}:1`].filter(Boolean).join(", "))}</span></button></li>`).join("");
   const wish = ballsOf(LISTS.wish()), seen = ballsOf(state.seen).slice(0, 4);
   const empty = [["찜한 공", wish.length], ["맞았던 라인", lines], ["직접 만든 패턴", patterns]].filter(([, has]) => !has).map(([name]) => name);
@@ -677,8 +681,8 @@ function bringView() {
 function quickRow() {
   if (state.tab === "bag" || !state.bag.size) return "";
   // 새로 저장한 라인이 맨 앞이다. 누르면 그 패턴과 공으로 오일 패턴 화면을 연다
-  const last = state.lines[0];
-  return `${last ? `<button type="button" class="quick-line" data-open-line="0"><small>지난번 라인</small><b>${esc(`스탠스 ${last.stand} / 에임스팟 ${last.arrow} · ${last.pattern}`)}</b></button>` : '<a class="quick-line" href="#lane"><small>오일 패턴</small><b>내 공으로 라인 보기</b></a>'}<button type="button" class="quick-play" data-quick-play>치면서 맞추기</button>${quickCare()}${quickScores()}`;
+  const at = state.lines.findIndex((x) => !goneLine(x)), last = state.lines[at];
+  return `${last ? `<button type="button" class="quick-line" data-open-line="${at}"><small>지난번 라인</small><b>${esc(`스탠스 ${last.stand} / 에임스팟 ${last.arrow} · ${last.pattern}`)}</b></button>` : '<a class="quick-line" href="#lane"><small>오일 패턴</small><b>내 공으로 라인 보기</b></a>'}<button type="button" class="quick-play" data-quick-play>치면서 맞추기</button>${quickCare()}${quickScores()}`;
 }
 
 // 손질할 때가 된 공은 첫 화면에서 바로 알려 준다(공 화면까지 들어가야 보이면 놓친다). 많으면 둘까지만
@@ -2366,7 +2370,7 @@ function loadModule(path, names) {
 async function readPhoto(file) {
   const say = (text) => { if ($("#photo-step")) $("#photo-step").textContent = text; };
   try {
-    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z303", ["readPatternPhoto"]);
+    const { readPatternPhoto } = await loadModule("photo.js?v=20261231z304", ["readPatternPhoto"]);
     const { header, f, r, readable, swapped } = await readPatternPhoto(file, say);
     if (!readable) {
       say("");
@@ -3598,7 +3602,9 @@ async function unpackRecords(code) {
     return { k: /^my-\d{1,16}$/.test(p.k) ? p.k : "", name: textIn(p.name), kind: textIn(p.kind), ...(p.level && { level: textIn(p.level) }), mine: true, length: numIn(p.length, 20, 60), volume: optional(p.volume, 0, 60), ratio: optional(p.ratio, 0, 100), ...(p.f && { f: rows(p.f), r: rows(p.r) }) };
   }).filter((p) => p.k && p.name && p.length);
   const known = new Set([...state.presets, ...mine].map((p) => p.k));
-  const lines = (data.lines ?? []).map((x) => {
+  // 도감에 없는 공의 라인은 받지 않는다. 공 번호를 비워 받으면 같은 패턴의 그런 라인들이 '공 안 고름' 한 줄로 합쳐져 숫자가 사라진다
+  const gone = (id) => typeof id === "string" && id !== "" && !state.byId.has(id);
+  const lines = (data.lines ?? []).filter((x) => x && !gone(x.ball)).map((x) => {
     const ball = state.byId.get(x.ball), board = (v) => numIn(v, 1, 39);
     const games = (Array.isArray(x.games) ? x.games : []).filter((g) => typeof g?.s === "number").map((g) => ({ d: textIn(g.d), s: g.s, ...(Number.isFinite(g.c) && g.c > 0 && { c: g.c }), ...(Number.isFinite(g.t) && g.t > 0 && { t: g.t }) })).filter((g) => /^\d{4}-\d{2}-\d{2}$/.test(g.d) && Number.isInteger(g.s) && g.s >= 0 && g.s <= 300).slice(-60);
     const lane = { preset: /^[\w-]{1,40}$/.test(x.lane?.preset ?? "") ? x.lane.preset : "custom", length: numIn(x.lane?.length, 20, 60), volume: (x.lane?.volume || "") && (numIn(x.lane.volume, 0, 60) ?? ""), ratio: (x.lane?.ratio || "") && (numIn(x.lane.ratio, 0, 100) ?? ""), speed: clamp(Number(x.lane?.speed) || LANE_DEFAULT.speed, 15, 36), rpm: clamp(Number(x.lane?.rpm) || LANE_DEFAULT.rpm, 100, 650), sale: x.lane?.sale !== false, ball: ball?.label ?? "", ...(x.lane?.rpmGuess === true && { rpmGuess: true }) };
@@ -3621,7 +3627,9 @@ async function unpackRecords(code) {
   if (style && p.guess === true && profile.rpm === style[2]) { profile.style = p.style; profile.guess = true; }
   const keys = (list) => (list ?? []).filter((k) => known.has(k));
   const notes = Object.fromEntries(balls(Object.keys(data.notes ?? {})).map((id) => [id, Object.fromEntries(NOTE_FIELDS.map(([key, , , max]) => { const v = data.notes[id]?.[key]; return [key, typeof v === "string" ? v.slice(0, max) : ""]; }).concat(["games", "sand", "oil"].flatMap((key) => { const v = numIn(data.notes[id]?.[key], 0, 9999); return v === null ? [] : [[key, v]]; })).concat(["sandAt", "oilAt"].flatMap((key) => { const v = numIn(data.notes[id]?.[key], 1, 4e12); return v === null ? [] : [[key, v]]; })))]));
-  return { bag: balls(data.bag), wish: balls(data.wish), lines: merged, notes, profile, patterns: { mine, hidden: keys(data.patterns?.hidden), added: keys(data.patterns?.added) } };
+  const count = (list) => (list ?? []).filter(gone).length;
+  const lost = { balls: new Set([...(data.bag ?? []), ...(data.wish ?? [])].filter(gone)).size, lines: (data.lines ?? []).filter((x) => x && gone(x.ball)).length, notes: count(Object.keys(data.notes ?? {})) };
+  return { bag: balls(data.bag), wish: balls(data.wish), lines: merged, notes, profile, lost, patterns: { mine, hidden: keys(data.patterns?.hidden), added: keys(data.patterns?.added) } };
 }
 
 async function renderRestore(code) {
@@ -3638,6 +3646,7 @@ async function renderRestore(code) {
   const facts = [["My Bag", `${got.bag.length}개`], ["찜", `${got.wish.length}개`], ["내 라인", `${got.lines.length}개`], ["지공 메모", `${Object.keys(got.notes).length}개`], ["직접 만든 패턴", `${got.patterns.mine.length}개`], ["구속, 회전수", got.profile.speed && got.profile.rpm ? `${got.profile.speed}km/h, ${got.profile.rpm} RPM` : "없음"]];
   el.innerHTML = `<header class="lane-head"><h1>기록 불러오기</h1><p class="lead">이 링크에 들어 있는 기록이에요. 이 기기에만 있는 기록은 그대로 둬요.</p></header>
     <dl class="traits">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+    ${got.lost.balls + got.lost.lines + got.lost.notes ? `<p class="note" id="restore-lost">지금 도감에 없는 공이라 가져오지 못하는 것이 있어요: ${[got.lost.balls && `공 ${got.lost.balls}개`, got.lost.lines && `라인 ${got.lost.lines}개`, got.lost.notes && `공 메모 ${got.lost.notes}개`].filter(Boolean).join(", ")}.</p>` : ""}
     <p class="note">같은 라인이 양쪽에 있으면 스탠스 숫자는 링크의 것으로 바뀌고, 점수는 합쳐요. 공 관리 게임 수는 더 큰 쪽(손질은 더 나중 쪽)을 남겨요. 공 메모의 글과 내 투구(구속, 회전수, 손, 퍼스널 넘버)는 링크에 적힌 것으로 바뀌어요.</p>
     <div class="actions"><button type="button" class="primary" id="restore">이 기기에 넣기</button></div>`;
   $("#restore").addEventListener("click", () => {
@@ -3873,6 +3882,14 @@ $("#bagbar").addEventListener("click", (e) => {
 });
 
 async function onMyPage(e) {
+  const drop = e.target.closest("[data-drop-line]");
+  if (drop) {
+    const before = state.lines, gone = before[Number(drop.dataset.dropLine)];
+    if (!gone) return;
+    saveLines(before.filter((x) => x !== gone));
+    toast("라인을 지웠어요", () => saveLines(putBack(state.lines, before, gone)));
+    return;
+  }
   if (e.target.id === "rm-use") {
     // 칸이 비어 있거나 범위 밖이면 적어 둔 회전수를 덮어쓰지 않는다
     const rpm = readRpm();
@@ -3907,7 +3924,10 @@ async function onMyPage(e) {
   }
   const line = e.target.closest("[data-open-line]"), pattern = e.target.closest("[data-open-pattern]");
   if (line || pattern) {
-    if (line) setLine(state.lines[Number(line.dataset.openLine)]);
+    const picked = line && state.lines[Number(line.dataset.openLine)];
+    // 성적 표에서도 라인을 연다. 공이 도감에서 빠진 라인은 다른 공의 계산이 열리므로 열지 않는다
+    if (picked && goneLine(picked)) { toast("이 공이 도감에서 빠져서 열 수 없어요. 내 라인에서 지울 수 있어요"); return; }
+    if (line) setLine(picked);
     else setPattern(pattern.dataset.openPattern);
     location.hash = "lane";
     return;
